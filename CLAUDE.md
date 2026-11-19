@@ -21,13 +21,13 @@ Every view carries: "Concept/demo — not an official MRT Jakarta product; data 
 All planned — Phase 1 (no product code yet):
 
 ```bash
-npm install          # planned — Phase 1
-npm run dev          # planned — Phase 1: Vite on :5173
-npm run dev:mock     # planned — Phase 1: standalone mock mode, no API needed
-npm run build        # planned — Phase 1
-npm run lint         # planned — Phase 1
-npm test             # planned — Phase 1
-npm run gen:types    # planned — Phase 1: regenerate types from ../platform/contracts
+pnpm install         # planned — Phase 1
+pnpm dev              # planned — Phase 1: Vite on :5173
+pnpm dev:mock      # planned — Phase 1: standalone mock mode, no API needed
+pnpm build        # planned — Phase 1
+pnpm lint         # planned — Phase 1
+pnpm test             # planned — Phase 1
+pnpm gen:types    # planned — Phase 1: regenerate types from ../platform/contracts
 bash ../platform/scripts/check-secrets.sh .   # works today
 ```
 
