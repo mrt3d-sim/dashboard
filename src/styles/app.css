@@ -390,3 +390,113 @@ body {
   font: var(--text-small);
   color: var(--color-text-muted);
 }
+
+.controls-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.control-label {
+  min-width: 7em;
+  font: var(--text-small);
+  color: var(--color-text-muted);
+}
+.control-subhead {
+  margin: var(--space-2) 0 0;
+  font: var(--text-small);
+  color: var(--color-text-muted);
+}
+.pill-group {
+  display: inline-flex;
+}
+.pill {
+  padding: 4px 12px;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-control-border);
+  background: transparent;
+  color: var(--color-text);
+}
+.pill[aria-checked='true'] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.btn {
+  padding: 4px 12px;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-control-border);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+.field {
+  padding: 4px 8px;
+  font: inherit;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-control-border);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+.field-narrow {
+  width: 5em;
+}
+.pill:disabled,
+.btn:disabled,
+.field:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.pill:focus-visible,
+.btn:focus-visible,
+.field:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.control-result {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.5em;
+  margin: 0;
+  font: var(--text-small);
+  font-weight: 600;
+}
+.control-result[data-tone='ok'] {
+  color: var(--color-status-ok-text);
+}
+.control-result[data-tone='warn'] {
+  color: var(--color-status-warn-text);
+}
+.control-result[data-tone='bad'] {
+  color: var(--color-status-bad-text);
+}
+.control-result[data-tone='muted'] {
+  color: var(--color-text-muted);
+}
+.incident-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.incident-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--color-divider);
+  font: var(--text-ui);
+}

@@ -12,6 +12,7 @@ import { HeadwayPanel } from './panels/HeadwayPanel';
 import { PlatformPanel } from './panels/PlatformPanel';
 import { AlertFeed } from './panels/AlertFeed';
 import { FacilityPanel } from './panels/FacilityPanel';
+import { ControlsPanel } from './controls/ControlsPanel';
 import { TrainPanel } from './panels/TrainPanel';
 import { useStation } from './state/StoreProvider';
 
@@ -21,7 +22,7 @@ const PANELS: { area: string; titleKey: MessageKey; body?: () => ReactElement }[
   { area: 'trains', titleKey: 'panel.trains', body: TrainPanel },
   { area: 'facilities', titleKey: 'panel.facilities', body: FacilityPanel },
   { area: 'alerts', titleKey: 'panel.alerts', body: AlertFeed },
-  { area: 'controls', titleKey: 'panel.controls' },
+  { area: 'controls', titleKey: 'panel.controls', body: ControlsPanel },
 ];
 
 export function App({ config, store, client }: { config: AppConfig; store: StationStore; client: ApiClient }) {

@@ -61,6 +61,7 @@
   "reason.no_upcoming_departure": "Tidak ada keberangkatan berikutnya",
   "control.ack": "Diterima",
   "control.rejected": "Ditolak",
+  "control.unreachable": "API tidak terjangkau",
   "control.timeout": "Tidak ada respons dari simulator",
   "control.pending": "Mengirim",
   "control.speed": "Kecepatan",
