@@ -40,3 +40,5 @@ jobs:
       - run: pnpm sync:upstream --check
       - run: bash ../platform/scripts/check-secrets.sh .
       - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
