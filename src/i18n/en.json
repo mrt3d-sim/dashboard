@@ -8,6 +8,7 @@
   "lang.short.id": "ID",
   "lang.short.en": "EN",
   "mock.notice": "Recorded mode: replaying a file, controls disabled",
+  "mock.rate": "Playback speed {rate}×",
   "conn.connecting": "Connecting",
   "conn.connected": "Connected",
   "conn.disconnected": "Disconnected",

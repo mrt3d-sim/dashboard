@@ -105,6 +105,17 @@ describe('App shell', () => {
     expect(within(screen.getByRole('banner')).getByText(id['conn.mock'])).toBeTruthy();
   });
 
+  it('mock banner shows playback rate only when it is not 1', () => {
+    setup({ config: { mockMode: true, mockRate: 10 } });
+    expect(screen.getByText(id['mock.rate'].replace('{rate}', '10'))).toBeTruthy();
+  });
+
+  it('mock banner omits playback rate at the default rate', () => {
+    setup({ config: { mockMode: true, mockRate: 1 } });
+    expect(screen.getByText(id['mock.notice'])).toBeTruthy();
+    expect(screen.queryByText(/Kecepatan putar ulang/)).toBeNull();
+  });
+
   it('no banner outside mock mode', () => {
     setup();
     expect(screen.queryByText(id['mock.notice'])).toBeNull();
