@@ -75,6 +75,8 @@
   "control.facility.select": "Pilih fasilitas",
   "control.train.select": "Pilih kereta",
   "control.minutes": "Menit",
+  "incident.delay_label": "{train}, {n} menit",
+  "incident.delay_label_no_train": "{n} menit",
   "control.clear": "Hapus insiden",
   "control.incidents.active": "Insiden aktif",
   "control.incidents.none": "Tidak ada",

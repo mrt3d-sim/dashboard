@@ -35,7 +35,8 @@ export function TimeControls() {
         <button
           type="button"
           className="btn"
-          disabled={off || pending}
+          disabled={off}
+          aria-disabled={pending || undefined}
           onClick={() => void run(() => (paused ? client.resume() : client.pause()))}
         >
           {paused ? t('control.resume') : t('control.pause')}
@@ -57,7 +58,8 @@ export function TimeControls() {
         <button
           type="button"
           className="btn"
-          disabled={off || pending || time === ''}
+          disabled={off || time === ''}
+          aria-disabled={pending || undefined}
           onClick={() => void run(() => client.jump(`${time}:00`))}
         >
           {t('control.jump.apply')}

@@ -30,8 +30,10 @@ export function IncidentControls() {
 
   const label = (i: Incident): string => {
     if (i.type === 'facility_out_of_service') return i.facility_id ? name(i.facility_id) : i.id;
-    const mins = `${i.delay_minutes ?? ''} ${t('control.minutes').toLowerCase()}`;
-    return i.train_id ? `${i.train_id}, ${mins}` : mins;
+    const n = i.delay_minutes ?? '';
+    return i.train_id
+      ? t('incident.delay_label', { train: i.train_id, n })
+      : t('incident.delay_label_no_train', { n });
   };
 
   return (
@@ -53,7 +55,8 @@ export function IncidentControls() {
         <button
           type="button"
           className="btn"
-          disabled={off || pending}
+          disabled={off}
+          aria-disabled={pending || undefined}
           onClick={() => void run(() => client.injectIncident({ type: 'facility_out_of_service', facility_id: facility }))}
         >
           {t('control.incident.facility')}
@@ -70,7 +73,13 @@ export function IncidentControls() {
           disabled={off}
           onChange={(e) => setMinutes(e.target.value)}
         />
-        <button type="button" className="btn" disabled={off || pending} onClick={injectDelay}>
+        <button
+          type="button"
+          className="btn"
+          disabled={off}
+          aria-disabled={pending || undefined}
+          onClick={injectDelay}
+        >
           {t('control.incident.delay')}
         </button>
       </div>
@@ -86,7 +95,8 @@ export function IncidentControls() {
                 type="button"
                 className="btn"
                 aria-label={`${t('control.clear')}: ${label(i)}`}
-                disabled={off || pending}
+                disabled={off}
+                aria-disabled={pending || undefined}
                 onClick={() => void run(() => client.clearIncident(i.id))}
               >
                 {t('control.clear')}
