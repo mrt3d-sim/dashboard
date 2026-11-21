@@ -6,12 +6,18 @@ import { createWsSource } from './wsSource';
 
 const FIXTURE_FILE = 'mock/bhi-weekday-am-peak.ndjson';
 
+async function loadFixture(url: string): Promise<string> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`fixture request failed: ${r.status}`);
+  return r.text();
+}
+
 export function useDataSource(config: AppConfig, store: StationStore): void {
   const { mockMode, mockRate, wsUrl } = config;
   useEffect(() => {
     const source = mockMode
       ? createFixtureSource({
-          load: () => fetch(`${import.meta.env.BASE_URL}${FIXTURE_FILE}`).then((r) => r.text()),
+          load: () => loadFixture(`${import.meta.env.BASE_URL}${FIXTURE_FILE}`),
           store,
           rate: mockRate,
         })

@@ -106,4 +106,15 @@ describe('fixture source', () => {
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
+
+  it('text with no valid lines warns once and applies nothing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { store, source } = setup(1, '<!doctype html><html></html>\nnot json');
+    source.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(store.getState()).toEqual({ station: null, connection: 'mock' });
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
 });

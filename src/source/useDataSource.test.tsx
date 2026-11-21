@@ -59,4 +59,15 @@ describe('useDataSource', () => {
     expect(store.getState().connection).toBe('mock');
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('mock/bhi-weekday-am-peak.ndjson'));
   });
+
+  it('mock mode warns when the fixture request is not ok', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: false, status: 404 })));
+    const store = createStationStore();
+    render(<Probe config={{ ...base, mockMode: true }} store={store} />);
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+    expect(String(warn.mock.calls[0]?.[1])).toContain('404');
+    expect(store.getState()).toEqual({ station: null, connection: 'mock' });
+    warn.mockRestore();
+  });
 });
