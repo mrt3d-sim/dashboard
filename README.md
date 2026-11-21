@@ -38,6 +38,9 @@ later phases.
 ## Run
 
 - Standalone: `pnpm install && pnpm dev:mock`, open http://localhost:5173.
+- Demo fallback: the fixture plays at 1x (55 min, first alert after ~10 min). Open
+  http://localhost:5173/?mockRate=10 for 10x playback (first alert after ~1 min, full loop ~5.5 min);
+  the banner shows the playback rate when it is not 1.
 - Against the api: `pnpm dev` with the stack up (`make up` in `../platform`).
 - In the compose stack: `docker compose --profile simulator --profile api --profile dashboard up -d --build --wait`
   from `../platform`, then `make demo-reset`; dashboard on http://localhost:5173 (built by `Dockerfile`).

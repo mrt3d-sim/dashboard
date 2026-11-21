@@ -21,7 +21,7 @@ Every view carries: "Concept/demo — not an official MRT Jakarta product; data 
 ```bash
 pnpm install          # install pinned deps
 pnpm dev              # Vite on :5173, real api on localhost:8080
-pnpm dev:mock         # standalone mock mode, no API needed
+pnpm dev:mock         # standalone mock mode, no API needed; demo fallback: open /?mockRate=10 (10x, first alert ~1 min)
 pnpm build            # tsc -b && vite build
 pnpm preview          # serve the build
 pnpm lint             # eslint
