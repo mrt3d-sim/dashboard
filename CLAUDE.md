@@ -18,17 +18,21 @@ Every view carries: "Concept/demo — not an official MRT Jakarta product; data 
 
 ## Commands
 
-All planned — Phase 1 (no product code yet):
-
 ```bash
-pnpm install         # planned — Phase 1
-pnpm dev              # planned — Phase 1: Vite on :5173
-pnpm dev:mock      # planned — Phase 1: standalone mock mode, no API needed
-pnpm build        # planned — Phase 1
-pnpm lint         # planned — Phase 1
-pnpm test             # planned — Phase 1
-pnpm gen:types    # planned — Phase 1: regenerate types from ../platform/contracts
-bash ../platform/scripts/check-secrets.sh .   # works today
+pnpm install          # install pinned deps
+pnpm dev              # Vite on :5173, real api on localhost:8080
+pnpm dev:mock         # standalone mock mode, no API needed
+pnpm build            # tsc -b && vite build
+pnpm preview          # serve the build
+pnpm lint             # eslint
+pnpm typecheck        # tsc -b --noEmit
+pnpm test             # vitest (unit + component)
+pnpm e2e              # Playwright: mock and live (a11y) projects
+LIVE_API=1 pnpm exec playwright test --project live-api   # live acceptance, needs the compose stack up
+pnpm gen:types        # regenerate types from ../platform/contracts
+pnpm gen:reference    # regenerate reference data
+pnpm sync:upstream    # sync upstream fixtures/contracts
+bash ../platform/scripts/check-secrets.sh .
 ```
 
 ## Contracts
