@@ -211,3 +211,119 @@ body {
 .panel[data-area='controls'] {
   grid-column: span 4;
 }
+
+.stat {
+  font: var(--text-stat);
+  font-variant-numeric: tabular-nums;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.stat-label {
+  font: var(--text-small);
+  color: var(--color-text-muted);
+}
+.stat-block {
+  display: flex;
+  flex-direction: column;
+}
+.stat-row {
+  display: flex;
+  gap: var(--space-5);
+  margin-bottom: var(--space-4);
+}
+.departure-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font: var(--text-ui);
+}
+.departure-list li {
+  display: grid;
+  grid-template-columns: 3.5em 1fr auto auto 3.5em;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--color-divider);
+}
+.departure-list .num:last-child {
+  text-align: right;
+}
+.platform-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.platform-card h3 {
+  margin: 0 0 var(--space-2);
+  font: var(--text-h3);
+}
+.platform-next {
+  margin: var(--space-2) 0 0;
+  font: var(--text-ui);
+}
+.crowd-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.crowd-meter-track {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  background: var(--color-divider);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+.crowd-meter-fill {
+  height: 100%;
+  background: var(--color-crowd-normal-signal);
+  transition: width var(--motion-base) var(--ease-standard);
+}
+.crowd-meter[data-level='busy'] .crowd-meter-fill {
+  background: var(--color-crowd-busy-signal);
+}
+.crowd-meter[data-level='crowded'] .crowd-meter-fill {
+  background: var(--color-crowd-crowded-signal);
+}
+.crowd-meter-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-text);
+}
+.crowd-meter-read {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font: var(--text-ui);
+  white-space: nowrap;
+}
+.crowd-meter[data-level='normal'] .crowd-meter-read {
+  color: var(--color-status-ok-text);
+}
+.crowd-meter[data-level='busy'] .crowd-meter-read {
+  color: var(--color-status-warn-text);
+}
+.crowd-meter[data-level='crowded'] .crowd-meter-read {
+  color: var(--color-status-bad-text);
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--text-ui);
+}
+.data-table th,
+.data-table td {
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+  border-bottom: 1px solid var(--color-divider);
+}
+.data-table th[scope='col'] {
+  font: var(--text-small);
+  color: var(--color-text-muted);
+}
+.data-table .num {
+  text-align: right;
+}

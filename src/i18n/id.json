@@ -89,5 +89,17 @@
   "splash.skip": "Lewati",
   "splash.loading": "Memuat",
   "header.paused": "Dijeda",
-  "brand.logo_alt": "Logo MRT Jakarta"
+  "brand.logo_alt": "Logo MRT Jakarta",
+  "headway.current": "Headway saat ini",
+  "headway.scheduled": "Headway terjadwal",
+  "track.label": "Jalur {track}",
+  "platform.waiting": "Menunggu",
+  "platform.occupancy": "Okupansi",
+  "platform.next_departure": "Keberangkatan berikutnya",
+  "train.col.id": "Kereta",
+  "train.col.state": "Status",
+  "train.col.track": "Jalur",
+  "train.col.load": "Muatan",
+  "train.col.delay": "Tunda",
+  "train.none": "Tidak ada kereta"
 }
