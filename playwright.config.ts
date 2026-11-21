@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const MOCK_PORT = 5173;
 const LIVE_PORT = 4173;
+const LIVE_API = process.env['LIVE_API'] === '1';
 
 export default defineConfig({
   testDir: './e2e',
@@ -13,7 +14,7 @@ export default defineConfig({
   projects: [
     {
       name: 'mock',
-      testIgnore: /a11y\.spec\.ts/,
+      testIgnore: /(a11y|live)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${MOCK_PORT}` },
     },
     {
@@ -21,8 +22,18 @@ export default defineConfig({
       testMatch: /a11y\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${LIVE_PORT}` },
     },
+    ...(LIVE_API
+      ? [
+          {
+            name: 'live-api',
+            testMatch: /live\.spec\.ts/,
+            workers: 1,
+            use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5173' },
+          },
+        ]
+      : []),
   ],
-  webServer: [
+  webServer: LIVE_API ? [] : [
     {
       command: `VITE_MOCK_MODE=true pnpm exec vite build && pnpm exec vite preview --strictPort --port ${MOCK_PORT}`,
       url: `http://localhost:${MOCK_PORT}`,
