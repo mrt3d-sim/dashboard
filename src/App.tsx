@@ -10,6 +10,8 @@ import { useDataSource } from './source/useDataSource';
 import type { StationStore } from './state/store';
 import { HeadwayPanel } from './panels/HeadwayPanel';
 import { PlatformPanel } from './panels/PlatformPanel';
+import { AlertFeed } from './panels/AlertFeed';
+import { FacilityPanel } from './panels/FacilityPanel';
 import { TrainPanel } from './panels/TrainPanel';
 import { useStation } from './state/StoreProvider';
 
@@ -17,8 +19,8 @@ const PANELS: { area: string; titleKey: MessageKey; body?: () => ReactElement }[
   { area: 'headway', titleKey: 'panel.headway', body: HeadwayPanel },
   { area: 'platforms', titleKey: 'panel.platform_load', body: PlatformPanel },
   { area: 'trains', titleKey: 'panel.trains', body: TrainPanel },
-  { area: 'facilities', titleKey: 'panel.facilities' },
-  { area: 'alerts', titleKey: 'panel.alerts' },
+  { area: 'facilities', titleKey: 'panel.facilities', body: FacilityPanel },
+  { area: 'alerts', titleKey: 'panel.alerts', body: AlertFeed },
   { area: 'controls', titleKey: 'panel.controls' },
 ];
 
