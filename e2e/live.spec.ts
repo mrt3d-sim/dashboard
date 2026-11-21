@@ -1,0 +1,198 @@
+import { execSync } from 'node:child_process';
+import { expect, setLang, skipSplash, test } from './helpers';
+import type { Page } from '@playwright/test';
+
+const API = 'http://localhost:8080/api/v1';
+const PLATFORM_DIR = new URL('../../platform/', import.meta.url).pathname;
+const step = process.env['LIVE_STEP'] ?? '';
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+const toSeconds = (t: string) => {
+  const [h, m, s] = t.split(':').map(Number);
+  return h! * 3600 + m! * 60 + s!;
+};
+
+interface State {
+  sim_time: string;
+  clock: { day_type: string; multiplier: number; paused: boolean };
+}
+
+async function getState(): Promise<State> {
+  const res = await fetch(`${API}/state`);
+  return (await res.json()) as State;
+}
+
+async function resetDemo(): Promise<void> {
+  const res = await fetch(`${API}/control/reset`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ seed: 42, day_type: 'weekday', time: '06:55:00', multiplier: 1 }),
+  });
+  expect(res.ok).toBe(true);
+}
+
+async function open(page: Page): Promise<void> {
+  await skipSplash(page);
+  await setLang(page, 'id');
+  await page.goto('/');
+  await expect(page.getByText('Terhubung', { exact: true })).toBeVisible();
+  await expect(page.locator('.sign-clock')).toHaveText(/\d\d:\d\d:\d\d/);
+}
+
+const ack = (page: Page) => page.locator('[data-area=controls]').getByText('Diterima', { exact: true }).first();
+const clock = (page: Page) => page.locator('.sign-clock');
+
+test.describe('live api', () => {
+  test.skip(step !== '', 'LIVE_STEP selects a single step');
+  test.describe.configure({ mode: 'serial' });
+
+  test.beforeAll(resetDemo);
+  test.afterAll(resetDemo);
+
+  test('header matches /state', async ({ page }) => {
+    await open(page);
+    const s = await getState();
+    const shown = toSeconds((await clock(page).textContent())!);
+    expect(Math.abs(shown - toSeconds(s.sim_time))).toBeLessThanOrEqual(2);
+    const header = page.locator('.sign-status');
+    await expect(header).toContainText('Hari kerja');
+    await expect(header).toContainText(`${s.clock.multiplier}×`);
+  });
+
+  test('speed 60x and back to 1x', async ({ page }) => {
+    await open(page);
+    const controls = page.locator('[data-area=controls]');
+    await controls.getByRole('radio', { name: '60×' }).click();
+    await expect(ack(page)).toBeVisible();
+    await expect(page.locator('.sign-status .sign-num')).toHaveText('60×');
+    await controls.getByRole('radio', { name: '1×' }).click();
+    await expect(page.locator('.sign-status .sign-num')).toHaveText('1×');
+  });
+
+  test('pause, no header overflow at 1280x800, resume', async ({ page }) => {
+    await open(page);
+    const controls = page.locator('[data-area=controls]');
+    await controls.getByRole('button', { name: 'Jeda', exact: true }).click();
+    await expect(page.locator('.sign-paused')).toHaveText('Dijeda');
+    await expect(ack(page)).toBeVisible();
+    const overflow = await page.evaluate(() => {
+      const band = document.querySelector('.sign-band') as HTMLElement;
+      const status = document.querySelector('.sign-status') as HTMLElement;
+      return {
+        bandScroll: band.scrollWidth,
+        bandClient: band.clientWidth,
+        statusRight: status.getBoundingClientRect().right,
+        docScroll: document.documentElement.scrollWidth,
+        win: window.innerWidth,
+      };
+    });
+    console.log('header geometry', JSON.stringify(overflow));
+    expect(overflow.bandScroll).toBeLessThanOrEqual(overflow.bandClient);
+    expect(overflow.statusRight).toBeLessThanOrEqual(overflow.win);
+    expect(overflow.docScroll).toBeLessThanOrEqual(overflow.win);
+    await controls.getByRole('button', { name: 'Lanjutkan', exact: true }).click();
+    await expect(page.locator('.sign-paused')).toHaveCount(0);
+  });
+
+  test('jump 07:00, day type weekend then weekday', async ({ page }) => {
+    await open(page);
+    const controls = page.locator('[data-area=controls]');
+    await controls.getByLabel('Lompat ke waktu').fill('07:00');
+    await controls.getByRole('button', { name: 'Lompat', exact: true }).click();
+    await expect(clock(page)).toHaveText(/^07:00:/);
+    await controls.getByRole('radio', { name: 'Akhir pekan/libur' }).click();
+    await expect(page.locator('.sign-status')).toContainText('Akhir pekan/libur');
+    await controls.getByRole('radio', { name: 'Hari kerja' }).click();
+    await expect(page.locator('.sign-status')).toContainText('Hari kerja');
+  });
+
+  test('inject ESC-P2 within 2 s (NFR-07) x5, clear marks alert Selesai', async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    const controls = page.locator('[data-area=controls]');
+    const row = page.locator('[data-area=facilities] .facility-row', { hasText: 'Eskalator 2, peron' });
+    const alerts = page.locator('[data-area=alerts]');
+    const inject = controls.getByRole('button', { name: 'Matikan fasilitas', exact: true });
+    const durations: number[] = [];
+    for (let i = 1; i <= 5; i++) {
+      await expect(row).toContainText('Beroperasi');
+      const t0 = Date.now();
+      await inject.click();
+      await expect(row).toContainText('Tidak beroperasi', { timeout: 2000 });
+      await expect(alerts.getByText('Eskalator 2, peron tidak beroperasi')).toHaveCount(i, { timeout: 2000 });
+      const ms = Date.now() - t0;
+      durations.push(ms);
+      console.log(`NFR-07 trial ${i}: ${ms} ms`);
+      expect(ms).toBeLessThanOrEqual(2000);
+      await controls.getByRole('button', { name: /^Hapus insiden: Eskalator 2, peron/ }).click();
+      await expect(row).toContainText('Beroperasi');
+      await expect(alerts.getByText('Selesai', { exact: true }).first()).toBeVisible();
+    }
+    console.log(`NFR-07 durations ms: ${durations.join(', ')}`);
+  });
+
+  test('train delay 3 min produces alert.train_delayed row', async ({ page }) => {
+    await open(page);
+    const controls = page.locator('[data-area=controls]');
+    await controls.getByRole('button', { name: 'Tunda kereta', exact: true }).click();
+    await expect(page.locator('[data-area=alerts]').getByText(/terlambat 3 menit/).first()).toBeVisible();
+  });
+
+  test('jump 08:00 weekday shows scheduled headway 5:00', async ({ page }) => {
+    await open(page);
+    const controls = page.locator('[data-area=controls]');
+    await controls.getByLabel('Lompat ke waktu').fill('08:00');
+    await controls.getByRole('button', { name: 'Lompat', exact: true }).click();
+    await expect(clock(page)).toHaveText(/^08:0/);
+    const block = page.locator('[data-area=headway] .stat-block', { hasText: 'Headway terjadwal' });
+    await expect(block.locator('.stat')).toHaveText('5:00');
+  });
+});
+
+test('timeout when simulator stopped (DASH-08)', async ({ page }) => {
+  test.skip(step !== 'timeout');
+  test.setTimeout(120_000);
+  await open(page);
+  execSync('docker compose stop simulator', { cwd: PLATFORM_DIR, stdio: 'inherit' });
+  try {
+    await page.locator('[data-area=controls]').getByRole('button', { name: 'Jeda', exact: true }).click();
+    await expect(page.locator('[data-area=controls]').getByText('Tidak ada respons dari simulator')).toBeVisible({
+      timeout: 20_000,
+    });
+  } finally {
+    execSync('docker compose start simulator', { cwd: PLATFORM_DIR, stdio: 'inherit' });
+  }
+});
+
+test('reconnect after api restart (DASH-12)', async ({ page }) => {
+  test.skip(step !== 'reconnect');
+  test.setTimeout(120_000);
+  await open(page);
+  const t0 = Date.now();
+  const restart = new Promise<void>((resolve, reject) => {
+    import('node:child_process').then(({ exec }) =>
+      exec('docker compose restart api', { cwd: PLATFORM_DIR }, (e) => (e ? reject(e) : resolve())),
+    );
+  });
+  await expect(page.getByText('Terputus', { exact: true })).toBeVisible({ timeout: 30_000 });
+  const tDown = Date.now() - t0;
+  await expect(page.getByText('Terhubung', { exact: true })).toBeVisible({ timeout: 30_000 });
+  const tUp = Date.now() - t0;
+  await restart;
+  const s = await getState();
+  await expect
+    .poll(async () => Math.abs(toSeconds((await clock(page).textContent())!) - toSeconds((await getState()).sim_time)), {
+      timeout: 10_000,
+    })
+    .toBeLessThanOrEqual(2);
+  console.log(`DASH-12 disconnected after ${tDown} ms, reconnected after ${tUp} ms; state ${JSON.stringify(s.clock)}`);
+  expect(tUp - tDown).toBeLessThanOrEqual(10_000);
+});
+
+test('replay mode rejects controls', async ({ page }) => {
+  test.skip(step !== 'replay');
+  await open(page);
+  await page.locator('[data-area=controls]').getByRole('button', { name: 'Jeda', exact: true }).click();
+  await expect(page.locator('[data-area=controls]').getByText('Kontrol nonaktif pada mode rekaman')).toBeVisible();
+});
