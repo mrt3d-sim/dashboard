@@ -192,6 +192,11 @@ body {
   margin-top: var(--space-3);
 }
 
+.panel-body:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
 .panel-waiting {
   margin: 0;
   color: var(--color-text-muted);
