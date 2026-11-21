@@ -16,7 +16,7 @@ interface I18nValue {
 const STORAGE_KEY = 'lang';
 const catalogs: Record<Lang, Record<MessageKey, string>> = { id, en };
 
-function readStoredLang(): Lang {
+export function readStoredLang(): Lang {
   try {
     const v = localStorage.getItem(STORAGE_KEY);
     if (v === 'id' || v === 'en') return v;

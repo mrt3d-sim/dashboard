@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { I18nProvider, useI18n } from './I18nProvider';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { I18nProvider, applyLang, readStoredLang, useI18n } from './I18nProvider';
 import { LanguageToggle } from './LanguageToggle';
 
 function Probe() {
@@ -70,5 +70,27 @@ describe('I18nProvider', () => {
     expect(enRadio).toHaveFocus();
     await userEvent.keyboard('{ArrowLeft}');
     expect(screen.getByRole('radio', { name: 'Bahasa Indonesia' })).toHaveAttribute('aria-checked', 'true');
+  });
+});
+
+describe('readStoredLang / applyLang', () => {
+  it('sets html lang synchronously from stored en', () => {
+    localStorage.setItem('lang', 'en');
+    applyLang(readStoredLang());
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('returns id for empty or invalid storage', () => {
+    expect(readStoredLang()).toBe('id');
+    localStorage.setItem('lang', 'fr');
+    expect(readStoredLang()).toBe('id');
+  });
+
+  it('returns id when storage throws', () => {
+    const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    expect(readStoredLang()).toBe('id');
+    spy.mockRestore();
   });
 });
