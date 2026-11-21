@@ -46,6 +46,10 @@ export function createFixtureSource(o: {
             .filter((line) => line.trim() !== '')
             .map(parseStreamMessage)
             .filter((m): m is StreamMessage => m !== null);
+          if (messages.length === 0) {
+            console.warn('mock fixture has no valid messages');
+            return;
+          }
           play(messages);
         },
         (err: unknown) => {
