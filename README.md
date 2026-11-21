@@ -28,4 +28,18 @@ DASH-01 to DASH-16 (see `CLAUDE.md` for the list and applicable NFRs).
 - Setup: [SETUP.md](SETUP.md)
 - Platform docs: `../platform/docs/PRD.md`, `../platform/docs/ARCHITECTURE.md`, `../platform/docs/DESIGN.md`
 
-No product code exists yet; this repo is a Phase 0 skeleton.
+## Status
+
+Phase 1 (M1.4) complete: all panels, controls, i18n (ID/EN), splash, mock mode and reconnect work,
+and the milestone was accepted live against the real `api` and simulator
+(see `docs/acceptance/2026-11-21-m1.4.md`). Station selector (DASH-13) and line panel (DASH-14) are
+later phases.
+
+## Run
+
+- Standalone: `pnpm install && pnpm dev:mock`, open http://localhost:5173.
+- Against the api: `pnpm dev` with the stack up (`make up` in `../platform`).
+- In the compose stack: `docker compose --profile simulator --profile api --profile dashboard up -d --build --wait`
+  from `../platform`, then `make demo-reset`; dashboard on http://localhost:5173 (built by `Dockerfile`).
+- Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`; live:
+  `LIVE_API=1 pnpm exec playwright test --project live-api` (stack must be up).
