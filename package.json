@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
+    "e2e": "playwright test",
     "gen:types": "openapi-typescript ../platform/contracts/openapi.yaml -o src/contracts/schema.d.ts",
     "gen:reference": "node scripts/gen-reference.ts",
     "sync:upstream": "node scripts/sync-upstream.ts"
