@@ -15,6 +15,8 @@ import { FacilityPanel } from './panels/FacilityPanel';
 import { ControlsPanel } from './controls/ControlsPanel';
 import { TrainPanel } from './panels/TrainPanel';
 import { useStation } from './state/StoreProvider';
+import { Splash } from './splash/Splash';
+import { useSplashGate } from './splash/useSplashGate';
 
 const PANELS: { area: string; titleKey: MessageKey; body?: () => ReactElement }[] = [
   { area: 'headway', titleKey: 'panel.headway', body: HeadwayPanel },
@@ -28,8 +30,11 @@ const PANELS: { area: string; titleKey: MessageKey; body?: () => ReactElement }[
 export function App({ config, store, client }: { config: AppConfig; store: StationStore; client: ApiClient }) {
   useDataSource(config, store);
   const { t } = useI18n();
+  const gate = useSplashGate();
   const waiting = useStation((s) => s.station === null);
   const value = useMemo(() => ({ config, client }), [config, client]);
+
+  if (gate.open) return <Splash onDone={gate.done} reducedMotion={gate.reducedMotion} />;
 
   return (
     <AppContextProvider value={value}>

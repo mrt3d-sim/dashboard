@@ -14,6 +14,7 @@ import { makeDelta } from './state/testMessages';
 import { createStationStore } from './state/store';
 
 vi.mock('./source/useDataSource', () => ({ useDataSource: vi.fn() }));
+vi.mock('@lottiefiles/dotlottie-react', () => ({ DotLottieReact: () => null }));
 
 const firstSnapshot = JSON.parse(
   readFileSync(resolve(__dirname, '../public/mock/bhi-weekday-am-peak.ndjson'), 'utf8').split('\n')[0] ?? '',
@@ -40,7 +41,10 @@ function setup(opts: { seeded?: boolean; lang?: Lang; config?: Partial<AppConfig
   return store;
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.setItem('splashSeen', '1');
+});
 
 describe('App shell', () => {
   it('shows clock, day type, speed and connection word', () => {
@@ -116,5 +120,22 @@ describe('App shell', () => {
     const areas = Array.from(document.querySelectorAll('[data-area]')).map((e) => e.getAttribute('data-area'));
     expect(areas).toEqual(['headway', 'platforms', 'trains', 'facilities', 'alerts', 'controls']);
     expect(screen.queryByText(id['panel.waiting'])).toBeNull();
+  });
+});
+
+describe('App splash gate', () => {
+  it('shows only the splash until it finishes', async () => {
+    sessionStorage.removeItem('splashSeen');
+    vi.useFakeTimers();
+    try {
+      setup();
+      expect(screen.queryByRole('banner')).toBeNull();
+      expect(screen.getByLabelText(id['splash.loading'])).toBeTruthy();
+      act(() => void vi.advanceTimersByTime(3000));
+      expect(screen.getByRole('banner')).toBeTruthy();
+      expect(sessionStorage.getItem('splashSeen')).toBe('1');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
