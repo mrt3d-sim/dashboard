@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import en from '../src/i18n/en.json';
 import id from '../src/i18n/id.json';
@@ -26,6 +26,16 @@ function readEnum(name: string): string[] {
   const dts = readFileSync(resolve(__dirname, '../src/contracts/schema.d.ts'), 'utf8');
   const line = new RegExp(`^\\s+${name}: (.+);$`, 'm').exec(dts)?.[1] ?? '';
   return [...line.matchAll(/"([^"]+)"/g)].map((m) => m[1] as string);
+}
+
+const DYNAMIC_PREFIXES = ['reason.', 'train.state.', 'crowd.', 'severity.', 'facility.type.', 'level.', 'daytype.'];
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) return sourceFiles(p);
+    return /\.(ts|tsx)$/.test(p) && !/\.test\.tsx?$/.test(p) && !p.endsWith('.d.ts') ? [p] : [];
+  });
 }
 
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -64,6 +74,16 @@ describe('catalogs', () => {
       expect(idCat, key).toHaveProperty([key]);
       expect(enCat, key).toHaveProperty([key]);
     }
+  });
+
+  it('have no unreferenced keys', () => {
+    const code = sourceFiles(resolve(__dirname, '../src'))
+      .map((f) => readFileSync(f, 'utf8'))
+      .join('\n');
+    const unused = Object.keys(idCat).filter(
+      (k) => !DYNAMIC_PREFIXES.some((p) => k.startsWith(p)) && !new RegExp(`['"\`]${k.replace(/\./g, '\\.')}['"\`]`).test(code),
+    );
+    expect(unused).toEqual([]);
   });
 
   it('carry the disclaimers verbatim', () => {
