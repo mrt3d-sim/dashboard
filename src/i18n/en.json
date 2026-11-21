@@ -75,6 +75,8 @@
   "control.facility.select": "Select facility",
   "control.train.select": "Select train",
   "control.minutes": "Minutes",
+  "incident.delay_label": "{train}, {n} min",
+  "incident.delay_label_no_train": "{n} min",
   "control.clear": "Clear incident",
   "control.incidents.active": "Active incidents",
   "control.incidents.none": "None",

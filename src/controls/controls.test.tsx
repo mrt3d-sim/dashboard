@@ -128,12 +128,12 @@ describe('IncidentControls', () => {
     await user.click(btn);
     expect(client.injectIncident).toHaveBeenLastCalledWith({ type: 'train_delay', delay_minutes: 3 });
     const input = screen.getByLabelText(id['control.minutes']) as HTMLInputElement;
-    await waitFor(() => expect(btn.hasAttribute('disabled')).toBe(false));
+    await waitFor(() => expect(btn.getAttribute('aria-disabled')).toBeNull());
     await user.clear(input);
     await user.type(input, '99');
     await user.click(btn);
     expect(client.injectIncident).toHaveBeenLastCalledWith({ type: 'train_delay', delay_minutes: 60 });
-    await waitFor(() => expect(btn.hasAttribute('disabled')).toBe(false));
+    await waitFor(() => expect(btn.getAttribute('aria-disabled')).toBeNull());
     await user.clear(input);
     const calls = client.injectIncident.mock.calls.length;
     await user.click(btn);
@@ -194,7 +194,7 @@ describe('result display', () => {
 });
 
 describe('pending', () => {
-  it('disables buttons while pending (no second call)', async () => {
+  it('marks buttons aria-disabled while pending and ignores a second click', async () => {
     let resolve!: (o: ControlOutcome) => void;
     const client = fakeClient();
     client.injectIncident.mockImplementation(() => new Promise<ControlOutcome>((r) => (resolve = r)));
@@ -203,9 +203,49 @@ describe('pending', () => {
     await user.click(btn);
     await user.click(btn);
     expect(client.injectIncident).toHaveBeenCalledTimes(1);
-    expect(btn.hasAttribute('disabled')).toBe(true);
-    await act(async () => resolve(ACK));
+    expect(btn.getAttribute('aria-disabled')).toBe('true');
     expect(btn.hasAttribute('disabled')).toBe(false);
+    await act(async () => resolve(ACK));
+    expect(btn.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('keeps keyboard focus on the activated button after the command resolves', async () => {
+    let resolve!: (o: ControlOutcome) => void;
+    const client = fakeClient();
+    client.pause.mockImplementation(() => new Promise<ControlOutcome>((r) => (resolve = r)));
+    const { user } = setup({ client });
+    const btn = screen.getByRole('button', { name: id['control.pause'] });
+    btn.focus();
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(btn);
+    await act(async () => resolve(ACK));
+    expect(document.activeElement).toBe(btn);
+  });
+});
+
+describe('incident labels', () => {
+  it('composes train delay labels from catalog keys', () => {
+    const store = createStationStore();
+    store.receive(
+      makeSnapshot(100, {
+        incidents: [
+          { id: 'inc-2', type: 'train_delay', train_id: 'TS-07', delay_minutes: 5, started_at: '07:00:00' },
+          { id: 'inc-3', type: 'train_delay', delay_minutes: 2, started_at: '07:00:00' },
+        ],
+      }),
+    );
+    const config = readConfig({}, '');
+    render(
+      <I18nProvider initialLang="id">
+        <StoreProvider store={store}>
+          <AppContextProvider value={{ config, client: fakeClient() }}>
+            <IncidentControls />
+          </AppContextProvider>
+        </StoreProvider>
+      </I18nProvider>,
+    );
+    expect(screen.getByText('TS-07, 5 menit', { selector: '.incident-name' })).toBeTruthy();
+    expect(screen.getByText('2 menit', { selector: '.incident-name' })).toBeTruthy();
   });
 });
 
