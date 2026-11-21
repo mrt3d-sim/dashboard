@@ -1,8 +1,41 @@
+import { useMemo } from 'react';
+import type { ApiClient } from './api/client';
+import { AppContextProvider } from './AppContext';
+import { Header } from './components/Header';
+import { MockBanner } from './components/MockBanner';
+import { Panel } from './components/Panel';
 import type { AppConfig } from './config';
+import { useI18n, type MessageKey } from './i18n/I18nProvider';
 import { useDataSource } from './source/useDataSource';
 import type { StationStore } from './state/store';
+import { useStation } from './state/StoreProvider';
 
-export function App({ config, store }: { config: AppConfig; store: StationStore }) {
+const PANELS: { area: string; titleKey: MessageKey }[] = [
+  { area: 'headway', titleKey: 'panel.headway' },
+  { area: 'platforms', titleKey: 'panel.platform_load' },
+  { area: 'trains', titleKey: 'panel.trains' },
+  { area: 'facilities', titleKey: 'panel.facilities' },
+  { area: 'alerts', titleKey: 'panel.alerts' },
+  { area: 'controls', titleKey: 'panel.controls' },
+];
+
+export function App({ config, store, client }: { config: AppConfig; store: StationStore; client: ApiClient }) {
   useDataSource(config, store);
-  return <main />;
+  const { t } = useI18n();
+  const waiting = useStation((s) => s.station === null);
+  const value = useMemo(() => ({ config, client }), [config, client]);
+
+  return (
+    <AppContextProvider value={value}>
+      <Header />
+      {config.mockMode ? <MockBanner /> : null}
+      <main className="app-grid">
+        {PANELS.map((p) => (
+          <Panel key={p.area} area={p.area} titleKey={p.titleKey}>
+            {waiting ? <p className="panel-waiting">{t('panel.waiting')}</p> : null}
+          </Panel>
+        ))}
+      </main>
+    </AppContextProvider>
+  );
 }
