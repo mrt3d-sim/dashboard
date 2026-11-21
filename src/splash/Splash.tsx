@@ -2,9 +2,11 @@ import { DotLottieReact, type DotLottie } from '@lottiefiles/dotlottie-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DisclaimerBar } from '../components/DisclaimerBar';
 import { useI18n } from '../i18n/I18nProvider';
+import './wasm';
 import { INTRO, OUTRO, REDUCED_MOTION_FRAME, SPLASH_HARD_CAP_MS, SPLASH_REDUCED_MS } from './markers';
 
 const SRC = `${import.meta.env.BASE_URL}splash.lottie`;
+const INTRO_SEGMENT: [number, number] = [INTRO[0], INTRO[1]];
 const SKIP_KEYS = new Set(['Escape', 'Enter', ' ']);
 
 export function Splash({ onDone, reducedMotion }: { onDone(): void; reducedMotion: boolean }) {
@@ -87,7 +89,7 @@ export function Splash({ onDone, reducedMotion }: { onDone(): void; reducedMotio
             src={SRC}
             autoplay={!reducedMotion}
             loop={false}
-            segment={reducedMotion ? undefined : [INTRO[0], INTRO[1]]}
+            segment={reducedMotion ? undefined : INTRO_SEGMENT}
             dotLottieRefCallback={setPlayer}
           />
         </div>

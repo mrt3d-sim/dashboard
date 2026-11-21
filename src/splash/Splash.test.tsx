@@ -32,9 +32,14 @@ const lastProps = () => h.props[h.props.length - 1] ?? {};
 vi.mock('@lottiefiles/dotlottie-react', async () => {
   const React = await import('react');
   return {
+    setWasmUrl: vi.fn(),
     DotLottieReact: (props: Record<string, unknown>) => {
       h.props.push(props);
       const cb = props.dotLottieRefCallback as ((d: unknown) => void) | undefined;
+      const segment = props.segment as [number, number] | undefined;
+      React.useEffect(() => {
+        if (segment) (h.fake as FakeLottie).setSegment(segment[0], segment[1]);
+      }, [segment]);
       React.useEffect(() => {
         cb?.(h.fake);
         return () => cb?.(null);
@@ -85,6 +90,20 @@ describe('Splash', () => {
     expect(onDone).not.toHaveBeenCalled();
     act(() => fake().emit('complete'));
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('a re-render mid-outro does not reset the segment to intro', () => {
+    const { rerender } = mount();
+    act(() => fake().emit('load'));
+    act(() => fake().emit('complete'));
+    const calls = () => fake().setSegment.mock.calls.map((c) => c.join(','));
+    expect(calls().at(-1)).toBe('120,135');
+    rerender(
+      <I18nProvider initialLang="id">
+        <Splash onDone={vi.fn()} reducedMotion={false} />
+      </I18nProvider>,
+    );
+    expect(calls().at(-1)).toBe('120,135');
   });
 
   it('calls onDone once by the 3000 ms hard cap', () => {
