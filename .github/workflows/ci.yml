@@ -35,5 +35,5 @@ jobs:
       - run: pnpm test
       - name: Generated types are up to date
         run: pnpm gen:types && git diff --exit-code
-      - run: pnpm build
       - run: bash ../platform/scripts/check-secrets.sh .
+      - run: pnpm build
