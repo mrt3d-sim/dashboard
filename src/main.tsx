@@ -5,9 +5,15 @@ import './styles/tokens.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { readConfig } from './config';
 import { I18nProvider, applyLang, readStoredLang } from './i18n/I18nProvider';
+import { StoreProvider } from './state/StoreProvider';
+import { createStationStore } from './state/store';
 
 applyLang(readStoredLang());
+
+const config = readConfig(import.meta.env, location.search);
+const store = createStationStore();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('root element missing');
@@ -15,7 +21,9 @@ if (!root) throw new Error('root element missing');
 createRoot(root).render(
   <StrictMode>
     <I18nProvider>
-      <App />
+      <StoreProvider store={store}>
+        <App config={config} store={store} />
+      </StoreProvider>
     </I18nProvider>
   </StrictMode>,
 );

@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
-    "gen:types": "openapi-typescript ../platform/contracts/openapi.yaml -o src/contracts/schema.d.ts"
+    "gen:types": "openapi-typescript ../platform/contracts/openapi.yaml -o src/contracts/schema.d.ts",
+    "sync:upstream": "node scripts/sync-upstream.ts"
   },
   "dependencies": {
     "@fontsource-variable/public-sans": "5.3.0",
