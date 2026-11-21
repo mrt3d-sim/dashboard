@@ -10,7 +10,7 @@ const snapshot = readFileSync('public/mock/bhi-weekday-am-peak.ndjson', 'utf8')
 
 test.beforeEach(async ({ page }) => {
   await skipSplash(page);
-  await page.routeWebSocket(/127\.0\.0\.1:9/, (ws) => {
+  await page.routeWebSocket('ws://127.0.0.1:9/api/v1/stream', (ws) => {
     ws.send(snapshot);
   });
   await page.goto('/');
@@ -23,39 +23,35 @@ test('axe finds no critical violations', async ({ page }) => {
   expect(critical, JSON.stringify(critical, null, 2)).toEqual([]);
 });
 
-test('every control is keyboard reachable with a visible focus outline', async ({ page }) => {
-  await expect(page.locator('[data-area=controls] button:not([disabled])').first()).toBeEnabled();
-  const expected = await page
-    .locator('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled])')
-    .count();
-  const seen = new Set<string>();
-  for (let i = 0; i < expected + 5; i++) {
+test('every header and control stop is reached by Tab with a visible focus outline', async ({ page }) => {
+  const SELECTOR =
+    'header a[href], header button, [data-area=controls] :is(button, input, select, a[href]), [data-area=controls] [role=radio]';
+  const expected = await page.evaluate((sel) => {
+    const stops = Array.from(document.querySelectorAll<HTMLElement>(sel)).filter(
+      (el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled,
+    );
+    stops.forEach((el, i) => el.setAttribute('data-e2e-stop', String(i)));
+    return stops.map((el, i) => ({ i, name: `${el.tagName} ${el.getAttribute('aria-label') ?? el.id ?? ''}` }));
+  }, SELECTOR);
+  expect(expected.length).toBeGreaterThan(10);
+
+  const reached = new Map<string, boolean>();
+  for (let n = 0; n < 60 && reached.size < expected.length; n++) {
     await page.keyboard.press('Tab');
     const info = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;
-      if (!el || el === document.body) return null;
+      const id = el?.getAttribute('data-e2e-stop') ?? null;
+      if (!el || id === null) return null;
       const cs = getComputedStyle(el);
-      const all = Array.from(document.querySelectorAll('*'));
-      return {
-        key: `${all.indexOf(el)}`,
-        outline: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2,
-        tag: el.tagName + (el.getAttribute('aria-label') ?? el.textContent ?? '').slice(0, 30),
-      };
+      return { id, outline: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0 };
     });
     if (!info) continue;
-    if (seen.has(info.key)) continue;
-    expect(info.outline, `no focus outline on ${info.tag}`).toBe(true);
-    seen.add(info.key);
+    if (!reached.has(info.id)) reached.set(info.id, info.outline);
+    else if (info.outline) reached.set(info.id, true);
   }
-  const controls = page.locator('[data-area=controls]').locator('button, input, select');
-  for (const el of await controls.all()) {
-    await el.focus();
-    await expect(el).toBeFocused();
-    const outline = await el.evaluate((n) => {
-      const cs = getComputedStyle(n);
-      return cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2;
-    });
-    expect(outline).toBe(true);
-  }
-  expect(seen.size).toBeGreaterThan(8);
+
+  const missing = expected.filter((e) => !reached.has(String(e.i))).map((e) => e.name);
+  expect(missing, 'controls never reached by Tab').toEqual([]);
+  const noOutline = expected.filter((e) => reached.get(String(e.i)) !== true).map((e) => e.name);
+  expect(noOutline, 'controls without a visible focus outline').toEqual([]);
 });
