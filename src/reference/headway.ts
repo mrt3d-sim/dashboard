@@ -1,6 +1,6 @@
 import type { Departure } from '../contracts/types';
 
-function toSeconds(time: string): number {
+export function toSeconds(time: string): number {
   const [h = 0, m = 0, s = 0] = time.split(':').map(Number);
   return h * 3600 + m * 60 + s;
 }

@@ -89,5 +89,17 @@
   "splash.skip": "Skip",
   "splash.loading": "Loading",
   "header.paused": "Paused",
-  "brand.logo_alt": "MRT Jakarta logo"
+  "brand.logo_alt": "MRT Jakarta logo",
+  "headway.current": "Current headway",
+  "headway.scheduled": "Scheduled headway",
+  "track.label": "Track {track}",
+  "platform.waiting": "Waiting",
+  "platform.occupancy": "Occupancy",
+  "platform.next_departure": "Next departure",
+  "train.col.id": "Train",
+  "train.col.state": "State",
+  "train.col.track": "Track",
+  "train.col.load": "Load",
+  "train.col.delay": "Delay",
+  "train.none": "No trains"
 }

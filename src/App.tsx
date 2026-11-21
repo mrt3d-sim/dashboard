@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactElement } from 'react';
 import type { ApiClient } from './api/client';
 import { AppContextProvider } from './AppContext';
 import { Header } from './components/Header';
@@ -8,12 +8,15 @@ import type { AppConfig } from './config';
 import { useI18n, type MessageKey } from './i18n/I18nProvider';
 import { useDataSource } from './source/useDataSource';
 import type { StationStore } from './state/store';
+import { HeadwayPanel } from './panels/HeadwayPanel';
+import { PlatformPanel } from './panels/PlatformPanel';
+import { TrainPanel } from './panels/TrainPanel';
 import { useStation } from './state/StoreProvider';
 
-const PANELS: { area: string; titleKey: MessageKey }[] = [
-  { area: 'headway', titleKey: 'panel.headway' },
-  { area: 'platforms', titleKey: 'panel.platform_load' },
-  { area: 'trains', titleKey: 'panel.trains' },
+const PANELS: { area: string; titleKey: MessageKey; body?: () => ReactElement }[] = [
+  { area: 'headway', titleKey: 'panel.headway', body: HeadwayPanel },
+  { area: 'platforms', titleKey: 'panel.platform_load', body: PlatformPanel },
+  { area: 'trains', titleKey: 'panel.trains', body: TrainPanel },
   { area: 'facilities', titleKey: 'panel.facilities' },
   { area: 'alerts', titleKey: 'panel.alerts' },
   { area: 'controls', titleKey: 'panel.controls' },
@@ -32,7 +35,7 @@ export function App({ config, store, client }: { config: AppConfig; store: Stati
       <main className="app-grid">
         {PANELS.map((p) => (
           <Panel key={p.area} area={p.area} titleKey={p.titleKey}>
-            {waiting ? <p className="panel-waiting">{t('panel.waiting')}</p> : null}
+            {waiting ? <p className="panel-waiting">{t('panel.waiting')}</p> : p.body ? <p.body /> : null}
           </Panel>
         ))}
       </main>
