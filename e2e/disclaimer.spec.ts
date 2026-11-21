@@ -1,4 +1,10 @@
+import type { Page } from '@playwright/test';
 import { DISCLAIMER_EN, DISCLAIMER_ID, expect, setLang, skipSplash, test } from './helpers';
+
+async function waitPopulated(page: Page): Promise<void> {
+  await expect(page.locator('.sign-clock')).toHaveText(/\d\d:\d\d:\d\d/);
+  await expect(page.locator('[data-area=facilities] li').first()).toBeVisible();
+}
 
 const VIEWPORTS = [
   { width: 1280, height: 800 },
@@ -12,6 +18,7 @@ for (const vp of VIEWPORTS) {
       await skipSplash(page);
       await setLang(page, lang);
       await page.goto('/');
+      await waitPopulated(page);
       const header = page.locator('header');
       const en = header.getByText(DISCLAIMER_EN, { exact: true });
       await expect(en).toBeInViewport({ ratio: 1 });
@@ -31,7 +38,7 @@ test('header fits at 1280x800 in ID', async ({ page }) => {
   await skipSplash(page);
   await setLang(page, 'id');
   await page.goto('/');
-  await expect(page.locator('.sign-clock')).toHaveText(/\d\d:\d\d:\d\d/);
+  await waitPopulated(page);
   const fit = await page.locator('header').evaluate((el) => ({
     scrollWidth: el.scrollWidth,
     clientWidth: el.clientWidth,
