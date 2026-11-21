@@ -7,8 +7,8 @@ export function DisclaimerBar() {
     <div className="disclaimer-bar">
       <Info size={16} aria-hidden="true" />
       <div>
-        {lang === 'id' ? <p>{t('disclaimer.id')}</p> : null}
-        <p className={lang === 'id' ? 'disclaimer-sub' : undefined}>{t('disclaimer.en')}</p>
+        {lang === 'id' ? <p lang="id">{t('disclaimer.id')}</p> : null}
+        <p lang="en" className={lang === 'id' ? 'disclaimer-sub' : undefined}>{t('disclaimer.en')}</p>
       </div>
     </div>
   );

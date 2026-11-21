@@ -76,6 +76,8 @@ describe('App shell', () => {
     const header = screen.getByRole('banner');
     expect(within(header).getByText(id['disclaimer.id'])).toBeTruthy();
     expect(within(header).getByText(id['disclaimer.en'])).toBeTruthy();
+    expect(within(header).getByText(id['disclaimer.id']).getAttribute('lang')).toBe('id');
+    expect(within(header).getByText(id['disclaimer.en']).getAttribute('lang')).toBe('en');
   });
 
   it('EN mode shows only the EN disclaimer line', () => {
