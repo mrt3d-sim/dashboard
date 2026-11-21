@@ -1,0 +1,171 @@
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import id from '../i18n/id.json';
+import { I18nProvider } from '../i18n/I18nProvider';
+import { Splash } from './Splash';
+import { useSplashGate } from './useSplashGate';
+
+type Listener = () => void;
+class FakeLottie {
+  isLoaded = false;
+  listeners = new Map<string, Set<Listener>>();
+  setFrame = vi.fn();
+  setSegment = vi.fn();
+  play = vi.fn();
+  addEventListener(type: string, cb: Listener) {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+    this.listeners.get(type)?.add(cb);
+  }
+  removeEventListener(type: string, cb: Listener) {
+    this.listeners.get(type)?.delete(cb);
+  }
+  emit(type: string) {
+    if (type === 'load') this.isLoaded = true;
+    for (const cb of [...(this.listeners.get(type) ?? [])]) cb();
+  }
+}
+
+const h = vi.hoisted(() => ({ props: [] as Record<string, unknown>[], fake: null as unknown }));
+const fake = () => h.fake as FakeLottie;
+const lastProps = () => h.props[h.props.length - 1] ?? {};
+
+vi.mock('@lottiefiles/dotlottie-react', async () => {
+  const React = await import('react');
+  return {
+    DotLottieReact: (props: Record<string, unknown>) => {
+      h.props.push(props);
+      const cb = props.dotLottieRefCallback as ((d: unknown) => void) | undefined;
+      React.useEffect(() => {
+        cb?.(h.fake);
+        return () => cb?.(null);
+      }, [cb]);
+      return React.createElement('canvas', { 'data-testid': 'lottie' });
+    },
+  };
+});
+
+function mount(reducedMotion = false) {
+  const onDone = vi.fn();
+  const view = render(
+    <I18nProvider initialLang="id">
+      <Splash onDone={onDone} reducedMotion={reducedMotion} />
+    </I18nProvider>,
+  );
+  return { onDone, ...view };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  h.props.length = 0;
+  h.fake = new FakeLottie();
+  sessionStorage.clear();
+});
+afterEach(() => vi.useRealTimers());
+
+describe('Splash', () => {
+  it('renders the disclaimer, loading label and busy state; animation hidden', () => {
+    mount();
+    expect(screen.getByText(id['disclaimer.id'])).toBeTruthy();
+    expect(screen.getByText(id['disclaimer.en'])).toBeTruthy();
+    const region = screen.getByLabelText(id['splash.loading']);
+    expect(region.getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByTestId('lottie').closest('[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('plays intro segment then outro, then done', () => {
+    const { onDone } = mount();
+    expect(lastProps().autoplay).toBe(true);
+    expect(lastProps().loop).toBe(false);
+    expect(lastProps().segment).toEqual([0, 72]);
+    expect(String(lastProps().src)).toContain('splash.lottie');
+    act(() => fake().emit('load'));
+    act(() => fake().emit('complete'));
+    expect(fake().setSegment).toHaveBeenCalledWith(120, 135);
+    expect(fake().play).toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    act(() => fake().emit('complete'));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls onDone once by the 3000 ms hard cap', () => {
+    const { onDone } = mount();
+    act(() => void vi.advanceTimersByTime(2999));
+    expect(onDone).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(onDone).toHaveBeenCalledTimes(1);
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('Esc when player not ready finishes immediately', () => {
+    const { onDone } = mount();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['Escape', 'Enter', ' '])('key %s when ready jumps to outro then done', (key) => {
+    const { onDone } = mount();
+    act(() => fake().emit('load'));
+    fireEvent.keyDown(window, { key });
+    expect(fake().setSegment).toHaveBeenCalledWith(120, 135);
+    expect(onDone).not.toHaveBeenCalled();
+    act(() => fake().emit('complete'));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('Lewati button skips', () => {
+    const { onDone } = mount();
+    fireEvent.click(screen.getByRole('button', { name: id['splash.skip'] }));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('click anywhere skips', () => {
+    const { onDone, container } = mount();
+    fireEvent.click(container.querySelector('.splash') as Element);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('reduced motion: no autoplay, static frame 72, done after 1500 ms', () => {
+    const { onDone } = mount(true);
+    expect(lastProps().autoplay).toBe(false);
+    act(() => fake().emit('load'));
+    expect(fake().setFrame).toHaveBeenCalledWith(72);
+    expect(fake().play).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1499));
+    expect(onDone).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('reduced motion: skip button finishes immediately', () => {
+    const { onDone } = mount(true);
+    fireEvent.click(screen.getByRole('button', { name: id['splash.skip'] }));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useSplashGate', () => {
+  it('opens once per session', () => {
+    const first = renderHook(() => useSplashGate());
+    expect(first.result.current.open).toBe(true);
+    act(() => first.result.current.done());
+    expect(first.result.current.open).toBe(false);
+    expect(sessionStorage.getItem('splashSeen')).toBe('1');
+    const second = renderHook(() => useSplashGate());
+    expect(second.result.current.open).toBe(false);
+  });
+
+  it('opens when storage throws', () => {
+    const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const { result } = renderHook(() => useSplashGate());
+    expect(result.current.open).toBe(true);
+    spy.mockRestore();
+  });
+
+  it('reducedMotion false when matchMedia is missing', () => {
+    const { result } = renderHook(() => useSplashGate());
+    expect(result.current.reducedMotion).toBe(false);
+  });
+});
