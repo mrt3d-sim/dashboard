@@ -61,6 +61,7 @@
   "reason.no_upcoming_departure": "No upcoming departure",
   "control.ack": "Accepted",
   "control.rejected": "Rejected",
+  "control.unreachable": "API unreachable",
   "control.timeout": "No response from simulator",
   "control.pending": "Sending",
   "control.speed": "Speed",
