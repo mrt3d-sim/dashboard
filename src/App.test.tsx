@@ -14,7 +14,7 @@ import { makeDelta } from './state/testMessages';
 import { createStationStore } from './state/store';
 
 vi.mock('./source/useDataSource', () => ({ useDataSource: vi.fn() }));
-vi.mock('@lottiefiles/dotlottie-react', () => ({ DotLottieReact: () => null }));
+vi.mock('@lottiefiles/dotlottie-react', () => ({ DotLottieReact: () => null, setWasmUrl: () => {} }));
 
 const firstSnapshot = JSON.parse(
   readFileSync(resolve(__dirname, '../public/mock/bhi-weekday-am-peak.ndjson'), 'utf8').split('\n')[0] ?? '',
