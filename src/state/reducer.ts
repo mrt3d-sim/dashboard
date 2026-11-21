@@ -39,12 +39,16 @@ function mergeActive<T extends { cleared_at?: string }>(
   return upsertBy(items, incoming, id).filter((item) => item.cleared_at === undefined);
 }
 
+export function alertKey(alert: Alert): string {
+  return `${alert.id}|${alert.raised_at}`;
+}
+
 function logAlerts(log: readonly LoggedAlert[], incoming: readonly Alert[]): LoggedAlert[] {
   const next = [...log];
   const fresh: LoggedAlert[] = [];
   for (const alert of incoming) {
     const entry: LoggedAlert = { alert, cleared: alert.cleared_at !== undefined };
-    const i = next.findIndex((l) => l.alert.id === alert.id);
+    const i = next.findIndex((l) => alertKey(l.alert) === alertKey(alert));
     if (i >= 0) next[i] = entry;
     else fresh.unshift(entry);
   }
@@ -52,9 +56,9 @@ function logAlerts(log: readonly LoggedAlert[], incoming: readonly Alert[]): Log
 }
 
 function fromSnapshot(snapshot: Snapshot, prevLog: readonly LoggedAlert[]): StationState {
-  const activeIds = new Set(snapshot.alerts.map((a) => a.id));
+  const activeKeys = new Set(snapshot.alerts.map(alertKey));
   const marked = prevLog.map((l) =>
-    !l.cleared && !activeIds.has(l.alert.id) ? { ...l, cleared: true } : l,
+    !l.cleared && !activeKeys.has(alertKey(l.alert)) ? { ...l, cleared: true } : l,
   );
   return { snapshot, alertLog: logAlerts(marked, snapshot.alerts) };
 }

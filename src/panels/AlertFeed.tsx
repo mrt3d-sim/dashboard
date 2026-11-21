@@ -3,6 +3,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import type { Alert, FacilityId, Severity } from '../contracts/types';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { useFacilityName } from '../reference/facilityName';
+import { alertKey } from '../state/reducer';
 import { useStation } from '../state/StoreProvider';
 
 const SEVERITY_ICON: Record<Severity, LucideIcon> = {
@@ -38,7 +39,7 @@ export function AlertFeed() {
             const Icon = SEVERITY_ICON[alert.severity];
             return (
               <li
-                key={alert.id}
+                key={alertKey(alert)}
                 className={cleared ? 'alert-row is-cleared' : 'alert-row'}
                 data-severity={alert.severity}
               >

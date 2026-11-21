@@ -191,6 +191,28 @@ describe('applyMessage', () => {
     expect(s.snapshot.alerts.map((a) => a.id).sort()).toEqual(['alr-0004', 'alr-0005']);
   });
 
+  it('a reused alert id with a different raised_at is a new log entry (delta)', () => {
+    const old = alert('alr-0004', { raised_at: '07:05:00', cleared_at: '07:06:00' });
+    let s = apply(start(), delta(101, { alerts: [old] }));
+    const fresh = alert('alr-0004', { raised_at: '06:58:00' });
+    s = apply(s, delta(102, { alerts: [fresh] }));
+    expect(s.alertLog).toEqual([
+      { alert: fresh, cleared: false },
+      { alert: old, cleared: true },
+    ]);
+  });
+
+  it('a reused alert id with a different raised_at is a new log entry (snapshot)', () => {
+    const old = alert('alr-0004', { raised_at: '07:05:00' });
+    let s = apply(start(), delta(101, { alerts: [old] }));
+    const fresh = alert('alr-0004', { raised_at: '06:58:00' });
+    s = apply(s, snap({ seq: 200, alerts: [fresh] }));
+    expect(s.alertLog).toEqual([
+      { alert: fresh, cleared: false },
+      { alert: old, cleared: true },
+    ]);
+  });
+
   it('alertLog is capped at 200, dropping the oldest', () => {
     let s = start();
     for (let i = 0; i < 205; i++) {
