@@ -15,6 +15,8 @@ folder works as long as `platform` and `dashboard` sit side by side.
 4. Install and run:
    - `pnpm install`
    - `pnpm dev:mock` for standalone mock mode (no API needed), open http://localhost:5173
+   - demo fallback: open http://localhost:5173/?mockRate=10 (fixture at 10x: first alert after ~1 min,
+     full loop ~5.5 min; default rate is 1x = 55 min)
    - `pnpm dev` to use the real `api` on localhost:8080 (start it from `platform` with `make up`)
    - `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e` to run all checks
      (first run needs `pnpm exec playwright install chromium`)
