@@ -29,17 +29,28 @@ export function HeadwayPanel() {
           <span className="stat-label">{t('headway.scheduled')}</span>
         </div>
       </div>
-      <ul className="departure-list">
-        {latest.map((d) => (
-          <li key={`${d.train_id}-${d.actual}`}>
-            <span className="departure-id">{d.train_id}</span>
-            <span>{t('track.label', { track: d.track })}</span>
-            <span className="num">{d.scheduled}</span>
-            <span className="num">{d.actual}</span>
-            <span className="num">{delayLabel(d.scheduled, d.actual)}</span>
-          </li>
-        ))}
-      </ul>
+      <table className="departure-table">
+        <thead>
+          <tr>
+            <th scope="col">{t('headway.col.train')}</th>
+            <th scope="col">{t('headway.col.track')}</th>
+            <th scope="col">{t('headway.col.scheduled')}</th>
+            <th scope="col">{t('headway.col.actual')}</th>
+            <th scope="col">{t('headway.col.delay')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {latest.map((d) => (
+            <tr key={`${d.train_id}-${d.actual}`}>
+              <td className="departure-id">{d.train_id}</td>
+              <td>{t('track.label', { track: d.track })}</td>
+              <td className="num">{d.scheduled}</td>
+              <td className="num">{d.actual}</td>
+              <td className="num">{delayLabel(d.scheduled, d.actual)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

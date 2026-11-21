@@ -80,7 +80,7 @@ describe('PlatformPanel', () => {
 describe('TrainPanel', () => {
   it('lists sorted trains with localized state and values', () => {
     setup();
-    const rows = screen.getAllByRole('row').slice(1);
+    const rows = within(screen.getAllByRole('table')[1]!).getAllByRole('row').slice(1);
     expect(within(rows[0]!).getByText('TS-07')).toBeTruthy();
     expect(within(rows[0]!).getByText(id['train.state.doors_closed'])).toBeTruthy();
     expect(within(rows[0]!).getByText('62 %')).toBeTruthy();
@@ -106,11 +106,33 @@ describe('HeadwayPanel', () => {
   });
   it('lists last 5 departures newest first with delay', () => {
     setup();
-    const list = screen.getByRole('list');
-    const items = within(list).getAllByRole('listitem');
-    expect(items).toHaveLength(5);
-    expect(within(items[0]!).getByText('TS-06')).toBeTruthy();
-    expect(within(items[1]!).getByText('+0:04')).toBeTruthy();
-    expect(within(list).queryByText('TS-01')).toBeNull();
+    const table = screen.getAllByRole('table')[0]!;
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(5);
+    expect(within(rows[0]!).getByText('TS-06')).toBeTruthy();
+    expect(within(rows[1]!).getByText('+0:04')).toBeTruthy();
+    expect(within(table).queryByText('TS-01')).toBeNull();
+  });
+  it('labels departure columns and associates times with their headers', () => {
+    setup();
+    const table = screen.getAllByRole('table')[0]!;
+    const headers = within(table).getAllByRole('columnheader');
+    expect(headers.map((h) => h.textContent)).toEqual([
+      id['headway.col.train'],
+      id['headway.col.track'],
+      id['headway.col.scheduled'],
+      id['headway.col.actual'],
+      id['headway.col.delay'],
+    ]);
+    for (const h of headers) expect(h.getAttribute('scope')).toBe('col');
+    const row = within(table).getByText('TS-05').closest('tr')!;
+    const cells = within(row).getAllByRole('cell');
+    expect(cells[headers.findIndex((h) => h.textContent === 'Jadwal')]!.textContent).toBe('07:59:00');
+    expect(cells[headers.findIndex((h) => h.textContent === 'Aktual')]!.textContent).toBe('07:59:04');
+  });
+  it('uses English column labels in EN mode', () => {
+    setup('en');
+    expect(screen.getByRole('columnheader', { name: en['headway.col.scheduled'] })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: en['headway.col.actual'] })).toBeTruthy();
   });
 });
