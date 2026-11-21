@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { readConfig } from './config';
+
+describe('readConfig', () => {
+  it('returns defaults for empty env', () => {
+    expect(readConfig({}, '')).toEqual({
+      apiBaseUrl: 'http://localhost:8080',
+      wsUrl: 'ws://localhost:8080/api/v1/stream',
+      viewerUrl: 'http://localhost:5174',
+      webUrl: 'http://localhost:4321',
+      mockMode: false,
+      mockRate: 1,
+    });
+  });
+
+  it('derives wss url from https api base', () => {
+    expect(readConfig({ VITE_API_BASE_URL: 'https://h:9' }, '').wsUrl).toBe(
+      'wss://h:9/api/v1/stream',
+    );
+  });
+
+  it('prefers explicit VITE_WS_URL', () => {
+    const cfg = readConfig({ VITE_API_BASE_URL: 'https://h:9', VITE_WS_URL: 'ws://x/y' }, '');
+    expect(cfg.wsUrl).toBe('ws://x/y');
+  });
+
+  it('reads viewer and web urls', () => {
+    const cfg = readConfig({ VITE_VIEWER_URL: 'http://v', VITE_WEB_URL: 'http://w' }, '');
+    expect(cfg.viewerUrl).toBe('http://v');
+    expect(cfg.webUrl).toBe('http://w');
+  });
+
+  it('parses mock mode', () => {
+    expect(readConfig({ VITE_MOCK_MODE: 'true' }, '').mockMode).toBe(true);
+    expect(readConfig({ VITE_MOCK_MODE: 'false' }, '').mockMode).toBe(false);
+    expect(readConfig({ VITE_MOCK_MODE: '' }, '').mockMode).toBe(false);
+  });
+
+  it('parses mockRate from query, falling back to 1', () => {
+    expect(readConfig({}, '?mockRate=600').mockRate).toBe(600);
+    expect(readConfig({}, '?mockRate=-1').mockRate).toBe(1);
+    expect(readConfig({}, '?mockRate=abc').mockRate).toBe(1);
+    expect(readConfig({}, '?mockRate=0').mockRate).toBe(1);
+  });
+});
