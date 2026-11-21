@@ -45,13 +45,17 @@ export function createApiClient(
     }
     try {
       const res = await fetchImpl(`${base}${path}`, init);
-      if (res.ok) return { kind: 'ack', result: (await res.json()) as ControlResult };
+      if (res.ok) {
+        try {
+          return { kind: 'ack', result: (await res.json()) as ControlResult };
+        } catch {
+          return { kind: 'reject', reason: 'internal_error', status: res.status };
+        }
+      }
       if (res.status === 504) return { kind: 'timeout' };
       return { kind: 'reject', reason: await readReason(res), status: res.status };
-    } catch (err) {
-      if (controller.signal.aborted) return { kind: 'timeout' };
-      void err;
-      return { kind: 'unreachable' };
+    } catch {
+      return controller.signal.aborted ? { kind: 'timeout' } : { kind: 'unreachable' };
     } finally {
       clearTimeout(timer);
     }
