@@ -66,6 +66,15 @@ describe('api client outcomes', () => {
     const { client } = setup(() => json(503, {}));
     expect(await client.pause()).toEqual({ kind: 'reject', reason: 'internal_error', status: 503 });
   });
+  it('2xx with non-JSON body -> reject internal_error', async () => {
+    const { client } = setup(() => new Response('not json', { status: 200 }));
+    expect(await client.pause()).toEqual({ kind: 'reject', reason: 'internal_error', status: 200 });
+  });
+  it('201 with empty body -> reject internal_error', async () => {
+    const { client } = setup(() => new Response('', { status: 201 }));
+    const out = await client.injectIncident({ type: 'train_delay', train_id: 'T1', delay_s: 60 } as never);
+    expect(out).toEqual({ kind: 'reject', reason: 'internal_error', status: 201 });
+  });
   it('fetch TypeError -> unreachable', async () => {
     const { client } = setup(() => Promise.reject(new TypeError('Failed to fetch')));
     expect(await client.pause()).toEqual({ kind: 'unreachable' });
