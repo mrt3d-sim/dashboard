@@ -8,6 +8,7 @@
   "lang.short.id": "ID",
   "lang.short.en": "EN",
   "mock.notice": "Mode rekaman: data diputar ulang dari berkas, kontrol nonaktif",
+  "mock.rate": "Kecepatan putar ulang {rate}×",
   "conn.connecting": "Menghubungkan",
   "conn.connected": "Terhubung",
   "conn.disconnected": "Terputus",
