@@ -87,5 +87,7 @@
   "link.viewer": "Open 3D view",
   "link.web": "Home",
   "splash.skip": "Skip",
-  "splash.loading": "Loading"
+  "splash.loading": "Loading",
+  "header.paused": "Paused",
+  "brand.logo_alt": "MRT Jakarta logo"
 }

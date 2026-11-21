@@ -87,5 +87,7 @@
   "link.viewer": "Buka tampilan 3D",
   "link.web": "Beranda",
   "splash.skip": "Lewati",
-  "splash.loading": "Memuat"
+  "splash.loading": "Memuat",
+  "header.paused": "Dijeda",
+  "brand.logo_alt": "Logo MRT Jakarta"
 }

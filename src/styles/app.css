@@ -1,0 +1,213 @@
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  overflow: hidden;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-header {
+  flex: none;
+  background: var(--color-sign);
+  color: var(--color-on-sign);
+}
+
+.sign-band {
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.sign-brand,
+.sign-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sign-brand img {
+  height: 20px;
+  width: auto;
+  display: block;
+}
+
+.sign-divider {
+  width: 1px;
+  height: 24px;
+  background: var(--color-on-sign-muted);
+}
+
+.sign-title {
+  font: var(--text-h3);
+}
+
+.sign-status {
+  font: var(--text-ui);
+  gap: var(--space-4);
+}
+
+.sign-clock {
+  font: var(--text-clock);
+  font-variant-numeric: tabular-nums;
+}
+
+.sign-num {
+  font-family: var(--font-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.sign-paused {
+  font: var(--text-small);
+  color: var(--color-status-warn-text);
+}
+
+.sign-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-on-sign);
+  text-underline-offset: 3px;
+}
+
+.sign-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.queue-rule {
+  height: 3px;
+  background: var(--color-queue-line);
+}
+
+.disclaimer-bar {
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--text-small);
+}
+
+.disclaimer-bar p {
+  margin: 0;
+}
+
+.disclaimer-bar .disclaimer-sub {
+  color: var(--color-on-sign-muted);
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  font: var(--text-small);
+  font-weight: 600;
+}
+
+.status-badge[data-tone='ok'] {
+  color: var(--color-status-ok-text);
+}
+.status-badge[data-tone='warn'] {
+  color: var(--color-status-warn-text);
+}
+.status-badge[data-tone='bad'] {
+  color: var(--color-status-bad-text);
+}
+.status-badge[data-tone='info'] {
+  color: var(--color-status-info-text);
+}
+.status-badge[data-tone='muted'] {
+  color: var(--color-text-muted);
+}
+
+.mock-banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-left: 4px solid var(--color-sev-info-signal);
+  background: var(--color-surface);
+  color: var(--color-status-info-text);
+  font: var(--text-ui);
+}
+
+.app-grid {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+}
+
+.panel-head {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.panel-head h2 {
+  margin: 0;
+  font: var(--text-h3);
+}
+
+.panel-meta {
+  font: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin-top: var(--space-3);
+}
+
+.panel-waiting {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.panel[data-area='headway'] {
+  grid-column: span 3;
+}
+.panel[data-area='platforms'] {
+  grid-column: span 4;
+}
+.panel[data-area='trains'] {
+  grid-column: span 5;
+}
+.panel[data-area='facilities'],
+.panel[data-area='alerts'],
+.panel[data-area='controls'] {
+  grid-column: span 4;
+}
