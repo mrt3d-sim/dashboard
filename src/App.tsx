@@ -3,6 +3,7 @@ import type { ApiClient } from './api/client';
 import { AppContextProvider } from './AppContext';
 import { Header } from './components/Header';
 import { MockBanner } from './components/MockBanner';
+import { PanelErrorBoundary } from './errors/ErrorBoundary';
 import { Panel } from './components/Panel';
 import type { AppConfig } from './config';
 import { useI18n, type MessageKey } from './i18n/I18nProvider';
@@ -43,7 +44,13 @@ export function App({ config, store, client }: { config: AppConfig; store: Stati
       <main className="app-grid">
         {PANELS.map((p) => (
           <Panel key={p.area} area={p.area} titleKey={p.titleKey}>
-            {waiting ? <p className="panel-waiting">{t('panel.waiting')}</p> : p.body ? <p.body /> : null}
+            {waiting ? (
+              <p className="panel-waiting">{t('panel.waiting')}</p>
+            ) : p.body ? (
+              <PanelErrorBoundary>
+                <p.body />
+              </PanelErrorBoundary>
+            ) : null}
           </Panel>
         ))}
       </main>
