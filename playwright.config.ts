@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const MOCK_PORT = 5173;
+const MOCK_PORT = Number(process.env['PW_MOCK_PORT'] ?? 5173);
 const LIVE_PORT = 4173;
 const LIVE_API = process.env['LIVE_API'] === '1';
 
