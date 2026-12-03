@@ -135,6 +135,15 @@ describe('App shell', () => {
     expect(areas).toEqual(['headway', 'platforms', 'trains', 'facilities', 'alerts', 'controls']);
     expect(screen.queryByText(id['panel.waiting'])).toBeNull();
   });
+
+  it('each scrolling panel body is a keyboard-focusable region named by its title', () => {
+    setup();
+    for (const key of ['panel.headway', 'panel.platform_load', 'panel.trains', 'panel.facilities', 'panel.alerts', 'panel.controls'] as const) {
+      const region = screen.getByRole('region', { name: id[key] });
+      expect(region).toHaveClass('panel-body');
+      expect(region.tabIndex).toBe(0);
+    }
+  });
 });
 
 describe('App splash gate', () => {
