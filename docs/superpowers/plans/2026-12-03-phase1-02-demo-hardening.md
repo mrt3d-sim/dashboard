@@ -106,3 +106,14 @@ and the e2e suite, recorded in an acceptance file.
 - [ ] Write `docs/acceptance/2026-12-03-m1.8.md` with real output for D1–D5.
 - [ ] Commit `docs: record M1.8 dashboard acceptance`, push, CI green on pushed HEAD (`gh run watch`).
 - [ ] Print the PROGRESS handoff block for the owner.
+
+### Task 6: D6 — splash ends within 3 s (decision 34, NFR-11)
+
+- [x] Unit test first: `src/splash/Splash.test.tsx` "calls onDone once by the … ms hard cap" at the
+  new cap (2900 ms, then 2700 ms after measurement); run, see it fail against 3000; set `SPLASH_HARD_CAP_MS` in
+  `src/splash/markers.ts`; green.
+- [x] `e2e/splash.spec.ts`: an init script records `performance.now()` when `.splash` leaves the
+  DOM (MutationObserver); assert ≤ 3000 ms from navigation start, no wall clock.
+- [x] `--retries=0`: 3 full runs; `splash.spec.ts --repeat-each=10 --workers=4` (40 timing runs);
+  5/5 against the compose `dashboard` image. Lower the cap if the in-page time needs it.
+- [x] Gate, acceptance note, commit, push, CI green; print the PROGRESS block.
