@@ -15,7 +15,9 @@ Both read the same API stream, so they stay consistent.
 
 - Reads live state from the `api` repo (REST + WebSocket); never talks to the simulator directly.
 - Sends demo commands (speed, pause, jump, inject/clear incident) through the `api`.
-- Runs alone in mock mode, playing a recorded fixture with controls disabled.
+- Runs alone in mock mode, playing a recorded fixture with controls disabled (a copy of
+  `../platform/contracts/fixtures/bhi-weekday-am-peak.ndjson` from the private companion repo
+  `platform`, members only, in `public/mock/`).
 - Stack: React + Vite (ADR 0007). Dev port 5173.
 
 ## Owned requirements
@@ -26,7 +28,7 @@ DASH-01 to DASH-16 (see `CLAUDE.md` for the list and applicable NFRs).
 
 - Agent guide: [CLAUDE.md](CLAUDE.md)
 - Setup: [SETUP.md](SETUP.md)
-- Platform docs: `../platform/docs/PRD.md`, `../platform/docs/ARCHITECTURE.md`, `../platform/docs/DESIGN.md`
+- Platform docs (private companion repo `platform`, members only): `../platform/docs/PRD.md`, `../platform/docs/ARCHITECTURE.md`, `../platform/docs/DESIGN.md`
 
 ## Status
 
@@ -41,7 +43,7 @@ later phases.
 - Demo fallback: the fixture plays at 1x (55 min, first alert after ~10 min). Open
   http://localhost:5173/?mockRate=10 for 10x playback (first alert after ~1 min, full loop ~5.5 min);
   the banner shows the playback rate when it is not 1.
-- Against the api: `pnpm dev` with the stack up (`make up` in `../platform`).
+- Against the api: `pnpm dev` with the stack up (`make up` in `../platform`, the private companion repo `platform`, members only).
 - In the compose stack: `docker compose --profile simulator --profile api --profile dashboard up -d --build --wait`
   from `../platform`, then `make demo-reset`; dashboard on http://localhost:5173 (built by `Dockerfile`).
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`; live:

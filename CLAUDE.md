@@ -11,7 +11,8 @@ Every view carries: "Concept/demo — not an official MRT Jakarta product; data 
 ## Stack
 
 - React + Vite, TypeScript strict (the one main framework; ADR 0007).
-- Types generated from `../platform/contracts` with openapi-typescript, committed; CI fails on drift.
+- Types generated from `../platform/contracts` (private companion repo `platform`, members only)
+  with openapi-typescript, committed; CI fails on drift.
 - i18n via message catalogs, Bahasa Indonesia default with English toggle (ADR 0009).
 - Dark theme per `../platform/docs/DESIGN.md`. Dev port 5173 (ARCHITECTURE port map).
 - No Go in this repo.
@@ -37,8 +38,8 @@ bash ../platform/scripts/check-secrets.sh .
 
 ## Contracts
 
-- REST and WebSocket contracts live in `../platform/contracts` (ADR 0010); never hand-edit
-  generated types.
+- REST and WebSocket contracts live in `../platform/contracts`, in the private companion repo
+  `platform` (members only; ADR 0010); never hand-edit generated types.
 - WebSocket: first message is a `snapshot`, later messages are `delta` with increasing sequence
   numbers; resync from snapshot after disconnect (NFR-04, DASH-12).
 - Commands go to the `api` only; the api forwards to the simulator over RabbitMQ (ADR 0004).
@@ -47,8 +48,8 @@ bash ../platform/scripts/check-secrets.sh .
 Mock / standalone mode: with the mock flag set the dashboard plays a recorded fixture, needs no
 API, and disables controls with a notice (DASH-11, ARCHITECTURE standalone modes).
 
-Docs: [PRD](../platform/docs/PRD.md), [ARCHITECTURE](../platform/docs/ARCHITECTURE.md),
-[DESIGN](../platform/docs/DESIGN.md),
+Docs (private companion repo `platform`, members only): [PRD](../platform/docs/PRD.md),
+[ARCHITECTURE](../platform/docs/ARCHITECTURE.md), [DESIGN](../platform/docs/DESIGN.md),
 [ADR 0002](../platform/docs/decisions/0002-server-side-simulation.md),
 [ADR 0003](../platform/docs/decisions/0003-repo-split-and-org.md),
 [ADR 0006](../platform/docs/decisions/0006-sibling-clone-orchestration.md),
@@ -67,7 +68,7 @@ Docs: [PRD](../platform/docs/PRD.md), [ARCHITECTURE](../platform/docs/ARCHITECTU
 - Go never in frontend; one framework only (React + Vite).
 - Conventional Commits, one logical change per commit, no co-author lines.
 - Run `bash ../platform/scripts/check-secrets.sh .` before every commit.
-- Private repo only; no deploy, no hosting.
+- Public repo; no deploy, no hosting.
 
 ## Requirements
 
@@ -92,6 +93,6 @@ Owned (PRD `DASH`, `../platform/docs/PRD.md`):
 
 Applicable NFRs: NFR-04 mid-run join, NFR-07 incident propagation ≤ 2 s, NFR-09 i18n ID/EN,
 NFR-10 disclaimer, NFR-11 Lottie splash, NFR-12 data provenance, NFR-13 no credentials,
-NFR-14 private only, NFR-15 contract-first, NFR-16 one framework, NFR-17 standalone repo,
+NFR-14 public, no hosting, NFR-15 contract-first, NFR-16 one framework, NFR-17 standalone repo,
 NFR-18 quality gates, NFR-20 desktop Chrome ≥ 1280×800, NFR-22 readable status,
 NFR-23 no official-product impression.

@@ -1,12 +1,14 @@
 # SETUP — dashboard (MacBook, from zero)
 
-Machine-level setup (Homebrew, Node, Docker, gh) is in `../platform/docs/SETUP-MACBOOK.md`. Do that
-first. This file covers only this repo. Recommended sibling folder is `~/code/mrt3d-sim/`; any
-folder works as long as `platform` and `dashboard` sit side by side.
+Machine-level setup (Homebrew, Node, Docker, gh) is in `../platform/docs/SETUP-MACBOOK.md`, in the
+private companion repo `platform` (members only). Do that first. This file covers only this repo.
+Recommended sibling folder is `~/code/mrt3d-sim/`; any folder works as long as
+`platform` and `dashboard` sit side by side.
 
 ## Steps
 
-1. Clone: `gh repo clone mrt3d-sim/dashboard` into the sibling folder next to `platform`
+1. Clone: `gh repo clone mrt3d-sim/dashboard` into the sibling folder next to `platform`,
+   the private companion repo (members only; contracts, fixture, compose stack, check-secrets)
    (`~/code/mrt3d-sim/` by default; any sibling folder works).
 2. Install Node and pnpm: `brew install node@24 pnpm`. node@24 is keg-only, so add
    `export PATH="/opt/homebrew/opt/node@24/bin:$PATH"` to `~/.zshrc` (see the platform setup doc).
