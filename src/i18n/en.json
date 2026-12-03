@@ -107,5 +107,9 @@
   "train.col.track": "Track",
   "train.col.load": "Load",
   "train.col.delay": "Delay",
-  "train.none": "No trains"
+  "train.none": "No trains",
+  "error.status": "Error",
+  "error.app": "The dashboard could not be displayed. Reload the page to continue.",
+  "error.panel": "This panel could not be displayed. Other panels keep running.",
+  "error.reload": "Reload"
 }

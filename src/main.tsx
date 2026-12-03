@@ -7,6 +7,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { createApiClient } from './api/client';
+import { AppErrorBoundary, rootOptions } from './errors/ErrorBoundary';
 import { readConfig } from './config';
 import { I18nProvider, applyLang, readStoredLang } from './i18n/I18nProvider';
 import { StoreProvider } from './state/StoreProvider';
@@ -21,12 +22,14 @@ const store = createStationStore();
 const root = document.getElementById('root');
 if (!root) throw new Error('root element missing');
 
-createRoot(root).render(
+createRoot(root, rootOptions).render(
   <StrictMode>
     <I18nProvider>
-      <StoreProvider store={store}>
-        <App config={config} store={store} client={client} />
-      </StoreProvider>
+      <AppErrorBoundary>
+        <StoreProvider store={store}>
+          <App config={config} store={store} client={client} />
+        </StoreProvider>
+      </AppErrorBoundary>
     </I18nProvider>
   </StrictMode>,
 );

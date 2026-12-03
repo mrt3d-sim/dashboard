@@ -107,5 +107,9 @@
   "train.col.track": "Jalur",
   "train.col.load": "Muatan",
   "train.col.delay": "Tunda",
-  "train.none": "Tidak ada kereta"
+  "train.none": "Tidak ada kereta",
+  "error.status": "Galat",
+  "error.app": "Dasbor gagal ditampilkan. Muat ulang halaman untuk melanjutkan.",
+  "error.panel": "Panel ini gagal ditampilkan. Panel lain tetap berjalan.",
+  "error.reload": "Muat ulang"
 }

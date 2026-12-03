@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { act, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { rootOptions } from './errors/ErrorBoundary';
 import type { ApiClient } from './api/client';
 import { readConfig, type AppConfig } from './config';
 import type { Snapshot } from './contracts/types';
@@ -149,6 +150,40 @@ describe('App splash gate', () => {
       expect(sessionStorage.getItem('splashSeen')).toBe('1');
     } finally {
       vi.useRealTimers();
+    }
+  });
+});
+
+describe('App panel error boundary', () => {
+  it('a panel that throws shows its fallback while header and other panels render', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const store = createStationStore();
+      const train = firstSnapshot.trains[0]!;
+      store.receive({ ...firstSnapshot, trains: [{ ...train, state: 'bogus' as typeof train.state }] });
+      store.setConnection('connected');
+      render(
+        <I18nProvider initialLang="id">
+          <StoreProvider store={store}>
+            <App config={baseConfig} store={store} client={client} />
+          </StoreProvider>
+        </I18nProvider>,
+        rootOptions,
+      );
+      const trains = screen.getByRole('region', { name: id['panel.trains'] });
+      expect(within(trains).getByRole('alert')).toHaveTextContent(id['error.panel']);
+      expect(within(trains).getByText(id['error.status'])).toBeInTheDocument();
+      expect(within(trains).getByRole('button', { name: id['error.reload'] })).toBeInTheDocument();
+      const header = screen.getByRole('banner');
+      expect(within(header).getByText(id['disclaimer.id'])).toBeVisible();
+      expect(within(header).getByText(id['disclaimer.en'])).toBeVisible();
+      const facilities = screen.getByRole('region', { name: id['panel.facilities'] });
+      expect(within(facilities).queryByRole('alert')).toBeNull();
+      expect(within(facilities).getAllByRole('listitem').length).toBeGreaterThan(0);
+      const hits = consoleError.mock.calls.filter((args) => args.some((a) => a instanceof Error));
+      expect(hits).toHaveLength(1);
+    } finally {
+      consoleError.mockRestore();
     }
   });
 });
