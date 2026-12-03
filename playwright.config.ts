@@ -14,12 +14,12 @@ export default defineConfig({
   projects: [
     {
       name: 'mock',
-      testIgnore: /(a11y|live)\.spec\.ts/,
+      testIgnore: /(a11y|layout|live)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${MOCK_PORT}` },
     },
     {
       name: 'live',
-      testMatch: /a11y\.spec\.ts/,
+      testMatch: /(a11y|layout)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${LIVE_PORT}` },
     },
     ...(LIVE_API

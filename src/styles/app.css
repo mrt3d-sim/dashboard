@@ -202,15 +202,9 @@ body {
   color: var(--color-text-muted);
 }
 
-.panel[data-area='headway'] {
-  grid-column: span 3;
-}
-.panel[data-area='platforms'] {
-  grid-column: span 4;
-}
-.panel[data-area='trains'] {
-  grid-column: span 5;
-}
+.panel[data-area='headway'],
+.panel[data-area='platforms'],
+.panel[data-area='trains'],
 .panel[data-area='facilities'],
 .panel[data-area='alerts'],
 .panel[data-area='controls'] {
@@ -246,6 +240,7 @@ body {
 .departure-table td {
   padding: var(--space-1) var(--space-2) var(--space-1) 0;
   text-align: left;
+  white-space: nowrap;
   border-top: 1px solid var(--color-divider);
 }
 .departure-table th {
@@ -404,7 +399,7 @@ body {
 .controls-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 .control-group {
   display: flex;
@@ -422,8 +417,11 @@ body {
   font: var(--text-small);
   color: var(--color-text-muted);
 }
+.incident-form .control-label {
+  min-width: 5em;
+}
 .control-subhead {
-  margin: var(--space-2) 0 0;
+  margin: 0;
   font: var(--text-small);
   color: var(--color-text-muted);
 }
@@ -431,7 +429,7 @@ body {
   display: inline-flex;
 }
 .pill {
-  padding: 4px 12px;
+  padding: 2px 12px;
   font: inherit;
   cursor: pointer;
   border-radius: var(--radius-pill);
@@ -444,7 +442,7 @@ body {
   color: var(--color-on-primary);
 }
 .btn {
-  padding: 4px 12px;
+  padding: 2px 12px;
   font: inherit;
   cursor: pointer;
   border-radius: var(--radius-md);
@@ -472,7 +470,7 @@ body {
   padding: var(--space-4);
 }
 .field {
-  padding: 4px 8px;
+  padding: 2px 8px;
   font: inherit;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-control-border);
@@ -481,6 +479,10 @@ body {
 }
 .field-narrow {
   width: 5em;
+}
+select.field {
+  flex: 1 1 0;
+  min-width: 0;
 }
 .pill:disabled,
 .btn:disabled,
@@ -503,6 +505,11 @@ body {
   margin: 0;
   font: var(--text-small);
   font-weight: 600;
+}
+/* Empty result stays mounted as a live region but takes no room, including its flex gap. */
+.control-result:empty {
+  min-height: 0;
+  margin-top: calc(-1 * var(--space-2));
 }
 .control-result[data-tone='ok'] {
   color: var(--color-status-ok-text);

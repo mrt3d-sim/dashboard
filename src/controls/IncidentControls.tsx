@@ -37,11 +37,15 @@ export function IncidentControls() {
   };
 
   return (
-    <div className="control-group">
+    <div className="control-group incident-form">
+      <h3 className="control-subhead">{t('control.incidents')}</h3>
       <div className="control-row">
+        <label className="control-label" htmlFor="incident-facility">
+          {t('control.facility.select')}
+        </label>
         <select
+          id="incident-facility"
           className="field"
-          aria-label={t('control.facility.select')}
           value={facility}
           disabled={off}
           onChange={(e) => setFacility(e.target.value as FacilityId)}
@@ -63,12 +67,15 @@ export function IncidentControls() {
         </button>
       </div>
       <div className="control-row">
+        <label className="control-label" htmlFor="incident-minutes">
+          {t('control.minutes')}
+        </label>
         <input
+          id="incident-minutes"
           type="number"
           min={DELAY_MIN}
           max={DELAY_MAX}
           className="field field-narrow"
-          aria-label={t('control.minutes')}
           value={minutes}
           disabled={off}
           onChange={(e) => setMinutes(e.target.value)}
