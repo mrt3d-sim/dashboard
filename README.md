@@ -46,3 +46,8 @@ later phases.
   from `../platform`, then `make demo-reset`; dashboard on http://localhost:5173 (built by `Dockerfile`).
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`; live:
   `LIVE_API=1 pnpm exec playwright test --project live-api` (stack must be up).
+
+## Licence
+
+Public repo; no deploy, no hosting. Code: MIT ([LICENSE](LICENSE)). Docs, Markdown and generated
+assets: CC BY 4.0 ([LICENSE-docs](LICENSE-docs)). Third-party sources keep their own licence.
