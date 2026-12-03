@@ -148,6 +148,24 @@ test.describe('live api', () => {
     const block = page.locator('[data-area=headway] .stat-block', { hasText: 'Headway terjadwal' });
     await expect(block.locator('.stat')).toHaveText('5:00');
   });
+
+  test('720 px window: speed, inject and clear from the pinned controls (decision 26)', async ({ page }) => {
+    await page.setViewportSize({ width: 720, height: 780 });
+    await open(page);
+    const controls = page.locator('[data-area=controls]');
+    await controls.getByRole('radio', { name: '60×' }).click();
+    await expect(page.locator('.sign-status .sign-num')).toHaveText('60×');
+    await controls.getByRole('radio', { name: '1×' }).click();
+    await expect(page.locator('.sign-status .sign-num')).toHaveText('1×');
+    const row = page.locator('[data-area=facilities] .facility-row', { hasText: 'Eskalator 2, peron' });
+    await row.scrollIntoViewIfNeeded();
+    await controls.getByRole('button', { name: 'Matikan fasilitas', exact: true }).click();
+    await expect(row).toContainText('Tidak beroperasi', { timeout: 2000 });
+    await expect(row).toBeInViewport();
+    await expect(controls).toBeInViewport();
+    await controls.getByRole('button', { name: /^Hapus insiden: Eskalator 2, peron/ }).click();
+    await expect(row).toContainText('Beroperasi');
+  });
 });
 
 test('timeout when simulator stopped (DASH-08)', async ({ page }) => {
