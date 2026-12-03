@@ -8,7 +8,7 @@ import id from '../i18n/id.json';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
-import { makeSnapshot } from '../state/testMessages';
+import { makeDelta, makeSnapshot } from '../state/testMessages';
 import { IncidentControls } from './IncidentControls';
 import { TimeControls } from './TimeControls';
 
@@ -85,6 +85,23 @@ describe('TimeControls', () => {
     await user.type(input, '07:30');
     await user.click(screen.getByRole('button', { name: id['control.jump.apply'] }));
     expect(client.jump).toHaveBeenCalledWith('07:30:00');
+  });
+
+  it('jump field follows sim time until the user edits it, then again after jumping', async () => {
+    const { client, user, store } = setup();
+    const input = screen.getByLabelText(id['control.jump']) as HTMLInputElement;
+    act(() => store.receive(makeDelta(101, { sim_time: '07:05:30' })));
+    expect(input.value).toBe('07:05');
+    await user.clear(input);
+    await user.type(input, '08:15');
+    act(() => store.receive(makeDelta(102, { sim_time: '07:06:00' })));
+    expect(input.value).toBe('08:15');
+    await user.click(screen.getByRole('button', { name: id['control.jump.apply'] }));
+    expect(client.jump).toHaveBeenCalledWith('08:15:00');
+    act(() => store.receive(makeDelta(103, { sim_time: '08:15:00' })));
+    expect(input.value).toBe('08:15');
+    act(() => store.receive(makeDelta(104, { sim_time: '08:16:10' })));
+    expect(input.value).toBe('08:16');
   });
 
   it('day type radiogroup', async () => {

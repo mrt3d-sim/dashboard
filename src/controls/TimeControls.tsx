@@ -16,7 +16,8 @@ export function TimeControls() {
   const clock = useStation((s) => s.station?.snapshot.clock);
   const simTime = useStation((s) => s.station?.snapshot.sim_time);
   const { run, pending, outcome } = useControl();
-  const [time, setTime] = useState(() => (simTime ?? '').slice(0, 5));
+  const [draft, setDraft] = useState<string | null>(null);
+  const time = draft ?? (simTime ?? '').slice(0, 5);
   const off = config.mockMode;
 
   const paused = clock?.paused ?? false;
@@ -53,14 +54,17 @@ export function TimeControls() {
           className="field"
           value={time}
           disabled={off}
-          onChange={(e) => setTime(e.target.value)}
+          onChange={(e) => setDraft(e.target.value)}
         />
         <button
           type="button"
           className="btn"
           disabled={off || time === ''}
           aria-disabled={pending || undefined}
-          onClick={() => void run(() => client.jump(`${time}:00`))}
+          onClick={() => {
+            setDraft(null);
+            void run(() => client.jump(`${time}:00`));
+          }}
         >
           {t('control.jump.apply')}
         </button>
