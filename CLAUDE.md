@@ -59,7 +59,7 @@ Docs: [PRD](../platform/docs/PRD.md), [ARCHITECTURE](../platform/docs/ARCHITECTU
 ## Rules
 
 - No credentials in any file, prompt, commit or log.
-- No internal MRT hosts, dev servers or databases; reference data only from public
+- No internal systems, credentials or non-public data; reference data only from public
   https://www.jakartamrt.co.id (or cited public sources).
 - Disclaimer visible without scrolling on every view, both languages.
 - No hard-coded UI text; all strings from catalogs, ID first.

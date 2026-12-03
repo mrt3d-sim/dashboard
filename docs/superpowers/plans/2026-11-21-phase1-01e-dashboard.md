@@ -1,5 +1,7 @@
 # Dashboard M1.4 Implementation Plan
 
+Edited 2026-12-03 for public release; decisions unchanged.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 > Concept/demo — not an official MRT Jakarta product; data simulated.
@@ -49,7 +51,6 @@ public/mock/bhi-weekday-am-peak.ndjson   copy of PLAT-06 (sync script)
 public/splash.lottie                copy of ../assets/dist/splash.lottie (sync script)
 scripts/sync-upstream.ts            copies fixture + splash from siblings; --check fails on drift
 scripts/gen-reference.ts            builds src/reference/timetable.json from the platform timetable CSV
-scripts/fetch-logo.sh               one-time download of the public reversed logo + provenance
 src/main.tsx, src/App.tsx
 src/config.ts                       readConfig
 src/contracts/schema.d.ts (generated), src/contracts/types.ts (aliases only)
@@ -206,13 +207,13 @@ export function useTimetable(config: AppConfig, client: ApiClient, dayType: DayT
 
 ### Task 6: App shell — header, disclaimer, mock banner (DASH-09, DASH-10, DASH-11, DASH-15)
 
-**Files:** Create `src/components/{Header,DisclaimerBar,MockBanner,StatusBadge,Panel}.tsx`, `src/styles/app.css`, `scripts/fetch-logo.sh`, `src/assets/brand/logo-white.png` + `.provenance.json`; modify `src/App.tsx`, `src/main.tsx`; tests.
+**Files:** Create `src/components/{Header,DisclaimerBar,MockBanner,StatusBadge,Panel}.tsx`, `src/styles/app.css`, `src/assets/brand/logo-white.png` + `.provenance.json`; modify `src/App.tsx`, `src/main.tsx`; tests.
 
 **Interfaces — Consumes:** `useStation`, `useI18n`, `AppConfig`. **Produces:** `StatusBadge({ tone: 'ok'|'warn'|'bad'|'info'|'muted', icon: LucideIcon, label: string })`; `Panel({ titleKey: MessageKey, meta?: ReactNode, children })`; `App({ config, store, client })`; `ConfigContext`/`useAppContext(): { config, client }`.
 
 Layout (DESIGN "Panel", 1280×800, no page scroll): fixed header block = sign band 48 px (logo ≥ 20 px, divider, `app.title`; right: clock `--text-clock`, day type, speed "60×", connection badge, links "Buka tampilan 3D"/"Open 3D view" → `viewerUrl` and "Beranda"/"Home" → `webUrl`, LanguageToggle) + 3 px queue-line rule + DisclaimerBar; below, `MockBanner` when mock; main grid 12 columns, 16 px gutters, `height: calc(100vh - header)`, panels scroll internally: row 1 Headway (3) · Platform load (4) · Trains (5); row 2 Facilities (4) · Alert feed (4) · Controls (4).
 
-- [ ] **Step 1:** `scripts/fetch-logo.sh` downloads `https://www.jakartamrt.co.id/assets/logo-white-DZ62P-M6.png` (DESIGN Brand table) once and writes provenance `{url, accessed, sha256}`; run it; commit the PNG (`*.png` reviewed, < 50 KB expected). If unreachable, stop and report — never recolour the full-colour logo.
+- [ ] **Step 1:** Copy the reversed project mark `logo-white.png` and its provenance `{name, note, sha256}` from `../assets/dist/brand/`; commit the PNG (`*.png` reviewed, < 50 KB expected).
 - [ ] **Step 2: Failing tests** (`App.test.tsx`, store seeded with the first fixture snapshot):
   - header shows `06:55:00`, `Hari kerja`, `1×`, connection word `Terhubung` with an icon (not colour only); after a delta with `clock.multiplier: 60, paused: true`, shows `60×` and a paused label.
   - disclaimer: ID mode shows both verbatim lines; EN mode shows only EN line; it is inside the `<header>` element.

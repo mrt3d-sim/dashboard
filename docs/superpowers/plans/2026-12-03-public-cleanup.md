@@ -53,14 +53,14 @@ pins the brand files to the original mark.
 - Create: `test/brand.test.ts`
 - Modify: `src/assets/brand/logo-white.png`, `src/assets/brand/logo-white.provenance.json` (copied from `../assets/dist/brand/`),
   `src/i18n/id.json`, `src/i18n/en.json` (`brand.logo_alt` → `"MRT3D Sim"`)
-- Delete: `scripts/fetch-logo.sh`
+- Delete: the logo download script in `scripts/`
 
 - [ ] Step 1: `test/brand.test.ts`:
   - provenance `note === 'original project mark'`, `name === 'MRT3D Sim project mark'`, no `url` key,
     raw text does not match `/jakartamrt/i`;
   - `sha256(logo-white.png) === provenance.sha256`;
   - if `../assets/dist/brand/logo-white.png` exists (not an LFS pointer): sha256 of both files equal;
-  - `existsSync('scripts/fetch-logo.sh') === false`;
+  - no file in `scripts/` has `logo` in its name;
   - `id.json` and `en.json` `brand.logo_alt === 'MRT3D Sim'`.
 - [ ] Step 2: `pnpm test test/brand.test.ts` → FAIL.
 - [ ] Step 3: Copy the two files, delete the script, set the alt text.
@@ -70,7 +70,7 @@ pins the brand files to the original mark.
 ### Task 3: Neutral wording and F6 patch
 
 **Files:**
-- Modify: `CLAUDE.md` (Rules line "No internal MRT hosts, dev servers or databases…" → "No internal
+- Modify: `CLAUDE.md` (Rules line on internal MRT hosts → "No internal
   systems, credentials or non-public data; reference data only from public https://www.jakartamrt.co.id
   (or cited public sources)."), `docs/superpowers/plans/2026-11-21-phase1-01e-dashboard.md` (top line
   "Edited 2026-12-03 for public release; decisions unchanged."; lines 52, 209, 215 describe the brand
