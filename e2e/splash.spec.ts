@@ -29,12 +29,23 @@ for (const vp of VIEWPORTS) {
 test.describe('default viewport', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('plays via local wasm, animates, ends within 3.5 s of navigation', async ({ page }) => {
+  test('plays via local wasm, animates, ends within 3 s of navigation start', async ({ page }) => {
     const wasm: number[] = [];
     page.on('response', (r) => {
       if (/\/assets\/dotlottie-player-[^/]*\.wasm$/.test(new URL(r.url()).pathname)) wasm.push(r.status());
     });
-    const start = Date.now();
+    await page.addInitScript(() => {
+      const w = window as Window & { __splashGoneAt?: number };
+      let seen = false;
+      new MutationObserver((_, obs) => {
+        const present = document.querySelector('.splash') !== null;
+        if (present) seen = true;
+        else if (seen) {
+          w.__splashGoneAt = performance.now();
+          obs.disconnect();
+        }
+      }).observe(document, { childList: true, subtree: true });
+    });
     await page.goto('/');
     const splash = page.locator('.splash');
     await expect(splash).toBeVisible();
@@ -47,8 +58,11 @@ test.describe('default viewport', () => {
     const first = await frame(canvas);
     await expect.poll(() => frame(canvas), { timeout: 2000, intervals: [100] }).not.toBe(first);
 
-    await expect(splash).toHaveCount(0, { timeout: 3500 });
-    expect(Date.now() - start).toBeLessThanOrEqual(3500);
+    await expect(splash).toHaveCount(0, { timeout: 5000 });
+    const goneAt = await page.evaluate(() => (window as Window & { __splashGoneAt?: number }).__splashGoneAt);
+    console.log(`splash gone ${goneAt?.toFixed(0)} ms after navigation start`);
+    expect(goneAt).toBeDefined();
+    expect(goneAt!).toBeLessThanOrEqual(3000);
     await expect(page.locator('header')).toBeVisible();
     expect(wasm.length).toBeGreaterThan(0);
     expect(wasm.every((s) => s === 200)).toBe(true);

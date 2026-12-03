@@ -106,9 +106,9 @@ describe('Splash', () => {
     expect(calls().at(-1)).toBe('120,135');
   });
 
-  it('calls onDone once by the 3000 ms hard cap', () => {
+  it('calls onDone once by the 2700 ms hard cap', () => {
     const { onDone } = mount();
-    act(() => void vi.advanceTimersByTime(2999));
+    act(() => void vi.advanceTimersByTime(2699));
     expect(onDone).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(1));
     expect(onDone).toHaveBeenCalledTimes(1);
