@@ -83,6 +83,7 @@ test.describe('default viewport', () => {
 
   test('splash is not shown again in the same session', async ({ page }) => {
     await page.goto('/');
+    await expect(page.locator('.splash')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('.splash')).toHaveCount(0, { timeout: 2500 });
     await page.reload();
