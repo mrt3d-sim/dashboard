@@ -49,6 +49,7 @@ body {
 }
 
 .sign-title {
+  margin: 0;
   font: var(--text-h3);
 }
 
@@ -75,6 +76,7 @@ body {
 .sign-link {
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
   gap: var(--space-1);
   color: var(--color-on-sign);
   text-underline-offset: 3px;
@@ -114,7 +116,7 @@ body {
   gap: var(--space-1);
   padding: 2px var(--space-2);
   border: 1px solid currentColor;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   font: var(--text-small);
   font-weight: 600;
 }
@@ -296,7 +298,7 @@ body {
   top: 0;
   bottom: 0;
   width: 1px;
-  background: var(--color-text);
+  background: var(--color-text-muted);
 }
 .crowd-meter-read {
   display: inline-flex;
@@ -481,7 +483,7 @@ body {
   width: 5em;
 }
 select.field {
-  flex: 1 1 0;
+  flex: 1 1 10em;
   min-width: 0;
 }
 .pill:disabled,
