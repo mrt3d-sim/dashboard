@@ -14,12 +14,14 @@ export function Panel({
 }) {
   const { t } = useI18n();
   return (
-    <section className="panel" data-area={area} aria-labelledby={`panel-${area}`}>
+    <section className="panel" data-area={area}>
       <div className="panel-head">
         <h2 id={`panel-${area}`}>{t(titleKey)}</h2>
         {meta ? <span className="panel-meta">{meta}</span> : null}
       </div>
-      <div className="panel-body">{children}</div>
+      <div className="panel-body" role="region" aria-labelledby={`panel-${area}`} tabIndex={0}>
+        {children}
+      </div>
     </section>
   );
 }
