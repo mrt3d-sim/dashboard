@@ -30,7 +30,7 @@ export function Header() {
         <div className="sign-brand">
           <img src={logo} alt={t('brand.logo_alt')} height={20} />
           <span className="sign-divider" aria-hidden="true" />
-          <span className="sign-title">{t('app.title')}</span>
+          <h1 className="sign-title">{t('app.title')}</h1>
         </div>
         <div className="sign-status">
           <span className="sign-clock">{simTime ?? '--:--:--'}</span>
