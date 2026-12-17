@@ -61,7 +61,8 @@ Docs (private companion repo `platform`, members only): [PRD](../platform/docs/P
 
 - No credentials in any file, prompt, commit or log.
 - No internal systems, credentials or non-public data; reference data only from public
-  https://www.jakartamrt.co.id (or cited public sources).
+  https://www.jakartamrt.co.id, https://bisnis.jakartamrt.co.id (decision 127) or cited public
+  sources.
 - Disclaimer visible without scrolling on every view, both languages.
 - No hard-coded UI text; all strings from catalogs, ID first.
 - Never show severity or status by color alone; controls keyboard-operable.
