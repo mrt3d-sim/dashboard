@@ -36,8 +36,9 @@ DASH-01 to DASH-16 (see `CLAUDE.md` for the list and applicable NFRs).
 Phase 1 (M1.4) complete: all panels, controls, i18n (ID/EN), splash, mock mode and reconnect work,
 and the milestone was accepted live against the real `api` and simulator
 (see `docs/acceptance/2026-11-21-m1.4.md`). The
-direction B redesign (light and dark theme, navigation rail, KPI cards, track-occupancy chart, one clock
-with its mode) is in since 2026-12-17. Station selector (DASH-13) and line panel (DASH-14) are
+direction B redesign is in since 2026-12-17: light and dark theme, navigation rail (bottom bar on a
+phone), KPI cards, track-occupancy chart, one clock with its mode, alerts that open the row of their
+cause, sortable Peron / Kereta / Fasilitas tables. Station selector (DASH-13) and line panel (DASH-14) are
 later phases.
 
 ## Run
@@ -49,6 +50,7 @@ later phases.
 - Against the api: `pnpm dev` with the stack up (`make up` in `../platform`, the private companion repo `platform`, members only).
 - In the compose stack: `docker compose --profile simulator --profile api --profile dashboard up -d --build --wait`
   from `../platform`, then `make demo-reset`; dashboard on http://localhost:5173 (built by `Dockerfile`).
+- Shortcut: `P` pauses and resumes the simulation on every view, except while typing in a field.
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`; live:
   `LIVE_API=1 pnpm exec playwright test --project live-api` (stack must be up).
 
