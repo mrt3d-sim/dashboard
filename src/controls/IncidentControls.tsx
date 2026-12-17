@@ -4,7 +4,7 @@ import type { FacilityId } from '../contracts/types';
 import { useControlsOff } from '../header/mode';
 import { useI18n } from '../i18n/I18nProvider';
 import { formatHm } from '../panels/format';
-import { FACILITY_IDS } from '../reference/facilities';
+import { FACILITY_IDS, facilityMeta, LEVELS } from '../reference/facilities';
 import { facilityName, useFacilityName } from '../reference/facilityName';
 import { isClosed } from '../state/simTime';
 import { useStation } from '../state/StoreProvider';
@@ -21,7 +21,7 @@ export function IncidentControls() {
   const { client } = useAppContext();
   const name = useFacilityName();
   const snapshot = useStation((s) => s.station?.snapshot ?? null);
-  const { run, pending } = useControl('incident');
+  const { entry, run, pending } = useControl('incident');
   const [picked, setPicked] = useState<FacilityId | null>(null);
   const [minutes, setMinutes] = useState('3');
   const off = useControlsOff() !== null;
@@ -49,7 +49,7 @@ export function IncidentControls() {
   return (
     <div className="control-group incident-form">
       <form
-        className="control-row"
+        className="control-row facility-form"
         onSubmit={(e) => {
           e.preventDefault();
           if (alreadyDown) return;
@@ -62,10 +62,14 @@ export function IncidentControls() {
           {t('control.facility.select')}
         </label>
         <select id="incident-facility" className="field" value={facility} disabled={off} onChange={(e) => setPicked(e.target.value as FacilityId)}>
-          {FACILITY_IDS.map((id) => (
-            <option key={id} value={id} disabled={down.has(id)}>
-              {name(id)}
-            </option>
+          {LEVELS.map((level) => (
+            <optgroup key={level} label={t(`level.${level}`)}>
+              {FACILITY_IDS.filter((id) => facilityMeta(id).level === level).map((id) => (
+                <option key={id} value={id} disabled={down.has(id)}>
+                  {name(id)}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
         <button
@@ -77,7 +81,7 @@ export function IncidentControls() {
         >
           {t('control.incident.facility')}
         </button>
-        {alreadyDown ? (
+        {alreadyDown && entry?.outcome?.kind !== 'ack' ? (
           <p id="facility-hint" className="control-hint">
             {t('control.facility.already', { facility: name(facility) })}
           </p>

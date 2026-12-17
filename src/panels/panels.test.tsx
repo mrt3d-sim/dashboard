@@ -197,7 +197,7 @@ describe('TabbedTable', () => {
         </StoreProvider>
       </I18nProvider>,
     );
-    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Peron, 2', 'Kereta, 2', 'Fasilitas, 20/20']);
+    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Peron', 'Kereta, 2', 'Fasilitas, 20/20']);
     await user.click(screen.getByRole('tab', { name: /Kereta/ }));
     expect(screen.getByRole('table', { name: id['panel.trains'] })).toBeTruthy();
     go('#station/2');

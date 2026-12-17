@@ -4,7 +4,7 @@ import { AppContextProvider } from './AppContext';
 import { Panel, type Span } from './components/Panel';
 import type { AppConfig } from './config';
 import { ControlsPanel, IncidentPanel } from './controls/ControlsPanel';
-import { PauseShortcut } from './controls/Pause';
+import { Shortcuts } from './controls/Pause';
 import { ControlsProvider } from './controls/useControl';
 import { PanelErrorBoundary } from './errors/ErrorBoundary';
 import { Header } from './header/Header';
@@ -101,8 +101,8 @@ export function App({ config, store, client }: { config: AppConfig; store: Stati
           <button type="button" className="skip-link" onClick={() => main.current?.focus()}>
             {t('nav.skip')}
           </button>
-          <PauseShortcut />
-          <AlertAnnouncer />
+          <Shortcuts />
+          <AlertAnnouncer view={view} />
           <Header />
           <div className="shell">
             <Rail view={view} />

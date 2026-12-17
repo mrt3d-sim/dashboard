@@ -26,7 +26,8 @@ export function Rail({ view }: { view: ViewId }) {
             key={v}
             className="rail-item"
             href={`#${v}`}
-            title={t(`nav.${v}`)}
+            title={t('control.shortcut', { action: t(`nav.${v}`), key: VIEWS.indexOf(v) + 1 })}
+            aria-keyshortcuts={String(VIEWS.indexOf(v) + 1)}
             aria-label={count > 0 ? t('nav.incidents.active', { n: count }) : t(`nav.${v}`)}
             onClick={() => {
               // The current view again: back to its top, as tab bars do.

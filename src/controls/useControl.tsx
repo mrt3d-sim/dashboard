@@ -26,6 +26,10 @@ interface ControlsState {
   dismiss(group: ControlGroup): void;
 }
 
+/** The results minus those of the same command sent from elsewhere: the new one replaces them. */
+const without = (entries: ControlsState['entries'], what: What): ControlsState['entries'] =>
+  Object.fromEntries(Object.entries(entries).filter(([, e]) => e?.what !== what));
+
 const ControlsContext = createContext<ControlsState | null>(null);
 
 /** Above the views: a result outlives the panel it came from. An ack goes after 4 s; a failure stays until dismissed or replaced. */
@@ -47,7 +51,7 @@ export function ControlsProvider({ children }: { children: ReactNode }) {
       busy.current.add(group);
       clearTimeout(timers.current.get(group));
       const entry = { what, send, from: retryOf ? retryOf.from : document.activeElement, retried: retryOf !== undefined };
-      setEntries((e) => ({ ...e, [group]: { ...entry, outcome: null } }));
+      setEntries((e) => ({ ...without(e, what), [group]: { ...entry, outcome: null } }));
       let outcome: ControlOutcome;
       try {
         outcome = await send();

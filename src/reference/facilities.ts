@@ -1,9 +1,11 @@
 import type { FacilityId, FacilityType } from '../contracts/types';
 
+export const LEVELS = ['concourse', 'platform'] as const;
+
 export interface FacilityMeta {
   id: FacilityId;
   type: FacilityType;
-  level: 'concourse' | 'platform';
+  level: (typeof LEVELS)[number];
   number: number;
 }
 

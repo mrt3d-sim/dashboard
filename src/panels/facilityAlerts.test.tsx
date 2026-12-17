@@ -43,7 +43,7 @@ function setup(lang: Lang = 'id', client = {} as ApiClient) {
           <ControlsProvider>
             <FacilityTable />
             <AlertCenter />
-            <AlertAnnouncer />
+            <AlertAnnouncer view="trains" />
           </ControlsProvider>
         </AppContextProvider>
       </StoreProvider>
@@ -157,4 +157,17 @@ it('news on an alert row leaves the keyboard where it is', () => {
   clear.focus();
   act(() => store.receive(makeDelta(102, { sim_time: '07:20:01', alerts: [outage({ severity: 'critical' })] })));
   expect(clear).toHaveFocus();
+});
+
+it('shows a new alert for six seconds with a link to its cause, but not what was there on joining', () => {
+  vi.useFakeTimers();
+  const store = setup();
+  const toast = () => document.querySelector('.toast');
+  expect(toast()).toBeNull();
+  act(() => store.receive(makeDelta(101, { sim_time: '07:20:00', alerts: [outage()] })));
+  expect(toast()).toHaveTextContent('Eskalator 2, peron tidak beroperasi');
+  expect(within(toast() as HTMLElement).getByRole('link')).toHaveAttribute('href', '#facilities/ESC-P2');
+  act(() => void vi.advanceTimersByTime(6000));
+  expect(toast()).toBeNull();
+  vi.useRealTimers();
 });

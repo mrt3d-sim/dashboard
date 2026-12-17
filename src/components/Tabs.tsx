@@ -19,10 +19,11 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, panelClas
   const id = useId();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (!step) return;
+    const n = tabs.length;
+    const at = tabs.findIndex((x) => x.id === value);
+    const to = { ArrowRight: (at + 1) % n, ArrowLeft: (at - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
+    if (to === undefined) return;
     e.preventDefault();
-    const to = (tabs.findIndex((x) => x.id === value) + step + tabs.length) % tabs.length;
     onChange(tabs[to]!.id);
     refs.current[to]?.focus();
   };

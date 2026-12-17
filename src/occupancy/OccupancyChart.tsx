@@ -115,6 +115,12 @@ function Graph({ m, w, h, range, incidentLabel }: { m: ChartModel; w: number; h:
             {r.train}
           </text>,
         );
+      } else if (r.actDep === null && Math.min(x(r.schedDep), w) - x(m.now) > LABEL_MIN_W) {
+        ids.push(
+          <text key={r.key} className="g-id-sched" x={x(m.now) + 5} y={top + block / 2 + 4}>
+            {r.train}
+          </text>,
+        );
       }
     } else if (Math.min(x(r.schedDep), w) - Math.max(sx, 0) > LABEL_MIN_W) {
       ids.push(

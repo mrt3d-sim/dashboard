@@ -1,5 +1,6 @@
 import { CircleCheck, OctagonX } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { CROWD_ICON, CROWD_TONE } from '../components/CrowdMeter';
 import { StatusBadge } from '../components/StatusBadge';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { EMPTY, formatHm, formatPercent } from '../panels/format';
@@ -16,7 +17,7 @@ function Card({ label, hint, value, of, change, note, spark }: {
   value: string;
   of?: string;
   change?: ReactNode;
-  note: string;
+  note: ReactNode;
   spark?: ReactNode;
 }) {
   const { t } = useI18n();
@@ -60,13 +61,22 @@ export function KpiCards() {
   const total = s?.facilities.length ?? 0;
   const worst = down[0];
   const pending = t('panel.waiting');
+  const fullest = s?.platforms.filter((p) => p.crowd_level !== 'normal').sort((a, b) => b.occupancy - a.occupancy)[0];
   return (
     <section className="kpis" aria-label={t('kpi.title')}>
       <Card
         label="kpi.waiting"
         value={k ? String(k.waiting) : EMPTY}
         change={k && k.waitingDelta !== null ? <Change n={k.waitingDelta} unit="kpi.change" bad="up" /> : null}
-        note={k ? (k.deltaFrom !== null ? t('kpi.change.from', { t: formatHm(k.deltaFrom, lang) }) : t('kpi.waiting.note')) : pending}
+        note={
+          fullest ? (
+            <StatusBadge
+              tone={CROWD_TONE[fullest.crowd_level]}
+              icon={CROWD_ICON[fullest.crowd_level]}
+              label={`${t('track.label', { track: fullest.track })} · ${t(`crowd.${fullest.crowd_level}`)} ${formatPercent(fullest.occupancy, lang)}`}
+            />
+          ) : k ? (k.deltaFrom !== null ? t('kpi.change.from', { t: formatHm(k.deltaFrom, lang) }) : t('kpi.waiting.note')) : pending
+        }
         spark={k ? <Sparkline kind="waiting" series={k.series} now={k.now} /> : null}
       />
       <Card

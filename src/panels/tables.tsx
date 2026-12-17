@@ -9,7 +9,7 @@ import type { FacilityId, Platform, Train } from '../contracts/types';
 import { useI18n } from '../i18n/I18nProvider';
 import { facilitiesDown, ON_TIME_S } from '../kpi/kpis';
 import { rowHash, useRowTarget } from '../nav/views';
-import { FACILITY_IDS, facilityMeta } from '../reference/facilities';
+import { FACILITY_IDS, facilityMeta, LEVELS } from '../reference/facilities';
 import { isClosed } from '../state/simTime';
 import { useStation } from '../state/StoreProvider';
 import { EMPTY, formatDuration, formatHm, formatPercent } from './format';
@@ -99,8 +99,6 @@ export function TrainTable() {
   );
 }
 
-const LEVELS = ['concourse', 'platform'] as const;
-
 /** All facilities by level (DASH-03), those out of service first. */
 export function FacilityTable() {
   const { t, lang } = useI18n();
@@ -147,7 +145,6 @@ const BODY = { platforms: PlatformTable, trains: TrainTable, facilities: Facilit
 export function TabbedTable() {
   const { t } = useI18n();
   const trains = useStation((s) => s.station?.snapshot.trains.length ?? 0);
-  const platforms = useStation((s) => s.station?.snapshot.platforms.length ?? 0);
   const down = useStation((s) => s.station?.snapshot.facilities.filter((f) => f.status === 'out_of_service').length ?? 0);
   const target = useRowTarget();
   const [tab, setTab] = useState<TableTab>('platforms');
@@ -162,7 +159,7 @@ export function TabbedTable() {
     <Tabs
       label={t('panel.details')}
       tabs={[
-        { id: 'platforms', label: t('nav.platform'), count: platforms },
+        { id: 'platforms', label: t('nav.platform') },
         { id: 'trains', label: t('nav.trains'), count: trains },
         { id: 'facilities', label: t('nav.facilities'), count: `${FACILITY_IDS.length - down}/${FACILITY_IDS.length}` },
       ]}

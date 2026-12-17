@@ -28,7 +28,7 @@ function readEnum(name: string): string[] {
   return [...line.matchAll(/"([^"]+)"/g)].map((m) => m[1] as string);
 }
 
-const DYNAMIC_PREFIXES = ['reason.', 'train.state.', 'crowd.', 'severity.', 'facility.type.', 'level.', 'daytype.', 'lang.', 'mode.', 'nav.', 'kpi.change.'];
+const DYNAMIC_PREFIXES = ['help.', 'reason.', 'train.state.', 'crowd.', 'severity.', 'facility.type.', 'level.', 'daytype.', 'lang.', 'mode.', 'nav.', 'kpi.change.'];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

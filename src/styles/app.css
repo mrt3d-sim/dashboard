@@ -397,6 +397,48 @@ input {
   cursor: auto;
 }
 
+.help {
+  width: 340px;
+  max-width: calc(100vw - 2 * var(--space-3));
+  max-height: calc(100dvh - var(--head-h, 96px) - 2 * var(--space-3));
+  overflow: auto;
+  padding: var(--space-4);
+  font-size: var(--text-sm);
+  line-height: 18px;
+}
+
+.help dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+
+.help dt {
+  font-weight: 650;
+}
+
+.help dd {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.help-keys {
+  display: none;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--hairline) solid var(--grid);
+}
+
+.help-keys p {
+  margin: var(--space-2) 0 0;
+}
+
+.help-keys .key {
+  min-width: 36px;
+  margin-right: var(--space-1);
+  text-align: center;
+}
+
 .alerts-head {
   display: flex;
   align-items: center;
@@ -681,8 +723,68 @@ input {
   position: sticky;
   top: var(--head-h, 96px);
   z-index: 1;
+  margin-block: calc(-1 * var(--space-1)) var(--space-2);
   padding-block: var(--space-1);
   background: var(--bg);
+}
+
+/* Laid over the page's top right corner: an outcome never moves what the room is looking at. */
+.page-head .control-result:has(p:not(:empty)) {
+  position: absolute;
+  top: 0;
+  right: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-info);
+  background: var(--surface-2);
+}
+
+.page-head .control-result[data-failed]:has(p:not(:empty)) {
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  background: var(--crit-tint);
+  box-shadow: var(--shadow-pop);
+}
+
+.page-head .control-result[data-tone='warn']:has(p:not(:empty)) {
+  background: var(--warn-tint);
+}
+
+/* ---------- toast: a new alert, clear of header, disclaimer and bottom bar ---------- */
+.toast {
+  position: fixed;
+  right: var(--space-5);
+  bottom: calc(var(--rail-h, 0px) + var(--space-4));
+  z-index: var(--z-sheet);
+  width: min(420px, calc(100vw - 2 * var(--space-3)));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--hairline) solid var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  animation: menu-in var(--dur-base) var(--ease-enter);
+}
+
+.toast > svg {
+  flex: none;
+  color: var(--info-signal);
+}
+
+.toast[data-severity='warning'] > svg {
+  color: var(--warn-signal);
+}
+
+.toast[data-severity='critical'] > svg {
+  color: var(--crit-signal);
+}
+
+.toast .btn,
+.toast .icon-btn {
+  flex: none;
 }
 
 .page-head h1 {
@@ -854,6 +956,12 @@ input {
   color: var(--text-muted);
   font-size: var(--text-xs);
   line-height: 16px;
+}
+
+/* As tall as the plain note, so the row keeps its height when a platform fills up. */
+.kpi-note .status-badge {
+  height: 16px;
+  font-size: inherit;
 }
 
 .kpi .kpi-spark {
@@ -1356,7 +1464,7 @@ a.btn {
 }
 
 .data-table tbody th,
-.departure-id {
+.data-table .departure-id {
   font-weight: 650;
 }
 
@@ -1476,7 +1584,7 @@ a.btn {
 }
 
 .incident-form .control-label {
-  min-width: 5em;
+  min-width: 7.5em;
 }
 
 .control-hint {
@@ -1491,6 +1599,21 @@ a.btn {
 
 p.control-hint {
   margin: 0;
+}
+
+/* The button stands under its select, whose options need the whole row. */
+.facility-form {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.facility-form .btn {
+  grid-column: 2;
+  justify-self: start;
+}
+
+.facility-form > p.control-hint {
+  grid-column: 1 / -1;
 }
 
 .control-hint b {
@@ -1613,6 +1736,10 @@ p.control-hint {
   .key {
     display: inline-block;
   }
+
+  .help-keys {
+    display: block;
+  }
 }
 
 .btn-primary {
@@ -1658,9 +1785,7 @@ p.control-hint {
   width: 5em;
 }
 
-/* Wide enough for the level, the only thing that tells two facilities apart; the button wraps below if it must. */
 select.field {
-  flex: 1 1 15em;
   min-width: 0;
 }
 
@@ -1797,9 +1922,19 @@ select.field {
 
 /* ---------- responsive ---------- */
 @media (width >= 1200px) {
+  /* The overview shows the alerts panel in the first screen. */
+  .toast[data-view='station'] {
+    display: none;
+  }
+
   /* The controls stand beside the chart and what is under it. */
   .grid[data-view='controls'] [data-area='controls'] {
     grid-row: span 3;
+  }
+
+  /* The tall headway panel stretches the last row, not the gap between the panels beside it. */
+  .grid[data-view='trains'] {
+    grid-template-rows: auto auto 1fr;
   }
 
   .grid[data-view='station'] [data-area='controls'],
@@ -1828,8 +1963,7 @@ select.field {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 
-  .grid > [data-span='6'],
-  .grid > [data-span='8'] {
+  .grid > [data-span] {
     grid-column: 1 / -1;
   }
 
@@ -1946,6 +2080,11 @@ select.field {
     --rail-h: 56px;
   }
 
+  .toast {
+    right: var(--space-3);
+    bottom: calc(var(--rail-h, 56px) + var(--space-3));
+  }
+
   .mode-chip {
     min-width: 0;
     padding: 0 var(--space-2);
@@ -1971,11 +2110,6 @@ select.field {
 
   .page-stale {
     margin-left: 0;
-  }
-
-  .grid > *,
-  .grid > [data-span='4'] {
-    grid-column: 1 / -1;
   }
 
   .kpi {
@@ -2087,5 +2221,12 @@ select.field {
   .tabs [role='tab'] {
     min-height: var(--target-min);
     min-width: var(--target-min);
+  }
+}
+
+/* A 1280 px window at 400 % zoom: tables scroll in their panel, not the page. */
+@media (width < 360px) {
+  .panel-body {
+    overflow-x: auto;
   }
 }

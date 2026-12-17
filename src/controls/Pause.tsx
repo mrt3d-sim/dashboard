@@ -1,11 +1,16 @@
 import { useEffect, useEffectEvent } from 'react';
 import { useAppContext } from '../AppContext';
 import { useControlsOff } from '../header/mode';
-import { useI18n } from '../i18n/I18nProvider';
+import { useI18n, type Translate } from '../i18n/I18nProvider';
+import { VIEWS } from '../nav/views';
 import { useStation } from '../state/StoreProvider';
 import { useControl, type ControlGroup } from './useControl';
 
-const KEY = 'P';
+export const PAUSE_KEY = 'P';
+export const VIEW_KEYS = `1–${VIEWS.length}`;
+/** One function per command, so a new result replaces an old one of the same command wherever it was sent from. */
+const PAUSE = (t: Translate) => t('control.pause');
+const RESUME = (t: Translate) => t('control.resume');
 
 function usePause(group: ControlGroup) {
   const { client } = useAppContext();
@@ -14,7 +19,7 @@ function usePause(group: ControlGroup) {
   const paused = useStation((s) => s.station?.snapshot.clock.paused ?? false);
   const { run, pending } = useControl(group);
   const key = paused ? 'control.resume' : 'control.pause';
-  return { label: key, pending, enabled: off === null && ready, toggle: () => run((t) => t(key), () => (paused ? client.resume() : client.pause())) } as const;
+  return { label: key, pending, enabled: off === null && ready, toggle: () => run(paused ? RESUME : PAUSE, () => (paused ? client.resume() : client.pause())) } as const;
 }
 
 export function PauseButton({ group, primary = false }: { group: ControlGroup; primary?: boolean }) {
@@ -24,15 +29,15 @@ export function PauseButton({ group, primary = false }: { group: ControlGroup; p
     <button
       type="button"
       className={primary ? 'btn btn-primary' : 'btn'}
-      title={t('control.shortcut', { action: t(label), key: KEY })}
-      aria-keyshortcuts={KEY}
+      title={t('control.shortcut', { action: t(label), key: PAUSE_KEY })}
+      aria-keyshortcuts={PAUSE_KEY}
       disabled={!enabled}
       aria-disabled={pending || undefined}
       onClick={toggle}
     >
       {t(label)}
       <kbd className="key" aria-hidden="true">
-        {KEY}
+        {PAUSE_KEY}
       </kbd>
     </button>
   );
@@ -40,12 +45,14 @@ export function PauseButton({ group, primary = false }: { group: ControlGroup; p
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || el.closest('input, select, textarea, [role=menu]') !== null);
 
-/** `P` pauses and resumes on every view; never while typing or in a menu, held down, or as part of a browser shortcut. */
-export function PauseShortcut() {
+/** `P` pauses and resumes, `1` to `5` open a view; never while typing or in a menu, held down, or as part of a browser shortcut. */
+export function Shortcuts() {
   const { enabled, toggle } = usePause('shortcut');
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.key.toUpperCase() !== KEY || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
-    if (enabled) toggle();
+    if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+    const view = VIEWS[Number(e.key) - 1];
+    if (view) location.hash = view;
+    else if (e.key.toUpperCase() === PAUSE_KEY && enabled) toggle();
   });
   useEffect(() => {
     const listen = (e: KeyboardEvent) => onKey(e);

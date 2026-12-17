@@ -9,12 +9,13 @@ import { useStation } from '../state/StoreProvider';
 import { AlertsBell } from './AlertsBell';
 import { BrandMark } from './BrandMark';
 import { Clock } from './Clock';
+import { HelpButton } from './HelpButton';
 import { useHeightVar } from './heightVar';
 import { useDismiss } from './Menu';
 import { ModeChip } from './ModeChip';
 import { ThemeMenu } from './ThemeMenu';
 
-/** Header block (DESIGN "Header"): mark, station, clock, mode chip, bell, language, theme, 3D link, then the disclaimer. */
+/** Header block (DESIGN "Header"): mark, station, clock, mode chip, bell, language, theme, help, 3D link, then the disclaimer. */
 export function Header() {
   const { t } = useI18n();
   const { config } = useAppContext();
@@ -63,6 +64,7 @@ export function Header() {
             <AlertsBell />
             <LanguageMenu />
             <ThemeMenu />
+            <HelpButton />
             <a
               className="header-control viewer-link"
               href={config.viewerUrl}

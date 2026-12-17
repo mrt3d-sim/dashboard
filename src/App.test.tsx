@@ -203,7 +203,7 @@ describe('App shell', () => {
         }),
       ),
     );
-    expect(screen.getByRole('link', { name: 'Insiden, 1 aktif' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Insiden, 1 peringatan aktif' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Pusat peringatan, 1 aktif' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Menu, 1 peringatan aktif' })).toBeTruthy();
   });

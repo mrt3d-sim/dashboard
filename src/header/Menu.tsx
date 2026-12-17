@@ -1,6 +1,9 @@
 import { Check, ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
+/** Open layers, the innermost last. */
+const layers: object[] = [];
+
 /**
  * Closes on Escape (focus back to the trigger), on a pointer press outside `root` and `trigger` and when focus leaves them. Escape is
  * consumed, so only the innermost open layer closes.
@@ -8,8 +11,10 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, ty
 export function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElement | null>, trigger: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     if (!open) return;
+    const layer = {};
+    layers.push(layer);
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || layers.at(-1) !== layer) return;
       e.preventDefault();
       close();
       trigger.current?.focus();
@@ -21,6 +26,7 @@ export function useDismiss(open: boolean, close: () => void, root: RefObject<HTM
     document.addEventListener('pointerdown', outside);
     document.addEventListener('focusin', outside);
     return () => {
+      layers.splice(layers.indexOf(layer), 1);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('focusin', outside);

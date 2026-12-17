@@ -1,14 +1,14 @@
-import { CircleCheck, ExternalLink, Info, OctagonAlert, TriangleAlert, type LucideIcon } from 'lucide-react';
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { CircleCheck, ExternalLink, Info, OctagonAlert, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useAppContext } from '../AppContext';
 import { StatusBadge } from '../components/StatusBadge';
 import { Tabs } from '../components/Tabs';
-import type { Severity } from '../contracts/types';
+import type { Alert, Severity } from '../contracts/types';
 import { ControlResult } from '../controls/ControlResult';
 import { useControl } from '../controls/useControl';
 import { useControlsOff } from '../header/mode';
 import { useI18n } from '../i18n/I18nProvider';
-import { rowHash } from '../nav/views';
+import { rowHash, type ViewId } from '../nav/views';
 import { alertKey, type LoggedAlert } from '../state/reducer';
 import { useStation } from '../state/StoreProvider';
 import { alertText } from './alertText';
@@ -16,6 +16,8 @@ import { formatHm } from './format';
 
 const SEVERITY_ICON: Record<Severity, LucideIcon> = { info: Info, warning: TriangleAlert, critical: OctagonAlert };
 const NONE: readonly LoggedAlert[] = [];
+
+const TOAST_MS = 6000;
 
 type Tab = 'active' | 'all';
 
@@ -127,13 +129,50 @@ export function AlertCenter({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-/** Says a new alert on every view; the lists themselves are silent. */
-export function AlertAnnouncer() {
-  const { t } = useI18n();
+/**
+ * A new alert on every view: said aloud, and shown for a few seconds (DESIGN "Alerts center") with a link to its cause.
+ * What is already there on joining is not news. Insiden shows the list itself.
+ */
+export function AlertAnnouncer({ view }: { view: ViewId }) {
+  const { t, lang } = useI18n();
+  const ready = useStation((s) => s.station !== null);
   const top = useStation((s) => s.station?.alertLog[0]);
+  const news = top && !top.cleared ? alertKey(top.alert) : null;
+  const [seen, setSeen] = useState<string | null | undefined>(undefined);
+  const [shown, setShown] = useState<Alert | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  if (ready && news !== seen) {
+    if (seen !== undefined && news !== null) setShown(top!.alert);
+    setSeen(news);
+  }
+  useEffect(() => {
+    if (!shown) return;
+    const timer = setTimeout(() => {
+      if (!box.current?.contains(document.activeElement)) setShown(null);
+    }, TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [shown]);
+  const Icon = shown ? SEVERITY_ICON[shown.severity] : null;
   return (
-    <p className="sr-only" role="status" aria-live={top?.alert.severity === 'critical' ? 'assertive' : 'polite'}>
-      {top && !top.cleared ? `${t(`severity.${top.alert.severity}`)}: ${alertText(t, top.alert)}` : ''}
-    </p>
+    <>
+      <p className="sr-only" role="status" aria-live={top?.alert.severity === 'critical' ? 'assertive' : 'polite'}>
+        {top && !top.cleared ? `${t(`severity.${top.alert.severity}`)}: ${alertText(t, top.alert)}` : ''}
+      </p>
+      {shown && Icon && view !== 'incidents' ? (
+        <div ref={box} className="toast" data-view={view} data-severity={shown.severity}>
+          <Icon size={18} aria-hidden="true" />
+          <div className="alert-main">
+            <p className="alert-text">{alertText(t, shown)}</p>
+            <p className="alert-meta">{t('alert.meta', { severity: t(`severity.${shown.severity}`), t: formatHm(shown.raised_at, lang, true) })}</p>
+          </div>
+          <a className="btn" href={rowHash(shown.subject)} aria-label={`${t('alert.see')}: ${alertText(t, shown)}`} onClick={() => setShown(null)}>
+            {t('alert.see')}
+          </a>
+          <button type="button" className="icon-btn" aria-label={t('control.dismiss')} title={t('control.dismiss')} onClick={() => setShown(null)}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+    </>
   );
 }
