@@ -261,3 +261,90 @@ test.describe('phone', () => {
     }
   }
 });
+
+const alert = (n: number, over: object) => ({ id: `alr-100${n}`, severity: 'warning', raised_at: `06:5${n}:00`, ...over });
+const outage = (n: number, facility_id: string) =>
+  alert(n, { key: 'alert.facility_out_of_service', params: { facility_id }, subject: { kind: 'facility', id: facility_id }, incident_id: `inc-100${n}` });
+const crowded = (n: number, track: string) => alert(n, { key: 'alert.platform_crowded', params: { track }, subject: { kind: 'platform', id: track } });
+
+/** A live page without alerts; the returned function sends it alerts as the next delta. */
+async function quietPage(page: Page, view: string): Promise<(...alerts: object[]) => void> {
+  await skipSplash(page);
+  await setLang(page, 'id');
+  let send: (message: string) => void;
+  let seq = base.seq as number;
+  await page.routeWebSocket('ws://127.0.0.1:9/api/v1/stream', (ws) => {
+    send = (m) => ws.send(m);
+    send(JSON.stringify({ ...base, clock: { ...base.clock, mode: 'simulated' }, alerts: [], incidents: [] }));
+  });
+  await page.goto(`/${view}`);
+  await waitPopulated(page);
+  const { station_id, sim_time, emitted_at } = base;
+  return (...alerts) => send(JSON.stringify({ type: 'delta', seq: ++seq, station_id, sim_time, emitted_at, alerts }));
+}
+
+test('a warning toast outlives six seconds and goes when its alert is cleared', async ({ page }) => {
+  const send = await quietPage(page, '#trains');
+  const toast = page.locator('.toast');
+  send(outage(1, 'ESC-P2'));
+  await expect(toast).toContainText('Eskalator 2, peron tidak beroperasi');
+  await page.waitForTimeout(7000);
+  await expect(toast).toBeVisible();
+  send({ ...outage(1, 'ESC-P2'), cleared_at: '06:59:00' });
+  await expect(toast).toHaveCount(0);
+
+  send(outage(2, 'ESC-P2'));
+  await toast.getByRole('link', { name: /^Lihat: Eskalator 2/ }).press('Enter');
+  await expect(page.getByRole('row', { name: /Eskalator 2 Peron/ })).toBeFocused();
+  await expect(toast).toHaveCount(0);
+});
+
+for (const [width, height, max] of [[390, 844, 2], [1280, 800, 3], [1440, 900, 3]] as const) {
+  test(`${width}x${height}: standing toasts leave disclaimer, bottom bar and the clear buttons free`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const send = await quietPage(page, '#trains');
+    const stack = page.locator('.toast-stack');
+    const shown = page.locator('.toast:visible');
+    const shot = (n: number) => page.screenshot({ path: `test-results/toasts-${n}-${width}x${height}.png`, animations: 'disabled' });
+    send(outage(1, 'ESC-P2'));
+    await expect(shown).toHaveCount(1);
+    await shot(1);
+    send(crowded(2, '1'));
+    await expect(shown).toHaveCount(2);
+    await shot(2);
+    send(outage(3, 'LFT-1'), outage(4, 'STR-P1'), crowded(5, '2'));
+    await expect(shown).toHaveCount(max);
+    await expect(page.locator('.bell .bell-count')).toHaveText('5');
+
+    for (const view of ['station', 'trains', 'facilities', 'incidents', 'controls']) {
+      await page.evaluate((v) => (location.hash = v), view);
+      await expect(page.locator(`.grid[data-view=${view}]`)).toBeVisible();
+      await expect(page.locator('header').getByText('Concept/demo', { exact: false })).toBeInViewport({ ratio: 1 });
+      if (await stack.isVisible()) {
+        const box = (await stack.boundingBox())!;
+        const head = (await page.locator('.head').boundingBox())!;
+        expect(box.y).toBeGreaterThan(head.y + head.height);
+        const bar = width < 600 ? (await page.getByRole('navigation', { name: 'Navigasi' }).boundingBox())!.y : height;
+        expect(box.y + box.height).toBeLessThan(bar);
+      }
+      const clear = page.locator('main').getByRole('button', { name: /^Hapus insiden: / });
+      await expect(clear).toHaveCount(3);
+      for (const button of await clear.all()) {
+        const covered = await button.evaluate((el) => {
+          el.scrollIntoView({ block: 'nearest' });
+          const { left, right, top, bottom } = el.getBoundingClientRect();
+          const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+          return [[x, top + 2], [x, bottom - 2], [left + 2, y], [right - 2, y]]
+            .map(([px, py]) => document.elementFromPoint(px!, py!))
+            .filter((hit) => !el.contains(hit))
+            .map((hit) => hit?.outerHTML.slice(0, 80));
+        });
+        expect(covered, `${view}: ${await button.getAttribute('aria-label')}`).toEqual([]);
+      }
+    }
+    if (width < 600) await page.getByRole('button', { name: /^Menu/ }).click();
+    await page.locator('.bell').click();
+    await expect(page.getByRole('dialog', { name: 'Peringatan' }).getByRole('button', { name: /^Hapus insiden: / })).toHaveCount(3);
+    await page.getByRole('dialog', { name: 'Peringatan' }).getByRole('button', { name: /^Hapus insiden: / }).last().click({ trial: true });
+  });
+}

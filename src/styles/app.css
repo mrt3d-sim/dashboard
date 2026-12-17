@@ -4,8 +4,8 @@ body {
 }
 
 html {
-  /* Focus and hash jumps stop below the sticky header and above the phone's bottom bar. */
-  scroll-padding: calc(var(--head-h, 96px) + var(--space-3)) 0 calc(var(--rail-h, 0px) + var(--space-3));
+  /* Focus and hash jumps stop below the sticky header and above the toasts and the phone's bottom bar. */
+  scroll-padding: calc(var(--head-h, 96px) + var(--space-3)) 0 calc(var(--rail-h, 0px) + var(--toast-h, 0px) + var(--space-5));
 }
 
 body {
@@ -807,13 +807,24 @@ input {
   background: var(--warn-tint);
 }
 
-/* ---------- toast: a new alert, clear of header, disclaimer and bottom bar ---------- */
-.toast {
+/* ---------- toasts: new alerts, clear of header, disclaimer and bottom bar; the bell has them all ---------- */
+.toast-stack {
   position: fixed;
   right: var(--space-5);
   bottom: calc(var(--rail-h, 0px) + var(--space-4));
   z-index: var(--z-sheet);
   width: min(420px, calc(100vw - 2 * var(--space-3)));
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Insiden shows the list itself. */
+.toast-stack[data-view='incidents'],
+.toast:nth-child(n + 4) {
+  display: none;
+}
+
+.toast {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -872,6 +883,7 @@ input {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--space-3);
+  margin-bottom: var(--toast-h, 0px);
 }
 
 .grid > [data-span='4'] {
@@ -2060,7 +2072,7 @@ select.field {
 /* ---------- responsive ---------- */
 @media (width >= 1200px) {
   /* These views show the alerts panel in the first screen. */
-  .toast:is([data-view='station'], [data-view='controls']) {
+  .toast-stack:is([data-view='station'], [data-view='controls']) {
     display: none;
   }
 
@@ -2217,9 +2229,13 @@ select.field {
     --rail-h: 56px;
   }
 
-  .toast {
+  .toast-stack {
     right: var(--space-3);
     bottom: calc(var(--rail-h, 56px) + var(--space-3));
+  }
+
+  .toast:nth-child(n + 3) {
+    display: none;
   }
 
   .mode-chip {

@@ -7,8 +7,7 @@ export function useHeightVar(ref: RefObject<HTMLElement | null>, name: string | 
     if (!el || !name) return;
     const root = document.documentElement;
     const write = (): void => {
-      const h = el.getBoundingClientRect()[dim];
-      if (h > 0) root.style.setProperty(name, `${Math.ceil(h)}px`);
+      root.style.setProperty(name, `${Math.ceil(el.getBoundingClientRect()[dim])}px`);
     };
     write();
     if (typeof ResizeObserver !== 'function') return;

@@ -1,5 +1,5 @@
 import { CircleCheck, Info, OctagonAlert, TriangleAlert, X, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useAppContext } from '../AppContext';
 import { Show3D } from '../components/Show3D';
 import { StatusBadge } from '../components/StatusBadge';
@@ -7,6 +7,7 @@ import { Tabs } from '../components/Tabs';
 import type { Alert, Severity } from '../contracts/types';
 import { ControlResult } from '../controls/ControlResult';
 import { useControl } from '../controls/useControl';
+import { useHeightVar } from '../header/heightVar';
 import { useControlsOff } from '../header/mode';
 import { useI18n } from '../i18n/I18nProvider';
 import { rowHash, type ViewId } from '../nav/views';
@@ -130,51 +131,92 @@ export function AlertCenter({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-/**
- * A new alert on every view: said aloud, and shown for a few seconds (DESIGN "Alerts center") with a link to its cause.
- * What is already there on joining is not news. Insiden shows the list itself.
- */
-export function AlertAnnouncer({ view }: { view: ViewId }) {
+function Toast({ alert, onClose }: { alert: Alert; onClose: (key: string) => void }) {
   const { t, lang } = useI18n();
-  const ready = useStation((s) => s.station !== null);
-  const top = useStation((s) => s.station?.alertLog[0]);
-  const news = top && !top.cleared ? alertKey(top.alert) : null;
-  const [seen, setSeen] = useState<string | null | undefined>(undefined);
-  const [shown, setShown] = useState<Alert | null>(null);
-  const over = useStation((s) => shown !== null && !s.station?.alertLog.some((l) => !l.cleared && alertKey(l.alert) === alertKey(shown)));
   const box = useRef<HTMLDivElement>(null);
-  if (ready && news !== seen) {
-    if (seen !== undefined && news !== null) setShown(top!.alert);
-    setSeen(news);
-  }
+  const key = alertKey(alert);
+  const brief = alert.severity === 'info';
   useEffect(() => {
-    if (!shown) return;
+    if (!brief) return;
     const timer = setTimeout(() => {
-      if (!box.current?.contains(document.activeElement)) setShown(null);
+      if (!box.current?.contains(document.activeElement)) onClose(key);
     }, TOAST_MS);
     return () => clearTimeout(timer);
-  }, [shown]);
-  const Icon = shown ? SEVERITY_ICON[shown.severity] : null;
+  }, [brief, key, onClose]);
+  /** The toast goes with its alert: the keyboard then goes on in the page. */
+  useLayoutEffect(() => {
+    const el = box.current;
+    return () => {
+      if (el?.contains(document.activeElement)) document.querySelector('main')?.focus({ preventScroll: true });
+    };
+  }, []);
+  const Icon = SEVERITY_ICON[alert.severity];
+  const text = alertText(t, alert);
+  return (
+    <div ref={box} className="toast" data-severity={alert.severity}>
+      <Icon size={18} aria-hidden="true" />
+      <div className="alert-main">
+        <p className="alert-text">{text}</p>
+        <p className="alert-meta">{t('alert.meta', { severity: t(`severity.${alert.severity}`), t: formatHm(alert.raised_at, lang, true) })}</p>
+      </div>
+      <a className="btn" href={rowHash(alert.subject)} aria-label={`${t('alert.see')}: ${text}`} onClick={() => onClose(key)}>
+        {t('alert.see')}
+      </a>
+      <button type="button" className="icon-btn" aria-label={`${t('control.dismiss')}: ${text}`} title={t('control.dismiss')} onClick={() => onClose(key)}>
+        <X size={16} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+/** Its height is room the page keeps free at its end, so that nothing stays under the toasts. */
+function ToastStack({ view, children }: { view: ViewId; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useHeightVar(ref, '--toast-h');
+  return (
+    <div ref={ref} className="toast-stack" data-view={view}>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A new alert on every view: said aloud, and shown with a link to its cause (DESIGN "Alerts center"): an info for a few
+ * seconds, the others until the alert is cleared. What is already there on joining is not news. CSS limits how many show.
+ */
+export function AlertAnnouncer({ view }: { view: ViewId }) {
+  const { t } = useI18n();
+  const ready = useStation((s) => s.station !== null);
+  const log = useStation((s) => s.station?.alertLog) ?? NONE;
+  const active = log.filter((l) => !l.cleared).map((l) => l.alert);
+  /** Active alerts without a toast: there on joining, closed, or an info that had its time. */
+  const [quiet, setQuiet] = useState<readonly string[] | null>(null);
+  if (ready) {
+    const keys = active.map(alertKey);
+    const still = quiet?.filter((k) => keys.includes(k)) ?? keys;
+    if (still.length !== quiet?.length) setQuiet(still);
+  }
+  const close = useCallback((key: string) => setQuiet((q) => [...(q ?? []), key]), []);
+  const news = quiet ? active.filter((a) => !quiet.includes(alertKey(a))) : [];
+  const critical = news.filter((a) => a.severity === 'critical');
+  const toasts = [...critical, ...news.filter((a) => a.severity !== 'critical')];
+  const top = log[0];
+  const said = top && !top.cleared ? `${t(`severity.${top.alert.severity}`)}: ${alertText(t, top.alert)}` : '';
+  const urgent = top?.alert.severity === 'critical';
   return (
     <>
-      <p className="sr-only" role="status" aria-live={top?.alert.severity === 'critical' ? 'assertive' : 'polite'}>
-        {top && !top.cleared ? `${t(`severity.${top.alert.severity}`)}: ${alertText(t, top.alert)}` : ''}
+      <p className="sr-only" role="status">
+        {urgent ? '' : said}
       </p>
-      {shown && Icon && view !== 'incidents' ? (
-        <div ref={box} className="toast" data-view={view} data-severity={shown.severity}>
-          <Icon size={18} aria-hidden="true" />
-          <div className="alert-main">
-            <p className="alert-text">{alertText(t, shown)}</p>
-            <p className="alert-meta">{t('alert.meta', { severity: t(`severity.${shown.severity}`), t: formatHm(shown.raised_at, lang, true) })}</p>
-          </div>
-          {over ? <StatusBadge tone="muted" icon={CircleCheck} label={t('alert.cleared')} /> : null}
-          <a className="btn" href={rowHash(shown.subject)} aria-label={`${t('alert.see')}: ${alertText(t, shown)}`} onClick={() => setShown(null)}>
-            {t('alert.see')}
-          </a>
-          <button type="button" className="icon-btn" aria-label={t('control.dismiss')} title={t('control.dismiss')} onClick={() => setShown(null)}>
-            <X size={16} aria-hidden="true" />
-          </button>
-        </div>
+      <p className="sr-only" role="alert">
+        {urgent ? said : ''}
+      </p>
+      {toasts.length > 0 ? (
+        <ToastStack view={view}>
+          {toasts.map((a) => (
+            <Toast key={alertKey(a)} alert={a} onClose={close} />
+          ))}
+        </ToastStack>
       ) : null}
     </>
   );

@@ -1,12 +1,14 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '../api/client';
 import { AppContextProvider } from '../AppContext';
 import { readConfig } from '../config';
 import id from '../i18n/id.json';
 import en from '../i18n/en.json';
 import { I18nProvider, type Lang } from '../i18n/I18nProvider';
+import { LanguageMenu } from '../i18n/LanguageMenu';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
@@ -27,7 +29,7 @@ function mk(over: Partial<Alert> & Pick<Alert, 'id' | 'key'>): Alert {
   } as Alert;
 }
 
-function setup(lang: Lang = 'id', client = {} as ApiClient) {
+function setup(lang: Lang = 'id', client = {} as ApiClient, extra: ReactNode = null) {
   const store = createStationStore();
   store.receive(
     makeSnapshot(100, {
@@ -44,6 +46,7 @@ function setup(lang: Lang = 'id', client = {} as ApiClient) {
             <FacilityTable />
             <AlertCenter />
             <AlertAnnouncer view="trains" />
+            {extra}
           </ControlsProvider>
         </AppContextProvider>
       </StoreProvider>
@@ -188,17 +191,106 @@ it('news on an alert row leaves the keyboard where it is', () => {
   expect(clear).toHaveFocus();
 });
 
-it('shows a new alert for six seconds with a link to its cause, but not what was there on joining', () => {
-  vi.useFakeTimers();
-  const store = setup();
-  const toast = () => document.querySelector('.toast');
-  expect(toast()).toBeNull();
-  act(() => store.receive(makeDelta(101, { sim_time: '07:20:00', alerts: [outage()] })));
-  expect(toast()).toHaveTextContent('Eskalator 2, peron tidak beroperasi');
-  expect(within(toast() as HTMLElement).getByRole('link')).toHaveAttribute('href', '#facilities/ESC-P2');
-  act(() => store.receive(makeDelta(102, { sim_time: '07:21:00', alerts: [outage({ cleared_at: '07:21:00' })] })));
-  expect(toast()).toHaveTextContent(id['alert.cleared']);
-  act(() => void vi.advanceTimersByTime(6000));
-  expect(toast()).toBeNull();
-  vi.useRealTimers();
+describe('toasts', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const crowded = mk({ id: 'alr-0004', key: 'alert.platform_crowded', params: { track: '1' } });
+  const late = (over: Partial<Alert> = {}) =>
+    mk({ id: 'alr-0006', key: 'alert.train_delayed', params: { train_id: 'TS-07', delay_minutes: '3' }, subject: { kind: 'train', id: 'TS-07' }, raised_at: '07:21:00', ...over });
+  const toasts = () => [...document.querySelectorAll<HTMLElement>('.toast')];
+  const texts = () => toasts().map((el) => el.querySelector('.alert-text')!.textContent);
+  const OUTAGE = 'Eskalator 2, peron tidak beroperasi';
+  const LATE = 'TS-07 terlambat 3 menit';
+  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+  const close = (name: string) => act(() => screen.getByRole('button', { name: `Tutup pesan: ${name}` }).click());
+
+  it.each(['warning', 'critical'] as const)('a %s stays until its alert is cleared; what was there on joining has none', (severity) => {
+    const store = setup();
+    expect(toasts()).toHaveLength(0);
+    act(() => store.receive(makeDelta(101, { alerts: [outage({ severity })] })));
+    expect(texts()).toEqual([OUTAGE]);
+    expect(within(toasts()[0]!).getByRole('link')).toHaveAttribute('href', '#facilities/ESC-P2');
+    wait(60_000);
+    expect(texts()).toEqual([OUTAGE]);
+    act(() => store.receive(makeDelta(102, { alerts: [outage({ severity, cleared_at: '07:21:00' })] })));
+    expect(toasts()).toHaveLength(0);
+  });
+
+  it('an info closes after six seconds, each on its own time, and not under the keyboard', () => {
+    const store = setup();
+    act(() => store.receive(makeDelta(101, { alerts: [outage({ severity: 'info' })] })));
+    wait(4000);
+    act(() => store.receive(makeDelta(102, { alerts: [late({ severity: 'info' })] })));
+    wait(1999);
+    expect(texts()).toEqual([LATE, OUTAGE]);
+    wait(1);
+    expect(texts()).toEqual([LATE]);
+    within(toasts()[0]!).getByRole('link').focus();
+    wait(10_000);
+    expect(texts()).toEqual([LATE]);
+  });
+
+  it('stacks newest first with a critical on top', () => {
+    const store = setup();
+    act(() => store.receive(makeDelta(101, { alerts: [outage({ severity: 'critical' })] })));
+    act(() => store.receive(makeDelta(102, { alerts: [late()] })));
+    act(() => store.receive(makeDelta(103, { alerts: [mk({ id: 'alr-0007', key: 'alert.platform_crowded', params: { track: '2' } })] })));
+    expect(texts()).toEqual([OUTAGE, 'Peron jalur 2 padat', LATE]);
+  });
+
+  it('a closed toast does not come back for the same alert, also not with a new snapshot', () => {
+    const store = setup();
+    act(() => store.receive(makeDelta(101, { alerts: [outage(), late()] })));
+    close(OUTAGE);
+    expect(texts()).toEqual([LATE]);
+    act(() => store.receive(makeDelta(102, { alerts: [outage()] })));
+    act(() => store.setConnection('disconnected'));
+    act(() => store.receive(makeSnapshot(200, { alerts: [crowded, outage(), late()] })));
+    expect(texts()).toEqual([LATE]);
+    act(() => store.receive(makeDelta(201, { alerts: [outage({ id: 'alr-0009', raised_at: '07:30:00' })] })));
+    expect(texts()).toEqual([OUTAGE, LATE]);
+  });
+
+  it('after a reconnect the toasts are those of the alerts that are still active, once each', () => {
+    const store = setup();
+    act(() => store.receive(makeDelta(101, { alerts: [outage(), late()] })));
+    act(() => store.setConnection('disconnected'));
+    expect(toasts()).toHaveLength(2);
+    act(() => store.receive(makeSnapshot(200, { alerts: [crowded, late(), mk({ id: 'alr-0008', key: 'alert.platform_crowded', params: { track: '2' } })] })));
+    expect(texts()).toEqual(['Peron jalur 2 padat', LATE]);
+  });
+
+  it('a jump, a reset or the recording starting again takes the toasts along; the same alert raised again is news', () => {
+    const store = setup();
+    act(() => store.receive(makeDelta(101, { sim_time: '07:20:00', alerts: [outage()] })));
+    act(() => store.receive(makeDelta(102, { sim_time: '14:00:00', clock: { day_type: 'weekday', multiplier: 1, paused: false, seed: 42 }, alerts: [outage({ cleared_at: '14:00:00' })] })));
+    expect(toasts()).toHaveLength(0);
+    act(() => store.receive(makeSnapshot(1, { sim_time: '07:00:00' })));
+    expect(toasts()).toHaveLength(0);
+    act(() => store.receive(makeDelta(2, { sim_time: '07:20:00', alerts: [outage()] })));
+    expect(texts()).toEqual([OUTAGE]);
+    close(OUTAGE);
+    act(() => store.receive(makeSnapshot(1, { sim_time: '07:00:00' })));
+    act(() => store.receive(makeDelta(2, { sim_time: '07:20:00', alerts: [outage()] })));
+    expect(texts()).toEqual([OUTAGE]);
+  });
+
+  it('says a critical as an alert and anything else as a status', () => {
+    const store = setup();
+    act(() => store.receive(makeDelta(101, { alerts: [outage({ severity: 'critical' })] })));
+    expect(screen.getByRole('alert')).toHaveTextContent(`Kritis: ${OUTAGE}`);
+    expect(screen.queryByText(`Kritis: ${OUTAGE}`, { selector: '[role=status]' })).toBeNull();
+    act(() => store.receive(makeDelta(102, { alerts: [late()] })));
+    expect(screen.getByText(`Peringatan: ${LATE}`)).toHaveAttribute('role', 'status');
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+  });
+
+  it('an open toast follows the language', () => {
+    const store = setup('id', undefined, <LanguageMenu />);
+    act(() => store.receive(makeDelta(101, { alerts: [outage()] })));
+    act(() => screen.getByRole('button', { name: /Bahasa Indonesia/ }).click());
+    act(() => screen.getByRole('menuitemradio', { name: 'English' }).click());
+    expect(texts()).toEqual(['Escalator 2, platform out of service']);
+  });
 });
