@@ -125,8 +125,9 @@ test.describe('live api', () => {
     test.setTimeout(90_000);
     await open(page);
     const controls = page.locator('[data-area=controls]');
-    const row = page.locator('[data-area=facilities] .facility-row', { hasText: 'Eskalator 2, peron' });
+    const row = page.locator('[data-area=facilities] tbody tr[id="facilities/ESC-P2"]');
     const alerts = page.locator('[data-area=alerts]');
+    await alerts.getByRole('tab', { name: /^Semua/ }).click();
     const inject = controls.getByRole('button', { name: 'Matikan fasilitas', exact: true });
     const durations: number[] = [];
     for (let i = 1; i <= 5; i++) {
@@ -139,7 +140,7 @@ test.describe('live api', () => {
       durations.push(ms);
       console.log(`NFR-07 trial ${i}: ${ms} ms`);
       expect(ms).toBeLessThanOrEqual(2000);
-      await controls.getByRole('button', { name: /^Hapus insiden: Eskalator 2, peron/ }).click();
+      await page.locator('[data-area=alerts]').getByRole('button', { name: /^Hapus insiden: Eskalator 2, peron/ }).click();
       await expect(row).toContainText('Beroperasi');
       await expect(alerts.getByText('Selesai', { exact: true }).first()).toBeVisible();
     }
@@ -149,7 +150,7 @@ test.describe('live api', () => {
   test('train delay 3 min produces alert.train_delayed row', async ({ page }) => {
     await open(page);
     const controls = page.locator('[data-area=controls]');
-    await controls.getByRole('button', { name: 'Tunda kereta', exact: true }).click();
+    await controls.getByRole('button', { name: /^Tunda TS-/ }).click();
     await expect(page.locator('[data-area=alerts]').getByText(/terlambat 3 menit/).first()).toBeVisible();
   });
 
@@ -172,13 +173,12 @@ test.describe('live api', () => {
     await expect(chip(page)).toHaveText('Simulasi 60×');
     await controls.getByRole('radio', { name: '1×' }).click();
     await expect(chip(page)).toHaveText('Simulasi 1×');
-    const row = page.locator('[data-area=facilities] .facility-row', { hasText: 'Eskalator 2, peron' });
+    const row = page.locator('[data-area=facilities] tbody tr[id="facilities/ESC-P2"]');
     await row.scrollIntoViewIfNeeded();
     await controls.getByRole('button', { name: 'Matikan fasilitas', exact: true }).click();
     await expect(row).toContainText('Tidak beroperasi', { timeout: 2000 });
     await expect(row).toBeInViewport();
-    await expect(controls).toBeInViewport();
-    await controls.getByRole('button', { name: /^Hapus insiden: Eskalator 2, peron/ }).click();
+    await page.locator('[data-area=alerts]').getByRole('button', { name: /^Hapus insiden: Eskalator 2, peron/ }).click();
     await expect(row).toContainText('Beroperasi');
   });
 });

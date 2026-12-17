@@ -6,18 +6,42 @@ import { expect, setLang, skipSplash, test, waitPopulated } from './helpers';
 test.use({ viewport: { width: 1280, height: 800 } });
 
 const first = readFileSync('public/mock/bhi-weekday-am-peak.ndjson', 'utf8').split('\n')[0]!;
+const base = JSON.parse(first);
 const snapshot = JSON.stringify({
-  ...JSON.parse(first),
+  ...base,
+  clock: { ...base.clock, mode: 'simulated' },
+  facilities: base.facilities.map((f: { id: string }) => (f.id === 'ESC-P2' ? { ...f, status: 'out_of_service' } : f)),
   incidents: [{ id: 'inc-0001', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '06:50:00' }],
+  alerts: [
+    {
+      id: 'alr-0001',
+      key: 'alert.facility_out_of_service',
+      params: { facility_id: 'ESC-P2' },
+      severity: 'warning',
+      subject: { kind: 'facility', id: 'ESC-P2' },
+      raised_at: '06:50:00',
+      incident_id: 'inc-0001',
+    },
+  ],
 });
 
-async function open(page: Page, lang: 'id' | 'en'): Promise<void> {
+/** Opens a view of the live build; the returned function drops the stream and refuses the next ones. */
+async function open(page: Page, lang: 'id' | 'en', view = ''): Promise<() => Promise<void>> {
   await skipSplash(page);
   await setLang(page, lang);
-  await page.routeWebSocket('ws://127.0.0.1:9/api/v1/stream', (ws) => ws.send(snapshot));
-  await page.goto('/');
+  let drop: (() => Promise<void>) | null = null;
+  let down = false;
+  await page.routeWebSocket('ws://127.0.0.1:9/api/v1/stream', (ws) => {
+    if (down) return void ws.close();
+    drop = () => ws.close();
+    ws.send(snapshot);
+  });
+  await page.goto(`/${view}`);
   await waitPopulated(page);
-  await expect(page.locator('.departure-table tbody tr').first()).toBeVisible();
+  return async () => {
+    down = true;
+    await drop!();
+  };
 }
 
 for (const lang of ['id', 'en'] as const) {
@@ -46,6 +70,72 @@ for (const lang of ['id', 'en'] as const) {
     await page.getByRole('link', { name: lang === 'id' ? 'Kontrol' : 'Controls', exact: true }).click();
     const panel = page.locator('[data-area=controls]');
     await expect(panel).toBeInViewport({ ratio: 1 });
-    await expect(panel.locator('.incident-row button')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('[data-area=alerts]').getByRole('button', { name: /^(Hapus insiden|Clear incident): / })).toBeInViewport({ ratio: 1 });
   });
 }
+
+test('an alert opens the row of its cause and offers the 3D view; bell and Insiden show the same count', async ({ page }) => {
+  await open(page, 'id');
+  for (const badge of ['.bell .bell-count', '.rail .bell-count']) await expect(page.locator(badge)).toHaveText('1');
+  const alerts = page.locator('[data-area=alerts]');
+  await expect(alerts.getByRole('link', { name: /^Lihat di 3D/ })).toHaveAttribute('target', '_blank');
+  await alerts.getByRole('link', { name: 'Eskalator 2, peron tidak beroperasi', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Fasilitas' })).toBeVisible();
+  const row = page.getByRole('row', { name: /Eskalator 2 Peron Tidak beroperasi/ });
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport({ ratio: 1 });
+});
+
+test('P pauses on any view but not while typing; a failure stays until it is closed', async ({ page }) => {
+  const sent: string[] = [];
+  await page.route('**/api/v1/control/**', (r) => {
+    sent.push(new URL(r.request().url()).pathname);
+    return r.abort();
+  });
+  await open(page, 'id', '#incidents');
+  await page.getByLabel('Menit').press('p');
+  expect(sent).toEqual([]);
+  await page.getByRole('link', { name: 'Kontrol', exact: true }).click();
+  await page.locator('h1').click();
+  await page.evaluate(() => scrollTo(0, 400));
+  await page.keyboard.press('p');
+  const result = page.locator('.page-head .control-result');
+  await expect(result).toContainText('Simulator tidak terjangkau');
+  expect(sent).toEqual(['/api/v1/control/pause']);
+  await expect(result).toBeInViewport({ ratio: 1 });
+  await result.getByRole('button', { name: 'Tutup' }).click();
+  await expect(result).not.toContainText('Simulator tidak terjangkau');
+});
+
+test('a lost connection turns the controls off and says why', async ({ page }) => {
+  const drop = await open(page, 'id', '#controls');
+  const fields = page.locator('[data-area=controls]').locator('button, input, select');
+  await expect(fields.first()).toBeEnabled();
+  await drop();
+  await expect(page.locator('[data-area=controls] .off-note')).toContainText('Koneksi ke simulator terputus');
+  for (const el of await fields.all()) await expect(el).toBeDisabled();
+});
+
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const lang of ['id', 'en'] as const) {
+    for (const view of ['#station', '#trains', '#facilities', '#incidents', '#controls']) {
+      test(`390 px ${lang} ${view}: no sideways scroll, every target is 44 px`, async ({ page }) => {
+        await open(page, lang, view);
+        const tabs = page.locator('[data-area=details] [role=tab]');
+        for (let i = 0; i < Math.max(1, await tabs.count()); i++) {
+          if (i > 0) await tabs.nth(i).click();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+          const small = await page.locator(':is(header, main, nav) :is(a[href], button, input, select, [role=radio])').evaluateAll((els) =>
+            els
+              .filter((el) => el.checkVisibility())
+              .map((el) => ({ name: el.getAttribute('aria-label') ?? el.textContent, w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height }))
+              .filter((b) => b.w < 43.5 || b.h < 43.5),
+          );
+          expect(small).toEqual([]);
+        }
+      });
+    }
+  }
+});

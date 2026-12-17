@@ -37,6 +37,7 @@ test('mock mode replays fixture, controls disabled, cleared alerts stay', async 
   for (const el of await fields.all()) await expect(el).toBeDisabled();
 
   const alerts = page.locator('[data-area=alerts]');
+  await alerts.getByRole('tab', { name: /^Semua/ }).click();
   await expect
     .poll(
       async () => {
