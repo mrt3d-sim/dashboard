@@ -46,6 +46,37 @@ test('axe finds no violations with the mode popover and the alerts center open',
   }
 });
 
+for (const scheme of ['light', 'dark'] as const) {
+  test(`axe finds no violations with a press to confirm, the shortcuts off and a marked row: ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const base = JSON.parse(snapshot);
+    const live = {
+      ...base,
+      clock: { ...base.clock, mode: 'simulated' },
+      incidents: [{ id: 'inc-0001', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '06:50:00' }],
+    };
+    await page.routeWebSocket('ws://127.0.0.1:9/api/v1/stream', (ws) => ws.send(JSON.stringify(live)));
+    const clean = async () => {
+      const violations = await wcagViolations(page);
+      expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
+    };
+    await page.goto('/#facilities/ESC-P2');
+    await page.reload();
+    await expect(page.getByRole('table').getByRole('link', { name: /^Lihat di 3D/ })).toBeVisible();
+    await clean();
+    await page.goto('/#controls');
+    for (const control of ['Lompat', 'Akhir pekan/libur']) {
+      await page.getByRole(control === 'Lompat' ? 'button' : 'radio', { name: control, exact: true }).click();
+      await expect(page.locator('[data-armed]')).toHaveCount(1);
+      await clean();
+    }
+    await page.locator('.help-button').click();
+    await page.getByRole('switch').click();
+    await page.locator('.menu').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+    await clean();
+  });
+}
+
 test('every header and control stop is reached by Tab with a visible focus outline', async ({ page }) => {
   const SELECTOR =
     'header a[href], header button, .rail a, [data-area=controls] :is(button, input, select, a[href]), [data-area=controls] [role=radio]';

@@ -78,13 +78,108 @@ test('an alert opens the row of its cause and offers the 3D view; bell and Insid
   await open(page, 'id');
   for (const badge of ['.bell .bell-count', '.rail .bell-count']) await expect(page.locator(badge)).toHaveText('1');
   const alerts = page.locator('[data-area=alerts]');
-  await expect(alerts.getByRole('link', { name: /^Lihat di 3D/ })).toHaveAttribute('target', '_blank');
+  const in3D = page.getByRole('link', { name: 'Lihat di 3D: Eskalator 2, peron (tab baru)' });
+  await expect(in3D).toHaveAttribute('target', '_blank');
+  await expect(in3D).toHaveAttribute('href', /\/\?focus=ESC-P2$/);
   await alerts.getByRole('link', { name: 'Eskalator 2, peron tidak beroperasi', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Fasilitas' })).toBeVisible();
   const row = page.getByRole('row', { name: /Eskalator 2 Peron Tidak beroperasi/ });
   await expect(row).toBeFocused();
   await expect(row).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('table').getByRole('link', { name: /^Lihat di 3D: Eskalator 2/ })).toBeFocused();
 });
+
+/** Every control command the page sends, as its path; the api accepts them all. */
+async function commands(page: Page): Promise<string[]> {
+  const sent: string[] = [];
+  await page.route('**/api/v1/control/**', (r) => {
+    sent.push(new URL(r.request().url()).pathname.replace('/api/v1/control/', ''));
+    return r.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*' } });
+  });
+  return sent;
+}
+/** Past the window in which a second press counts as a double click (CONFIRM_GAP_MS). */
+const GAP_MS = 700;
+
+for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  test(`${size.width} px: with an incident active jump, day type and real time take a second press in the same place`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const sent = await commands(page);
+    await open(page, 'id', '#controls');
+    const panel = page.locator('[data-area=controls]');
+    for (const [name, role, path] of [['Lompat', 'button', 'jump'], ['Akhir pekan/libur', 'radio', 'day-type'], ['Kembali ke waktu nyata', 'button', 'realtime']] as const) {
+      sent.length = 0;
+      const idle = panel.getByRole(role, { name, exact: true });
+      const armed = panel.getByRole(role, { name: `Tekan lagi: ${name}` });
+      const at = (await idle.boundingBox())!;
+      const height = (await panel.boundingBox())!.height;
+      await idle.dblclick();
+      await expect(armed).toBeVisible();
+      await expect(panel.getByText('akan menghapus insiden aktif.')).toBeInViewport({ ratio: 1 });
+      expect(await armed.boundingBox()).toEqual(at);
+      expect((await panel.boundingBox())!.height, 'nothing moves').toBe(height);
+      expect(sent, 'a double click sends nothing').toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(idle).toBeVisible();
+      await idle.click();
+      await page.waitForTimeout(GAP_MS);
+      await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+      await expect.poll(() => sent).toEqual([path]);
+    }
+  });
+}
+
+test('Enter held down asks once and does not confirm; in the clock popover Esc calls it off first', async ({ page }) => {
+  const sent = await commands(page);
+  await open(page, 'id');
+  await page.locator('.clock').click();
+  const pop = page.getByRole('dialog', { name: 'Simulasi 1×' });
+  const back = pop.getByRole('button', { name: /Kembali ke waktu nyata$/ });
+  await back.focus();
+  await page.keyboard.down('Enter');
+  await page.waitForTimeout(GAP_MS);
+  for (let i = 0; i < 5; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(back).toHaveAccessibleName('Tekan lagi: Kembali ke waktu nyata');
+  expect(sent).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(back).toHaveAccessibleName('Kembali ke waktu nyata');
+  await expect(back).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(GAP_MS);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => sent).toEqual(['realtime']);
+});
+
+for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  test(`${size.width} px: single-key shortcuts switch off in Bantuan and stay off after a reload`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const sent = await commands(page);
+    await open(page, 'id');
+    const openHelp = async () => {
+      if (size.width < 600) await page.getByRole('button', { name: /^Menu/ }).click();
+      await page.getByRole('button', { name: 'Bantuan' }).click();
+    };
+    const toggle = page.getByRole('switch', { name: 'Pintasan satu tombol' });
+    await openHelp();
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await page.reload();
+    await waitPopulated(page);
+    await expect(page.locator('[aria-keyshortcuts]')).toHaveCount(0);
+    for (const key of ['p', '2']) await page.keyboard.press(key);
+    await expect(page.getByRole('heading', { level: 1, name: 'Stasiun' })).toBeVisible();
+    expect(sent).toEqual([]);
+    await openHelp();
+    await page.keyboard.press('Tab');
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(toggle).toBeChecked();
+    await page.keyboard.press('2');
+    await expect(page.getByRole('heading', { level: 1, name: 'Kereta' })).toBeVisible();
+  });
+}
 
 test('P pauses on any view but not while typing; a failure stays until it is closed', async ({ page }) => {
   const sent: string[] = [];
@@ -147,7 +242,7 @@ test.describe('phone', () => {
   });
 
   for (const lang of ['id', 'en'] as const) {
-    for (const view of ['#station', '#trains', '#facilities', '#incidents', '#controls']) {
+    for (const view of ['#station', '#trains', '#facilities', '#facilities/ESC-P2', '#incidents', '#controls']) {
       test(`390 px ${lang} ${view}: no sideways scroll, every target is 44 px`, async ({ page }) => {
         await open(page, lang, view);
         const tabs = page.locator('[data-area=details] [role=tab]');
