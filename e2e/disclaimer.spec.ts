@@ -64,7 +64,7 @@ for (const vp of [{ width: 1280, height: 800 }, { width: 720, height: 780 }, PHO
     await page.goto('/');
     await waitPopulated(page);
     const bar = (await page.locator('.disclaimer-bar').boundingBox())!;
-    for (const trigger of ['.clock', '.mode-chip', '.bell', '.lang-button', '.theme-button']) {
+    for (const trigger of ['.clock', '.mode-chip', '.bell', '.lang-button', '.theme-button', '.help-button']) {
       const inSheet = vp === PHONE && !['.clock', '.mode-chip'].includes(trigger);
       if (inSheet) await page.locator('.header-toggle').click();
       await page.locator(trigger).click();

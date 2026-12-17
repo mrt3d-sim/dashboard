@@ -37,7 +37,7 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 test('axe finds no violations with the mode popover and the alerts center open', async ({ page }) => {
-  for (const trigger of ['.clock', '.bell', '.theme-button']) {
+  for (const trigger of ['.clock', '.bell', '.theme-button', '.help-button']) {
     await page.locator(trigger).click();
     await page.locator('.menu').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const violations = await wcagViolations(page);

@@ -103,6 +103,9 @@ test('P pauses on any view but not while typing; a failure stays until it is clo
   await expect(result).toContainText('Simulator tidak terjangkau');
   expect(sent).toEqual(['/api/v1/control/pause']);
   await expect(result).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Bantuan' }).click();
+  await expect(page.getByRole('dialog', { name: 'Bantuan' })).toContainText('Jeda atau lanjutkan simulasi');
+  await page.keyboard.press('Escape');
   await result.getByRole('button', { name: 'Tutup' }).click();
   await expect(result).not.toContainText('Simulator tidak terjangkau');
 });
