@@ -7,7 +7,8 @@ describe('facilityMeta', () => {
   it('maps ids', () => {
     expect(facilityMeta('ESC-P2')).toEqual({ id: 'ESC-P2', type: 'escalator', level: 'platform', number: 2 });
     expect(facilityMeta('STR-C1')).toMatchObject({ type: 'stair', level: 'concourse', number: 1 });
-    expect(facilityMeta('LFT-1')).toMatchObject({ type: 'lift', level: 'concourse', number: 1 });
+    expect(facilityMeta('LFT-1')).toMatchObject({ type: 'lift', level: 'platform', number: 1 });
+    expect(facilityMeta('LFT-2')).toMatchObject({ type: 'lift', level: 'concourse', number: 2 });
     expect(facilityMeta('GATE-2')).toMatchObject({ type: 'gate_array', level: 'concourse', number: 2 });
     expect(facilityMeta('PSD-1')).toMatchObject({ type: 'platform_screen_doors', level: 'platform', number: 1 });
   });

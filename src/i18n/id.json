@@ -20,7 +20,7 @@
   "facility.type.stair": "Tangga",
   "facility.type.lift": "Lift",
   "facility.type.gate_array": "Gerbang tiket",
-  "facility.type.platform_screen_doors": "Pintu tepi peron",
+  "facility.type.platform_screen_doors": "Pintu peron",
   "facility.name": "{type} {n}, {level}",
   "level.concourse": "Concourse",
   "level.platform": "Peron",

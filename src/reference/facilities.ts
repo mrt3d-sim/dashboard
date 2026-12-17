@@ -9,12 +9,13 @@ export interface FacilityMeta {
   number: number;
 }
 
+/** Contract 0.2.0 (platform/contracts/README.md, "Facility registry"), in registry order. */
 export const FACILITY_IDS: FacilityId[] = [
   'ESC-C1', 'ESC-C2', 'ESC-C3', 'ESC-C4',
-  'ESC-P1', 'ESC-P2', 'ESC-P3', 'ESC-P4',
-  'STR-C1', 'STR-C2',
-  'STR-P1', 'STR-P2', 'STR-P3', 'STR-P4', 'STR-P5',
-  'LFT-1',
+  'ESC-P1', 'ESC-P2',
+  'STR-C1', 'STR-C2', 'STR-C3', 'STR-C4',
+  'STR-P1', 'STR-P2', 'STR-P3',
+  'LFT-1', 'LFT-2', 'LFT-3',
   'GATE-1', 'GATE-2',
   'PSD-1', 'PSD-2',
 ];
@@ -31,6 +32,7 @@ export function facilityMeta(id: FacilityId): FacilityMeta {
   const [prefix = '', rest = ''] = id.split('-');
   const type = TYPES[prefix];
   if (!type) throw new Error(`unknown facility id: ${id}`);
-  const level = rest.startsWith('P') || prefix === 'PSD' ? 'platform' : 'concourse';
+  // The ids of lifts and doors do not carry their level: LFT-1 goes down to the platform, the other lifts up to the street.
+  const level = rest.startsWith('P') || prefix === 'PSD' || id === 'LFT-1' ? 'platform' : 'concourse';
   return { id, type, level, number: Number(rest.replace(/\D/g, '')) };
 }

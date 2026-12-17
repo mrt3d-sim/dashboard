@@ -163,7 +163,11 @@ describe('IncidentControls', () => {
     const { client, user } = setup();
     const select = screen.getByLabelText(id['control.facility.select']) as HTMLSelectElement;
     expect(select.value).toBe('ESC-P2');
-    expect(select.options).toHaveLength(20);
+    const offered = [...select.querySelectorAll('optgroup')].map((g) => [g.label, [...g.querySelectorAll('option')].map((o) => o.value).join(' ')]);
+    expect(offered).toEqual([
+      ['Concourse', 'ESC-C1 ESC-C2 ESC-C3 ESC-C4 STR-C1 STR-C2 STR-C3 STR-C4 LFT-2 LFT-3 GATE-1 GATE-2'],
+      ['Peron', 'ESC-P1 ESC-P2 STR-P1 STR-P2 STR-P3 LFT-1 PSD-1 PSD-2'],
+    ]);
     await user.click(screen.getByRole('button', { name: id['control.incident.facility'] }));
     expect(client.injectIncident).toHaveBeenCalledWith({ type: 'facility_out_of_service', facility_id: 'ESC-P2' });
   });
