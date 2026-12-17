@@ -10,7 +10,7 @@ import { EMPTY, formatDuration, formatHm } from '../panels/format';
 import { useFacilityName } from '../reference/facilityName';
 import { isClosed } from '../state/simTime';
 import { useStation, useStationStore, useStationThrottled } from '../state/StoreProvider';
-import { DWELL_S, RANGES, chartModel, occupancyBufferFor, placeLabels, type ChartIncident, type ChartModel, type RangeMin, type Run } from './occupancy';
+import { DWELL_S, RANGES, chartModel, departure, occupancyBufferFor, placeLabels, type ChartIncident, type ChartModel, type RangeMin, type Run } from './occupancy';
 
 const KEY = 'occupancyRange';
 const TRACKS: Track[] = [1, 2];
@@ -92,30 +92,33 @@ function Graph({ m, w, h, range, incidentLabel }: { m: ChartModel; w: number; h:
   const hover = (r: Run) =>
     t('chart.run', { train: r.train, track: r.track, sched: `${at(r.schedArr)}–${at(r.schedDep)}`, actual: `${at(r.actArr)}–${at(r.actDep)}` });
 
+  const ids: ReactNode[] = [];
   for (const r of m.runs) {
     const top = y(r.track) + (rowH - block) / 2;
     const sx = x(r.schedArr);
     const end = r.actDep ?? m.now;
     const marks: ReactNode[] = [];
     // The dashed timetable block shows only where it differs from the actual one (it would outline it otherwise).
-    const onPlan = r.actArr === r.schedArr && (r.actDep === null ? m.now <= r.schedDep : r.actDep === r.schedDep);
-    if (!onPlan) marks.push(<rect key="s" className="g-sched" x={sx} y={top} width={Math.max(2, x(r.schedDep) - sx)} height={block} rx={2} />);
+    const inTime = r.actArr === r.schedArr;
+    const planX = inTime && r.actDep === null && m.now < r.schedDep ? x(m.now) : sx;
+    if (!inTime || r.actDep !== r.schedDep) marks.push(<rect key="s" className="g-sched" x={planX} y={top} width={Math.max(2, x(r.schedDep) - planX)} height={block} rx={2} />);
+    const leaves = departure(r, m.now);
+    if (leaves > r.schedDep) marks.push(<rect key="d" className="g-late" x={x(r.schedDep)} y={top + block + 3} width={x(leaves) - x(r.schedDep)} height={4} />);
     if (r.actArr !== null) {
       const ax = x(r.actArr);
       marks.push(<rect key="a" className="g-run" data-track={r.track} x={ax} y={top} width={Math.max(2, x(end) - ax)} height={block} rx={2} />);
       if (r.actArr > r.schedArr) marks.push(<rect key="l" className="g-late" x={sx} y={top + block + 3} width={ax - sx} height={4} />);
-      if (end > r.schedDep) marks.push(<rect key="d" className="g-late" x={x(r.schedDep)} y={top + block + 3} width={x(end) - x(r.schedDep)} height={4} />);
       const lx = Math.max(ax, 0);
       if (Math.min(x(end), w) - lx > LABEL_MIN_W) {
-        marks.push(
-          <text key="i" className="g-id" x={lx + 5} y={top + block / 2 + 4}>
+        ids.push(
+          <text key={r.key} className="g-id" x={lx + 5} y={top + block / 2 + 4}>
             {r.train}
           </text>,
         );
       }
     } else if (Math.min(x(r.schedDep), w) - Math.max(sx, 0) > LABEL_MIN_W) {
-      marks.push(
-        <text key="i" className="g-id-sched" x={Math.max(sx, 0) + 5} y={top + block / 2 + 4}>
+      ids.push(
+        <text key={r.key} className="g-id-sched" x={Math.max(sx, 0) + 5} y={top + block / 2 + 4}>
           {r.train}
         </text>,
       );
@@ -156,6 +159,8 @@ function Graph({ m, w, h, range, incidentLabel }: { m: ChartModel; w: number; h:
       </text>,
     );
   });
+  // Over the incident lines, so an onset never crosses out a train id.
+  out.push(<g key="ids">{ids}</g>);
   out.push(<line key="now" className="g-now" x1={nx} x2={nx} y1={TOP_H - 8} y2={base} />);
   out.push(
     <text key="nowl" className="g-now-lbl" x={nx + 4} y={TOP_H - 7}>

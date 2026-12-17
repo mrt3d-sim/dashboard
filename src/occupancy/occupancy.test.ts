@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Train } from '../contracts/types';
 import { makeSnapshot } from '../state/testMessages';
 import { formatDuration } from '../panels/format';
-import { chartModel, createOccupancyBuffer, DWELL_S, placeLabels, recordRuns } from './occupancy';
+import { chartModel, createOccupancyBuffer, departure, DWELL_S, placeLabels, recordRuns } from './occupancy';
 
 const h = (t: string) => t.split(':').reduce((a, x, i) => a + Number(x) * [3600, 60, 1][i]!, 0);
 const train = (id: string, sd: string, state: Train['state'], delay_s = 0, track: 1 | 2 = 1): Train => ({
@@ -32,6 +32,15 @@ describe('occupancy buffer', () => {
     }));
     expect(buf.runs.get('TS-11|07:01:10')).toMatchObject({ actArr: h('07:01:10') - DWELL_S, actDep: h('07:01:10'), track: 2 });
     expect(buf.runs.get('TS-12|07:08:00')!.actArr).toBe(h('07:08:30') - DWELL_S);
+  });
+
+  it('a known delay moves the expected departure and its headway before the train leaves', () => {
+    const buf = createOccupancyBuffer();
+    const trains = [train('TS-12', '07:08:00', 'boarding'), train('TS-13', '07:14:00', 'approaching', 180, 2)];
+    const s = makeSnapshot(1, { sim_time: '07:06:00', trains });
+    recordRuns(buf, s);
+    expect(departure(buf.runs.get('TS-13|07:14:00')!, h('07:06:00'))).toBe(h('07:17:00'));
+    expect(chartModel(buf, makeSnapshot(1, { sim_time: '07:07:30', trains }), 45).headways.map((x) => x.s)).toEqual([540]);
   });
 
   it('knows since when it has data: the first known arrival, or the first message', () => {

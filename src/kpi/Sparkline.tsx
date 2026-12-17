@@ -19,7 +19,8 @@ export function Sparkline({ kind, series, now }: { kind: 'waiting' | 'departures
   const x = (t: number) => ((t - now + HOUR_S) / HOUR_S) * W;
   let marks: ReactNode;
   if (kind === 'waiting') {
-    const top = Math.max(1, ...series.waiting.map((w) => w.n));
+    // A floor, so one or two people do not draw a full-height peak.
+    const top = Math.max(20, ...series.waiting.map((w) => w.n));
     const points = series.waiting.map((w) => `${x(w.t).toFixed(1)},${(H - 2 - (w.n / top) * (H - 4)).toFixed(1)}`);
     marks = <polyline className="spark-line" points={points.join(' ')} />;
   } else if (kind === 'departures') {

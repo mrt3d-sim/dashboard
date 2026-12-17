@@ -24,6 +24,8 @@ export interface Run {
   /** Null until the train is at the platform. */
   actArr: number | null;
   actDep: number | null;
+  /** Seconds it is known to run late while it has not left. */
+  delay: number;
   /** Seen before it reached the platform, so `actArr` is observed rather than estimated. */
   watched: boolean;
 }
@@ -55,10 +57,15 @@ function run(buf: OccupancyBuffer, train: string, track: Track, scheduled: strin
   let r = buf.runs.get(key);
   if (!r) {
     const schedDep = near(scheduled, now);
-    r = { key, train, track, schedArr: schedDep - DWELL_S, schedDep, actArr: null, actDep: null, watched: false };
+    r = { key, train, track, schedArr: schedDep - DWELL_S, schedDep, actArr: null, actDep: null, delay: 0, watched: false };
     buf.runs.set(key, r);
   }
   return r;
+}
+
+/** When it left, or when it is expected to: the timetable plus its known delay, never in the past. */
+export function departure(r: Run, now: number): number {
+  return r.actDep ?? Math.max(r.schedDep + r.delay, now);
 }
 
 /** The snapshot's time on the buffer's time line. */
@@ -82,6 +89,7 @@ export function recordRuns(buf: OccupancyBuffer, s: Snapshot): void {
   for (const t of s.trains) {
     if (t.state === 'departed') continue;
     const r = run(buf, t.id, t.track, t.scheduled_departure, now);
+    r.delay = t.delay_s;
     if (!AT_PLATFORM.has(t.state)) {
       if (t.state !== 'departing') r.watched = true;
     } else if (r.actArr === null) {
@@ -99,7 +107,7 @@ export function recordRuns(buf: OccupancyBuffer, s: Snapshot): void {
     });
   }
   const keepFrom = now - HISTORY_S - DWELL_S;
-  for (const [k, r] of buf.runs) if ((r.actDep ?? Math.max(r.schedDep, now)) < keepFrom) buf.runs.delete(k);
+  for (const [k, r] of buf.runs) if (departure(r, now) < keepFrom) buf.runs.delete(k);
   for (const [k, i] of buf.incidents) if (i.at < keepFrom) buf.incidents.delete(k);
 }
 
@@ -119,9 +127,9 @@ export function chartModel(buf: OccupancyBuffer, s: Snapshot, range: RangeMin): 
   const to = now + WINDOW_AHEAD_S;
   const from = to - range * 60;
   const runs = [...buf.runs.values()]
-    .filter((r) => r.schedArr <= to && (r.actDep ?? Math.max(r.schedDep, now)) >= from)
+    .filter((r) => r.schedArr <= to && departure(r, now) >= from)
     .sort((a, b) => a.schedDep - b.schedDep);
-  const deps = runs.map((r) => r.actDep ?? Math.max(r.schedDep, now)).filter((t) => t >= from && t <= to).sort((a, b) => a - b);
+  const deps = runs.map((r) => departure(r, now)).filter((t) => t >= from && t <= to).sort((a, b) => a - b);
   const headways = deps.slice(1).map((t, i) => ({ at: (t + deps[i]!) / 2, s: t - deps[i]! }));
   const incidents = [...buf.incidents.values()].filter((i) => i.at >= from && i.at <= to);
   return { from, to, now, since: buf.since ?? now, runs, headways, incidents };
