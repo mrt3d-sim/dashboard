@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 
-/** `plain` is the quiet normal state: icon and word without a chip, so only exceptions stand out. */
-export type Tone = 'ok' | 'warn' | 'bad' | 'info' | 'muted' | 'plain';
+/** Only faults get a tinted chip: `plain` (normal) and `notice` (worth a look, no fault) are icon and word without one. */
+export type Tone = 'ok' | 'warn' | 'bad' | 'info' | 'muted' | 'plain' | 'notice';
 
 export function StatusBadge({ tone, icon: Icon, label }: { tone: Tone; icon: LucideIcon; label: string }) {
   return (

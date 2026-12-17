@@ -162,12 +162,12 @@ describe('applyMessage', () => {
     const a = alert('alr-0004');
     const s1 = apply(start(), delta(101, { alerts: [a] }));
     expect(s1.snapshot.alerts).toEqual([a]);
-    expect(s1.alertLog).toEqual([{ alert: a, cleared: false }]);
+    expect(s1.alertLog).toEqual([{ alert: a, cleared: false, past: false }]);
 
     const done = alert('alr-0004', { cleared_at: '07:06:00' });
     const s2 = apply(s1, delta(102, { alerts: [done] }));
     expect(s2.snapshot.alerts).toEqual([]);
-    expect(s2.alertLog).toEqual([{ alert: done, cleared: true }]);
+    expect(s2.alertLog).toEqual([{ alert: done, cleared: true, past: false }]);
   });
 
   it('incident with cleared_at leaves snapshot.incidents', () => {
@@ -198,8 +198,8 @@ describe('applyMessage', () => {
     const fresh = alert('alr-0004', { raised_at: '06:58:00' });
     s = apply(s, delta(102, { alerts: [fresh] }));
     expect(s.alertLog).toEqual([
-      { alert: fresh, cleared: false },
-      { alert: old, cleared: true },
+      { alert: fresh, cleared: false, past: false },
+      { alert: old, cleared: true, past: false },
     ]);
   });
 
@@ -207,10 +207,10 @@ describe('applyMessage', () => {
     const old = alert('alr-0004', { raised_at: '07:05:00' });
     let s = apply(start(), delta(101, { alerts: [old] }));
     const fresh = alert('alr-0004', { raised_at: '06:58:00' });
-    s = apply(s, snap({ seq: 200, alerts: [fresh] }));
+    s = apply(s, snap({ sim_time: '07:00:01', seq: 200, alerts: [fresh] }));
     expect(s.alertLog).toEqual([
-      { alert: fresh, cleared: false },
-      { alert: old, cleared: true },
+      { alert: fresh, cleared: false, past: false },
+      { alert: old, cleared: true, past: false },
     ]);
   });
 
@@ -246,7 +246,7 @@ describe('applyMessage', () => {
 
   it('snapshot without a logged active alert marks it cleared', () => {
     const s = apply(start(), delta(101, { alerts: [alert('alr-0004')] }));
-    const next = apply(s, snap({ seq: 101 }));
+    const next = apply(s, snap({ sim_time: '07:00:01', seq: 101 }));
     expect(next.snapshot.alerts).toEqual([]);
     expect(next.alertLog).toHaveLength(1);
     expect(next.alertLog[0]).toMatchObject({ cleared: true });
@@ -256,7 +256,7 @@ describe('applyMessage', () => {
   it('snapshot adds unseen alerts and updates known ones in place', () => {
     const s = apply(start(), delta(101, { alerts: [alert('alr-0004')] }));
     const updated = alert('alr-0004', { severity: 'critical' });
-    const next = apply(s, snap({ seq: 101, alerts: [alert('alr-0009'), updated] }));
+    const next = apply(s, snap({ sim_time: '07:00:01', seq: 101, alerts: [alert('alr-0009'), updated] }));
     expect(next.alertLog.map((l) => l.alert.id)).toEqual(['alr-0009', 'alr-0004']);
     expect(next.alertLog[1]?.alert.severity).toBe('critical');
     expect(next.alertLog.every((l) => !l.cleared)).toBe(true);
@@ -314,5 +314,44 @@ describe('a rebuilt clock', () => {
 
   it('keeps them while the clock runs on', () => {
     expect(after('07:00:01')).toEqual(past);
+  });
+});
+
+describe('alerts across a rebuilt clock', () => {
+  const day = { ...clock, mode: 'simulated' as const };
+  const old = alert('alr-1', { raised_at: '07:05:00' });
+  const before = () => start({ sim_time: '07:06:00', clock: day, alerts: [old] });
+  const closed = (at: string) => alert('alr-1', { raised_at: '07:05:00', cleared_at: at });
+
+  it.each([
+    ['a jump back', '05:00:00', day],
+    ['a jump of 8 minutes', '07:14:00', day],
+    ['another day type', '07:06:00', { ...day, day_type: 'weekend_holiday' as const }],
+    ['the return to real time', '07:06:30', { ...day, mode: 'realtime' as const }],
+  ])('%s makes them history, without an invented end time', (_name, sim_time, next) => {
+    const fresh = alert('alr-2', { raised_at: sim_time });
+    const s = apply(before(), delta(101, { sim_time, clock: next, alerts: [closed(sim_time), fresh] }));
+    expect(s.alertLog).toEqual([
+      { alert: fresh, cleared: false, past: false },
+      { alert: old, cleared: true, past: true },
+    ]);
+  });
+
+  it('a jump missed while disconnected does too', () => {
+    const s = apply(before(), snap({ seq: 400, sim_time: '14:30:00', clock: day }));
+    expect(s.alertLog).toEqual([{ alert: old, cleared: true, past: true }]);
+  });
+
+  it('pausing, a new speed and midnight keep them active', () => {
+    expect(apply(before(), delta(101, { sim_time: '07:06:00', clock: { ...day, paused: true } })).alertLog[0]).toMatchObject({ cleared: false, past: false });
+    const late = start({ sim_time: '23:59:59', clock: day, alerts: [old] });
+    const s = apply(late, delta(101, { sim_time: '00:00:00', clock: { ...day, day_type: 'weekend_holiday' } }));
+    expect(s.alertLog[0]).toMatchObject({ cleared: false, past: false });
+  });
+
+  it('an alert the looping recording raises again is active, not history', () => {
+    const looped = apply(before(), snap({ seq: 1, sim_time: '06:55:00', clock: day }));
+    const again = apply(looped, delta(2, { sim_time: '07:05:00', alerts: [old] }));
+    expect(again.alertLog).toEqual([{ alert: old, cleared: false, past: false }]);
   });
 });

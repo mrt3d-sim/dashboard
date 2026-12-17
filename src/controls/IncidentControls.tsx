@@ -1,72 +1,96 @@
 import { useState } from 'react';
 import { useAppContext } from '../AppContext';
-import { ControlResult } from '../components/ControlResult';
-import type { FacilityId, Incident } from '../contracts/types';
-import { useRecording } from '../header/mode';
+import type { FacilityId } from '../contracts/types';
+import { useControlsOff } from '../header/mode';
 import { useI18n } from '../i18n/I18nProvider';
+import { formatHm } from '../panels/format';
 import { FACILITY_IDS } from '../reference/facilities';
-import { useFacilityName } from '../reference/facilityName';
+import { facilityName, useFacilityName } from '../reference/facilityName';
+import { isClosed } from '../state/simTime';
 import { useStation } from '../state/StoreProvider';
+import { ControlResult } from './ControlResult';
+import { delayTarget } from './delayTarget';
 import { useControl } from './useControl';
 
 const DELAY_MIN = 1;
 const DELAY_MAX = 60;
 
+/** Injects incidents (DASH-07); each is cleared from its alert. */
 export function IncidentControls() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { client } = useAppContext();
   const name = useFacilityName();
-  const incidents = useStation((s) => s.station?.snapshot.incidents);
-  const { run, pending, outcome } = useControl();
-  const [facility, setFacility] = useState<FacilityId>('ESC-P2');
+  const snapshot = useStation((s) => s.station?.snapshot ?? null);
+  const { run, pending } = useControl('incident');
+  const [picked, setPicked] = useState<FacilityId | null>(null);
   const [minutes, setMinutes] = useState('3');
-  const off = useRecording();
+  const off = useControlsOff() !== null;
 
-  const injectDelay = () => {
-    const n = minutes.trim() === '' ? NaN : Number(minutes);
-    if (!Number.isFinite(n)) return;
-    const delay_minutes = Math.min(DELAY_MAX, Math.max(DELAY_MIN, Math.round(n)));
-    void run(() => client.injectIncident({ type: 'train_delay', delay_minutes }));
-  };
+  const down = new Set(snapshot?.facilities.filter((f) => f.status === 'out_of_service').map((f) => f.id));
+  const facility = picked ?? (['ESC-P2', ...FACILITY_IDS] as const).find((id) => !down.has(id)) ?? 'ESC-P2';
+  const alreadyDown = down.has(facility);
 
-  const label = (i: Incident): string => {
-    if (i.type === 'facility_out_of_service') return i.facility_id ? name(i.facility_id) : i.id;
-    const n = i.delay_minutes ?? '';
-    return i.train_id
-      ? t('incident.delay_label', { train: i.train_id, n })
-      : t('incident.delay_label_no_train', { n });
-  };
+  const n = Number(minutes);
+  const inRange = Number.isInteger(n) && n >= DELAY_MIN && n <= DELAY_MAX;
+  const train = snapshot ? delayTarget(snapshot) : null;
+  const alreadyLate = train !== null && snapshot!.incidents.some((i) => i.type === 'train_delay' && i.train_id === train.id);
+  const closed = snapshot !== null && isClosed(snapshot);
+  const delayBlocked = !inRange || alreadyLate || closed;
+  const delayHint = !inRange
+    ? t('control.minutes.range', { min: DELAY_MIN, max: DELAY_MAX })
+    : closed
+      ? t('closed.title')
+      : !train
+        ? t('control.delay.unseen')
+        : alreadyLate
+          ? t('control.delay.already', { train: train.id })
+          : t('control.delay.target', { train: train.id, track: train.track, t: formatHm(train.scheduled_departure, lang, true) });
 
   return (
     <div className="control-group incident-form">
-      <div className="control-row">
+      <form
+        className="control-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (alreadyDown) return;
+          // Holds the choice, so a second press cannot take out the next facility.
+          setPicked(facility);
+          run((tr) => `${tr('control.incident.facility')}, ${facilityName(tr, facility)}`, () => client.injectIncident({ type: 'facility_out_of_service', facility_id: facility }));
+        }}
+      >
         <label className="control-label" htmlFor="incident-facility">
           {t('control.facility.select')}
         </label>
-        <select
-          id="incident-facility"
-          className="field"
-          value={facility}
-          disabled={off}
-          onChange={(e) => setFacility(e.target.value as FacilityId)}
-        >
+        <select id="incident-facility" className="field" value={facility} disabled={off} onChange={(e) => setPicked(e.target.value as FacilityId)}>
           {FACILITY_IDS.map((id) => (
-            <option key={id} value={id}>
+            <option key={id} value={id} disabled={down.has(id)}>
               {name(id)}
             </option>
           ))}
         </select>
         <button
-          type="button"
+          type="submit"
           className="btn"
           disabled={off}
-          aria-disabled={pending || undefined}
-          onClick={() => void run(() => client.injectIncident({ type: 'facility_out_of_service', facility_id: facility }))}
+          aria-disabled={pending || alreadyDown || undefined}
+          aria-describedby={alreadyDown ? 'facility-hint' : undefined}
         >
           {t('control.incident.facility')}
         </button>
-      </div>
-      <div className="control-row">
+        {alreadyDown ? (
+          <p id="facility-hint" className="control-hint">
+            {t('control.facility.already', { facility: name(facility) })}
+          </p>
+        ) : null}
+      </form>
+      <form
+        className="control-row"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!delayBlocked) run((tr) => tr('control.incident.delay'), () => client.injectIncident({ type: 'train_delay', delay_minutes: n }));
+        }}
+      >
         <label className="control-label" htmlFor="incident-minutes">
           {t('control.minutes')}
         </label>
@@ -78,41 +102,24 @@ export function IncidentControls() {
           className="field field-narrow"
           value={minutes}
           disabled={off}
+          aria-invalid={!inRange || undefined}
+          aria-describedby="delay-hint"
           onChange={(e) => setMinutes(e.target.value)}
         />
         <button
-          type="button"
+          type="submit"
           className="btn"
           disabled={off}
-          aria-disabled={pending || undefined}
-          onClick={injectDelay}
+          aria-disabled={pending || delayBlocked || undefined}
+          aria-describedby="delay-hint"
         >
-          {t('control.incident.delay')}
+          {train ? t('control.incident.delay_train', { train: train.id }) : t('control.incident.delay')}
         </button>
-      </div>
-      <h3 className="control-subhead">{t('control.incidents.active')}</h3>
-      {!incidents || incidents.length === 0 ? (
-        <p className="panel-waiting">{t('control.incidents.none')}</p>
-      ) : (
-        <ul className="incident-list">
-          {incidents.map((i) => (
-            <li key={i.id} className="incident-row">
-              <span className="incident-name">{label(i)}</span>
-              <button
-                type="button"
-                className="btn"
-                aria-label={`${t('control.clear')}: ${label(i)}`}
-                disabled={off}
-                aria-disabled={pending || undefined}
-                onClick={() => void run(() => client.clearIncident(i.id))}
-              >
-                {t('control.clear')}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <ControlResult outcome={outcome} pending={pending} />
+        <p id="delay-hint" className="control-hint" data-tone={inRange ? undefined : 'bad'}>
+          {delayHint}
+        </p>
+      </form>
+      <ControlResult group="incident" />
     </div>
   );
 }

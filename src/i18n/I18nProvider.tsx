@@ -7,10 +7,12 @@ export type Lang = 'id' | 'en';
 export type MessageKey = keyof typeof id;
 export type MessageParams = Record<string, string | number>;
 
+export type Translate = (key: MessageKey, params?: MessageParams) => string;
+
 interface I18nValue {
   lang: Lang;
   setLang(lang: Lang): void;
-  t(key: MessageKey, params?: MessageParams): string;
+  t: Translate;
 }
 
 const STORAGE_KEY = 'lang';
@@ -54,8 +56,7 @@ export function I18nProvider({ children, initialLang }: { children: ReactNode; i
 
   useEffect(() => {
     applyLang(lang);
-    document.title = t('app.title');
-  }, [lang, t]);
+  }, [lang]);
 
   const value = useMemo(() => ({ lang, setLang, t }), [lang, setLang, t]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

@@ -53,6 +53,29 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
+.skip-link {
+  position: fixed;
+  top: 6px;
+  left: var(--space-3);
+  z-index: calc(var(--z-menu) + 1);
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.page:focus {
+  outline: none;
+}
+
 /* ---------- header block: header row + disclaimer, sticky; its height is --head-h ---------- */
 .head {
   position: sticky;
@@ -269,8 +292,8 @@ input {
   border: 2px solid var(--surface);
   border-radius: 9px;
   background: var(--crit-signal);
-  color: #fff;
-  font-size: 11px;
+  color: var(--surface);
+  font-size: 12px;
   line-height: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -385,14 +408,14 @@ input {
   margin: 0;
 }
 
-.alerts-tabs {
+.tabs {
+  flex: none;
   display: flex;
   gap: var(--space-4);
-  padding: 0 var(--space-4);
   border-bottom: var(--hairline) solid var(--grid);
 }
 
-.alerts-tabs [role='tab'] {
+.tabs [role='tab'] {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -408,18 +431,19 @@ input {
   cursor: pointer;
 }
 
-.alerts-tabs [role='tab'][aria-selected='true'] {
+.tabs [role='tab']:hover {
   color: var(--text);
-  border-bottom-color: var(--accent);
 }
 
-.alerts-scroll {
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: var(--space-2) var(--space-4) var(--space-3);
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-control) transparent;
+.tab-count {
+  color: var(--text-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabs [role='tab'][aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
 }
 
 .mode-explainer {
@@ -427,7 +451,7 @@ input {
   overflow: auto;
 }
 
-.mode-explainer p {
+.mode-explainer > p {
   margin: 0 0 var(--space-3);
   text-wrap: pretty;
 }
@@ -467,10 +491,6 @@ input {
   margin-bottom: var(--space-3);
 }
 
-.mode-return:not(:has(button, .control-result > *)) {
-  margin: 0;
-}
-
 .mode-explainer .mode-note {
   margin: 0;
   color: var(--text-muted);
@@ -478,12 +498,22 @@ input {
   line-height: 18px;
 }
 
-.alerts-center .menu-hint {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  font-size: var(--text-ui);
-  line-height: 20px;
+/* ---------- alerts center: the same tabs and rows in the panel and behind the bell ---------- */
+.alert-center {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.alerts-center .alert-center {
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+[data-area='alerts'] .panel-body {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0;
 }
 
 /* ---------- status chip: tint ground, word in the status text colour, icon (NFR-22) ---------- */
@@ -558,7 +588,7 @@ input {
 
 .rail {
   flex: none;
-  width: 60px;
+  width: 64px;
   box-sizing: border-box;
   position: sticky;
   top: var(--head-h, 96px);
@@ -576,7 +606,7 @@ input {
 .rail-item {
   position: relative;
   flex: none;
-  min-height: 48px;
+  min-height: 56px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -586,6 +616,8 @@ input {
   font-size: var(--text-xs);
   line-height: 16px;
   font-weight: 500;
+  font-stretch: 82%;
+  font-variation-settings: 'wdth' var(--wdth-condensed);
   text-decoration: none;
   transition: background var(--dur-fast) var(--ease-standard);
 }
@@ -628,10 +660,6 @@ input {
   right: -14px;
 }
 
-.rail-label {
-  display: none;
-}
-
 .page {
   flex: 1;
   min-width: 0;
@@ -646,6 +674,15 @@ input {
   gap: var(--space-1) var(--space-3);
   min-height: 28px;
   margin-bottom: var(--space-3);
+}
+
+/* Old data and the outcome of the P key stay in sight however far the page is scrolled. */
+.page-head:has(.page-stale, .control-result p:not(:empty)) {
+  position: sticky;
+  top: var(--head-h, 96px);
+  z-index: 1;
+  padding-block: var(--space-1);
+  background: var(--bg);
 }
 
 .page-head h1 {
@@ -724,12 +761,6 @@ input {
 .panel-waiting {
   margin: 0;
   color: var(--text-muted);
-}
-
-.panel-count {
-  color: var(--text-muted);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
 }
 
 .track-name {
@@ -1076,9 +1107,7 @@ input {
 }
 
 /* ---------- alert rows (panel and bell) ---------- */
-.alert-list,
-.facility-list,
-.incident-list {
+.alert-list {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1137,8 +1166,45 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
+.alert-text a {
+  text-decoration-color: var(--border-control);
+  text-underline-offset: 3px;
+  color: inherit;
+}
+
+.alert-text a:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+.alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+a.btn {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.alert-past {
+  margin: var(--space-3) 0 0;
+  padding-bottom: 6px;
+  border-bottom: var(--hairline) solid var(--border-control);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 18px;
+  font-weight: 650;
+}
+
 .alert-feed {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-1) 0;
   overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--border-control) transparent;
 }
@@ -1148,9 +1214,12 @@ input {
 }
 
 /* Beside the chart the feed takes the chart's height and scrolls; alone in a column it grows with a cap. */
+.alert-feed > .panel-waiting {
+  padding: var(--space-2) 0;
+}
+
 .grid[data-view='station'] [data-area='alerts'] .alert-feed {
-  height: 0;
-  min-height: 100%;
+  flex-basis: 0;
 }
 
 .grid:not([data-view='station']) .alert-feed {
@@ -1178,9 +1247,101 @@ input {
   white-space: normal;
 }
 
-.data-table [data-late='true'] {
-  color: var(--warn-text);
+.data-table .sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 24px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-info);
+  background: none;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.data-table .sort > svg {
+  flex: none;
+  color: var(--border-control);
+}
+
+.data-table .sort:hover,
+.data-table [aria-sort] .sort,
+.data-table [aria-sort] .sort > svg {
+  color: var(--text);
+}
+
+.data-table [aria-sort] .sort {
   font-weight: 650;
+}
+
+.data-table tbody tr[aria-current] {
+  background: var(--accent-soft);
+}
+
+.data-table tbody tr[aria-current] > :first-child {
+  padding-left: var(--space-2);
+}
+
+.data-table tbody tr:focus-visible {
+  outline-offset: -2px;
+}
+
+.table-note {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  text-wrap: pretty;
+}
+
+.table-note[role='status'] {
+  margin: 0 0 var(--space-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 18px;
+}
+
+.load {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.load-bar {
+  width: 64px;
+  height: 6px;
+  border-radius: var(--radius-info);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.load-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--text-muted);
+}
+
+.status-since {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+}
+
+.status-since > .num {
+  color: var(--text-muted);
+}
+
+/* The tabs are this panel's title. */
+[data-area='details'] .panel-body {
+  margin-top: 0;
+}
+
+.table-panel {
+  padding-top: var(--space-1);
 }
 
 .data-table tr > :last-child {
@@ -1213,7 +1374,7 @@ input {
   border-bottom: 0;
 }
 
-/* ---------- headway, platforms, facilities ---------- */
+/* ---------- headway, crowd meter ---------- */
 .stat-row {
   display: flex;
   gap: var(--space-5);
@@ -1238,45 +1399,6 @@ input {
   line-height: 18px;
 }
 
-.platform-card + .platform-card {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: var(--hairline) solid var(--grid);
-}
-
-.platform-card {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-}
-
-.platform-card h3 {
-  margin: 0;
-  font-size: var(--text-ui);
-  line-height: 20px;
-  font-weight: 650;
-}
-
-.platform-card p {
-  margin: 0;
-}
-
-.platform-waiting b {
-  font-size: var(--text-lg);
-  line-height: 26px;
-  font-weight: 500;
-}
-
-.platform-card > .crowd-meter,
-.platform-card > .platform-next {
-  grid-column: 1 / -1;
-}
-
-.platform-next-value {
-  font-weight: 600;
-}
-
 .crowd-meter {
   display: flex;
   align-items: center;
@@ -1286,6 +1408,8 @@ input {
 .crowd-meter-track {
   position: relative;
   flex: 1;
+  min-width: 72px;
+  max-width: 180px;
   height: 8px;
   background: var(--surface-2);
   border-radius: var(--radius-info);
@@ -1313,66 +1437,20 @@ input {
   background: var(--text-muted);
 }
 
-.crowd-meter-read {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-}
-
-.crowd-meter[data-level='busy'] .crowd-meter-read {
-  color: var(--warn-text);
-  font-weight: 600;
-}
-.crowd-meter[data-level='crowded'] .crowd-meter-read {
-  color: var(--crit-text);
-  font-weight: 600;
-}
-
-.status-badge[data-tone='plain'] {
+.status-badge:is([data-tone='plain'], [data-tone='notice']) {
   padding: 0;
   background: none;
   color: var(--text-muted);
   font-weight: 500;
 }
 
+.status-badge[data-tone='notice'] {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
 .status-badge[data-tone='plain'] svg {
   color: var(--ok-signal);
-}
-
-.facility-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: var(--space-4) var(--space-5);
-}
-
-.facility-group h3 {
-  margin: 0;
-  padding-bottom: 6px;
-  border-bottom: var(--hairline) solid var(--border-control);
-  font-size: var(--text-sm);
-  line-height: 18px;
-  font-weight: 650;
-}
-
-.facility-group h3 .num {
-  float: right;
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
-.facility-row,
-.incident-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 34px;
-}
-
-.facility-row + .facility-row,
-.incident-row + .incident-row {
-  border-top: var(--hairline) solid var(--grid);
 }
 
 /* ---------- controls ---------- */
@@ -1407,6 +1485,28 @@ input {
   line-height: 18px;
 }
 
+.control-row > p.control-hint {
+  flex-basis: 100%;
+}
+
+p.control-hint {
+  margin: 0;
+}
+
+.control-hint b {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+.control-hint[data-tone='bad'] {
+  color: var(--crit-text);
+  font-weight: 600;
+}
+
+.field[aria-invalid] {
+  border-color: var(--crit-signal);
+}
+
 .control-subhead {
   margin: 0;
   font-size: var(--text-ui);
@@ -1419,7 +1519,7 @@ input {
   border-top: var(--hairline) solid var(--grid);
 }
 
-.recording-note {
+.off-note {
   display: flex;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
@@ -1430,12 +1530,17 @@ input {
   line-height: 18px;
 }
 
-.recording-note svg {
+.off-note[data-tone='bad'] {
+  background: var(--crit-tint);
+  color: var(--crit-text);
+}
+
+.off-note svg {
   flex: none;
   margin-top: 1px;
 }
 
-.recording-note p {
+.off-note p {
   margin: 0;
 }
 
@@ -1491,6 +1596,25 @@ input {
   background: var(--surface-2);
 }
 
+/* The shortcut, where there is a keyboard to press it on. */
+.key {
+  display: none;
+  min-width: 18px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border: var(--hairline) solid currentColor;
+  border-radius: var(--radius-info);
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: 16px;
+}
+
+@media (pointer: fine) and (width >= 600px) {
+  .key {
+    display: inline-block;
+  }
+}
+
 .btn-primary {
   border-color: var(--accent);
   background: var(--accent);
@@ -1534,8 +1658,9 @@ input {
   width: 5em;
 }
 
+/* Wide enough for the level, the only thing that tells two facilities apart; the button wraps below if it must. */
 select.field {
-  flex: 1 1 10em;
+  flex: 1 1 15em;
   min-width: 0;
 }
 
@@ -1560,40 +1685,56 @@ select.field {
 }
 
 .control-result {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-1);
-  min-height: 18px;
-  margin: 0;
+  gap: var(--space-2);
   color: var(--text-muted);
   font-size: var(--text-sm);
   line-height: 18px;
+}
+
+.control-result p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin: 0;
   font-weight: 600;
 }
 
-.mode-explainer .control-result {
-  margin: 0;
+.control-what {
+  color: var(--text);
 }
 
-/* Empty result stays mounted as a live region but takes no room, including its flex gap. */
-.control-result:empty {
-  min-height: 0;
-  margin-top: calc(-1 * var(--space-3));
+/* Empty it stays mounted as a live region and takes no room, not even its flex gap. */
+.control-result:has(p:empty) {
+  position: absolute;
 }
 
-.control-row > .control-result:empty,
-.mode-return > .control-result:empty {
-  margin: 0 0 0 calc(-1 * var(--space-2));
+/* A failure stays until it is closed, retried or replaced: it gets a ground of its own. */
+.control-result[data-failed] {
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-info);
+  background: var(--crit-tint);
 }
 
 .control-result[data-tone='ok'] {
   color: var(--ok-text);
 }
-.control-result[data-tone='warn'] {
-  color: var(--warn-text);
-}
 .control-result[data-tone='bad'] {
   color: var(--crit-text);
+}
+.control-result[data-tone='warn'] {
+  background: var(--warn-tint);
+  color: var(--warn-text);
+}
+
+/* "Coba lagi" goes under the words; the close button keeps the corner. */
+.control-result .btn {
+  grid-row: 2;
+  justify-self: start;
+  color: var(--text);
 }
 
 /* ---------- errors ---------- */
@@ -1658,22 +1799,12 @@ select.field {
 @media (width >= 1200px) {
   /* The controls stand beside the chart and what is under it. */
   .grid[data-view='controls'] [data-area='controls'] {
+    grid-row: span 3;
+  }
+
+  .grid[data-view='station'] [data-area='controls'],
+  .grid[data-view='trains'] [data-area='headway'] {
     grid-row: span 2;
-  }
-
-  .rail {
-    width: 64px;
-  }
-
-  .rail-item {
-    min-height: 56px;
-    font-size: var(--text-xs);
-    font-stretch: 82%;
-    font-variation-settings: 'wdth' var(--wdth-condensed);
-  }
-
-  .rail-label {
-    display: block;
   }
 }
 
@@ -1703,8 +1834,7 @@ select.field {
   }
 
   .grid[data-view='station'] [data-area='alerts'] .alert-feed {
-    height: auto;
-    min-height: 0;
+    flex-basis: auto;
     max-height: 60dvh;
   }
 
@@ -1738,6 +1868,10 @@ select.field {
   .clock {
     font-size: var(--text-md);
     line-height: 20px;
+  }
+
+  .clock-zone {
+    display: none;
   }
 
   .mode-explainer .btn {
@@ -1888,13 +2022,57 @@ select.field {
     height: 3px;
   }
 
-  .rail-label {
-    display: block;
+  /* Kontrol is one tap away in the bar. */
+  .grid[data-view='station'] [data-area='controls'] {
+    display: none;
+  }
+
+  .load-bar,
+  .data-table .crowd-meter-track {
+    display: none;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding-right: 6px;
+  }
+
+  .data-table thead th {
+    white-space: normal;
+    vertical-align: bottom;
+    font-stretch: 82%;
+    font-variation-settings: 'wdth' var(--wdth-condensed);
+  }
+
+  /* The sort mark goes under its label: the target is 44 px tall anyway and the columns stay narrow. */
+  .data-table .sort {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 0;
+    margin: -6px 0;
+  }
+
+  .data-table .num .sort {
+    align-items: flex-end;
+  }
+
+  .brand {
+    justify-content: center;
+    margin-inline: -11px;
+  }
+
+  .alert-text a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    /* The target grows over the row's own padding, not the text's spacing. */
+    margin-block: -12px;
   }
 }
 
-/* Touch: 44 px targets (DESIGN --target-min); smaller ones stay for a fine pointer. */
-@media (pointer: coarse) {
+/* Touch and phone widths: 44 px targets (DESIGN --target-min); smaller ones stay for a fine pointer. */
+@media (pointer: coarse), (width < 600px) {
   .header-control,
   .mode-chip,
   .btn,
@@ -1902,8 +2080,11 @@ select.field {
   .pill,
   .icon-btn,
   .splash-skip,
+  .skip-link,
   .menu-item,
-  .alerts-tabs [role='tab'] {
+  .brand,
+  .data-table .sort,
+  .tabs [role='tab'] {
     min-height: var(--target-min);
     min-width: var(--target-min);
   }

@@ -44,7 +44,6 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('busy')).toHaveTextContent('Busy');
     expect(localStorage.getItem('lang')).toBe('en');
     expect(document.documentElement.lang).toBe('en');
-    expect(document.title).toBe('3D Station Simulation');
   });
 
   it('reads stored lang at mount', () => {

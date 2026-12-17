@@ -1,4 +1,5 @@
 import { DoorClosed, WifiOff } from 'lucide-react';
+import { ControlResult } from '../controls/ControlResult';
 import { StatusBadge } from '../components/StatusBadge';
 import { useI18n } from '../i18n/I18nProvider';
 import { formatHm } from '../panels/format';
@@ -18,6 +19,7 @@ export function PageHead({ view }: { view: ViewId }) {
       <h1>{t(`nav.${view}`)}</h1>
       {dayType ? <span className="page-daytype">{t(`daytype.${dayType}`)}</span> : null}
       {closed ? <StatusBadge tone="muted" icon={DoorClosed} label={t('closed.title')} /> : null}
+      <ControlResult group="shortcut" />
       {stale !== null ? (
         <p className="page-stale" role="status">
           <WifiOff size={16} aria-hidden="true" />

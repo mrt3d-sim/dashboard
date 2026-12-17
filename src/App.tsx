@@ -1,9 +1,11 @@
-import { useEffect, useMemo, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import type { ApiClient } from './api/client';
 import { AppContextProvider } from './AppContext';
 import { Panel, type Span } from './components/Panel';
 import type { AppConfig } from './config';
 import { ControlsPanel, IncidentPanel } from './controls/ControlsPanel';
+import { PauseShortcut } from './controls/Pause';
+import { ControlsProvider } from './controls/useControl';
 import { PanelErrorBoundary } from './errors/ErrorBoundary';
 import { Header } from './header/Header';
 import { ModePopoverProvider } from './header/ModePopover';
@@ -15,46 +17,50 @@ import { Rail } from './nav/Rail';
 import { useView, type ViewId } from './nav/views';
 import { occupancyBufferFor } from './occupancy/occupancy';
 import { OccupancyChart } from './occupancy/OccupancyChart';
-import { AlertFeed } from './panels/AlertFeed';
-import { FacilityPanel } from './panels/FacilityPanel';
+import { AlertAnnouncer, AlertCenter } from './panels/AlertCenter';
 import { HeadwayPanel } from './panels/HeadwayPanel';
-import { PlatformPanel } from './panels/PlatformPanel';
-import { TrainPanel } from './panels/TrainPanel';
+import { FacilityTable, TabbedTable, TrainTable } from './panels/tables';
 import { useDataSource } from './source/useDataSource';
 import { Splash } from './splash/Splash';
 import { useSplashGate } from './splash/useSplashGate';
 import type { StationStore } from './state/store';
 import { useStation } from './state/StoreProvider';
 
+interface PanelSpec {
+  titleKey: MessageKey;
+  body: () => ReactElement;
+  quiet?: boolean;
+}
+
 const PANELS = {
   headway: { titleKey: 'panel.headway', body: HeadwayPanel },
-  platforms: { titleKey: 'panel.platform_load', body: PlatformPanel },
-  trains: { titleKey: 'panel.trains', body: TrainPanel },
-  facilities: { titleKey: 'panel.facilities', body: FacilityPanel },
-  alerts: { titleKey: 'panel.alerts', body: AlertFeed },
+  details: { titleKey: 'panel.details', body: TabbedTable, quiet: true },
+  trains: { titleKey: 'panel.trains', body: TrainTable },
+  facilities: { titleKey: 'panel.facilities', body: FacilityTable },
+  alerts: { titleKey: 'panel.alerts', body: () => <AlertCenter /> },
   controls: { titleKey: 'panel.controls', body: ControlsPanel },
   incidents: { titleKey: 'control.incidents', body: IncidentPanel },
-} satisfies Record<string, { titleKey: MessageKey; body: () => ReactElement }>;
+} satisfies Record<string, PanelSpec>;
 
 type Area = keyof typeof PANELS | 'kpis' | 'occupancy';
 
 /** What each rail item shows. Kontrol keeps chart, alerts and facilities beside the controls, so an action's effect is in view. */
 const LAYOUT: Record<ViewId, [Area, Span][]> = {
-  station: [['kpis', 12], ['occupancy', 8], ['alerts', 4], ['platforms', 4], ['headway', 4], ['controls', 4]],
-  trains: [['occupancy', 12], ['trains', 4], ['headway', 4], ['alerts', 4]],
+  station: [['kpis', 12], ['occupancy', 8], ['alerts', 4], ['details', 8], ['controls', 4], ['headway', 8]],
+  trains: [['occupancy', 12], ['trains', 8], ['headway', 4], ['alerts', 8]],
   facilities: [['facilities', 8], ['alerts', 4]],
   incidents: [['alerts', 8], ['incidents', 4]],
-  controls: [['controls', 4], ['occupancy', 8], ['alerts', 4], ['facilities', 4]],
+  controls: [['controls', 4], ['occupancy', 8], ['alerts', 8], ['facilities', 8]],
 };
 
-function Section({ area, span }: { area: Area; span: Span }) {
+function Section({ area, span, view }: { area: Area; span: Span; view: ViewId }) {
   const { t } = useI18n();
   const waiting = useStation((s) => s.station === null);
   if (area === 'kpis') return <KpiCards />;
   if (area === 'occupancy') return <OccupancyChart span={span} />;
-  const { titleKey, body: Body } = PANELS[area];
+  const { titleKey, body: Body, quiet = false }: PanelSpec = PANELS[area];
   return (
-    <Panel area={area} titleKey={titleKey} span={span}>
+    <Panel area={area} titleKey={titleKey} span={span} quiet={(quiet && !waiting) || (area === 'facilities' && view === area)}>
       {waiting ? (
         <p className="panel-waiting">{t('panel.waiting')}</p>
       ) : (
@@ -76,30 +82,43 @@ export function App({ config, store, client }: { config: AppConfig; store: Stati
   const gate = useSplashGate();
   const view = useView();
   const value = useMemo(() => ({ config, client }), [config, client]);
+  const { t } = useI18n();
+  const main = useRef<HTMLElement>(null);
   useEffect(() => {
-    document.documentElement.scrollTop = 0;
+    // A link to a row scrolls to it instead (DataTable).
+    if (!location.hash.includes('/')) document.documentElement.scrollTop = 0;
   }, [view]);
+  useEffect(() => {
+    document.title = `${t(`nav.${view}`)} · ${t('app.title')}`;
+  }, [t, view]);
 
   if (gate.open) return <Splash onDone={gate.done} reducedMotion={gate.reducedMotion} />;
 
   return (
     <AppContextProvider value={value}>
-      <ModePopoverProvider>
-        <Header />
-        <div className="shell">
-          <Rail view={view} />
-          <main className="page">
-            <PageHead view={view} />
-            <div className="grid" data-view={view}>
-              {LAYOUT[view].map(([area, span]) => (
-                <PanelErrorBoundary key={area}>
-                  <Section area={area} span={span} />
-                </PanelErrorBoundary>
-              ))}
-            </div>
-          </main>
-        </div>
-      </ModePopoverProvider>
+      <ControlsProvider>
+        <ModePopoverProvider>
+          <button type="button" className="skip-link" onClick={() => main.current?.focus()}>
+            {t('nav.skip')}
+          </button>
+          <PauseShortcut />
+          <AlertAnnouncer />
+          <Header />
+          <div className="shell">
+            <Rail view={view} />
+            <main className="page" ref={main} tabIndex={-1}>
+              <PageHead view={view} />
+              <div className="grid" data-view={view}>
+                {LAYOUT[view].map(([area, span]) => (
+                  <PanelErrorBoundary key={area}>
+                    <Section area={area} span={span} view={view} />
+                  </PanelErrorBoundary>
+                ))}
+              </div>
+            </main>
+          </div>
+        </ModePopoverProvider>
+      </ControlsProvider>
     </AppContextProvider>
   );
 }

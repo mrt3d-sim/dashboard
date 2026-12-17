@@ -25,8 +25,3 @@ export function formatHm(time: string | number, lang: Lang, seconds = false): st
   const sep = lang === 'id' ? '.' : ':';
   return `${p(day / 3600)}${sep}${p((day % 3600) / 60)}${seconds ? `${sep}${p(day % 60)}` : ''}`;
 }
-
-export function delayLabel(scheduled: string, actual: string): string {
-  const diff = toSeconds(actual) - toSeconds(scheduled);
-  return diff > 0 ? `+${formatDuration(diff)}` : EMPTY;
-}

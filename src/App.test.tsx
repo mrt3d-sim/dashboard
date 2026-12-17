@@ -166,7 +166,7 @@ describe('App shell', () => {
 
   it('Stasiun is the overview; no waiting text once seeded', () => {
     setup();
-    expect(areas()).toEqual(['occupancy', 'alerts', 'platforms', 'headway', 'controls']);
+    expect(areas()).toEqual(['occupancy', 'alerts', 'details', 'controls', 'headway']);
     expect(screen.getByRole('region', { name: id['kpi.title'] })).toBeTruthy();
     expect(screen.queryByText(id['panel.waiting'])).toBeNull();
   });
@@ -186,6 +186,7 @@ describe('App shell', () => {
       go(hash);
       expect(areas()).toEqual(want);
       expect(within(rail).getByRole('link', { current: 'page' })).toHaveAttribute('href', hash);
+      expect(document.title).toMatch(new RegExp(`· ${id['app.title']}$`));
       expect(screen.getByText(id['disclaimer.id'])).toBeTruthy();
     }
     go('#unknown');
@@ -193,14 +194,63 @@ describe('App shell', () => {
     expect(links[0]).toHaveAttribute('aria-current', 'page');
   });
 
-  it('the rail counts active incidents', () => {
+  it('the rail, the bell and the phone menu carry one count', () => {
     const store = setup();
     act(() =>
       store.receive(
-        makeDelta(firstSnapshot.seq + 1, { incidents: [{ id: 'i1', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '06:55:00' }] }),
+        makeDelta(firstSnapshot.seq + 1, {
+          alerts: [{ id: 'a1', key: 'alert.platform_crowded', params: { track: '1' }, severity: 'warning', raised_at: '06:55:00', subject: { kind: 'platform', id: '1' } }],
+        }),
       ),
     );
     expect(screen.getByRole('link', { name: 'Insiden, 1 aktif' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pusat peringatan, 1 aktif' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Menu, 1 peringatan aktif' })).toBeTruthy();
+  });
+});
+
+describe('pause shortcut', () => {
+  const run = (over: Partial<ApiClient> = {}, config = {}) => {
+    const pause = vi.fn(() => Promise.resolve({ kind: 'ack' as const, result: {} as never }));
+    const resume = vi.fn(() => Promise.resolve({ kind: 'ack' as const, result: {} as never }));
+    const store = setup({ client: { ...client, pause, resume, ...over } as unknown as ApiClient, config });
+    act(() => store.receive(makeDelta(firstSnapshot.seq + 1, { clock: { ...firstSnapshot.clock, mode: 'simulated' } })));
+    return { pause, resume, store, user: userEvent.setup() };
+  };
+
+  it('P pauses on any view, then resumes, with the result under the view name', async () => {
+    const { pause, resume, store, user } = run();
+    go('#facilities');
+    await user.keyboard('p');
+    expect(pause).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.page-head')).toHaveTextContent(`${id['control.pause']}: ${id['control.ack']}`);
+    act(() => store.receive(makeDelta(firstSnapshot.seq + 2, { clock: { ...firstSnapshot.clock, mode: 'simulated', paused: true } })));
+    await user.keyboard('P');
+    expect(resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing while typing, held down, with Ctrl or Cmd, or while controls are off', async () => {
+    const { pause, store, user } = run();
+    go('#controls');
+    for (const field of [screen.getByLabelText(id['control.minutes']), screen.getByRole('combobox')]) {
+      field.focus();
+      await user.keyboard('p');
+    }
+    (document.activeElement as HTMLElement).blur();
+    await user.keyboard('{Control>}p{/Control}{Meta>}p{/Meta}');
+    act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', repeat: true, bubbles: true })));
+    act(() => store.setConnection('disconnected'));
+    await user.keyboard('p');
+    expect(pause).not.toHaveBeenCalled();
+  });
+
+  it('a failure stays over a view change until it is closed', async () => {
+    const { user } = run({ pause: () => Promise.resolve({ kind: 'unreachable' }) });
+    await user.keyboard('p');
+    go('#trains');
+    expect(screen.getByText(id['control.unreachable'])).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: id['control.dismiss'] }));
+    expect(screen.queryByText(id['control.unreachable'])).toBeNull();
   });
 });
 

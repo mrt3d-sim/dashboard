@@ -1,9 +1,12 @@
 import type { Alert, Delta, Snapshot, StreamMessage } from '../contracts/types';
+import { toSeconds } from '../reference/headway';
 import { rebuilt } from './simTime';
 
 export interface LoggedAlert {
   alert: Alert;
   cleared: boolean;
+  /** From before the clock was rebuilt: history, whatever it was then. */
+  past: boolean;
 }
 
 export interface StationState {
@@ -18,6 +21,8 @@ export type ApplyResult =
 
 const ALERT_LOG_MAX = 200;
 const RECENT_DEPARTURES_MAX = 10;
+/** Deltas follow each other by a second: a command that moves the clock further than this is a jump. */
+const COMMAND_STEP_S = 60;
 
 function upsertBy<T, K>(items: readonly T[], incoming: readonly T[] | undefined, key: (item: T) => K): T[] {
   if (!incoming || incoming.length === 0) return [...items];
@@ -48,15 +53,23 @@ function logAlerts(log: readonly LoggedAlert[], incoming: readonly Alert[]): Log
   const next = [...log];
   const fresh: LoggedAlert[] = [];
   for (const alert of incoming) {
-    const entry: LoggedAlert = { alert, cleared: alert.cleared_at !== undefined };
+    const entry: LoggedAlert = { alert, cleared: alert.cleared_at !== undefined, past: false };
     const i = next.findIndex((l) => alertKey(l.alert) === alertKey(alert));
-    if (i >= 0) next[i] = entry;
-    else fresh.unshift(entry);
+    if (i >= 0 && !next[i]!.past) next[i] = entry;
+    else {
+      // A looping recording raises the same alert again: current once more, not history.
+      if (i >= 0) next.splice(i, 1);
+      fresh.unshift(entry);
+    }
   }
   return [...fresh, ...next].slice(0, ALERT_LOG_MAX);
 }
 
-function fromSnapshot(snapshot: Snapshot, prevLog: readonly LoggedAlert[]): StationState {
+const toHistory = (log: readonly LoggedAlert[]): LoggedAlert[] => log.map((l) => ({ ...l, cleared: true, past: true }));
+
+function fromSnapshot(snapshot: Snapshot, prev: StationState | null): StationState {
+  const log = prev?.alertLog ?? [];
+  const prevLog = prev && rebuilt(prev.snapshot, snapshot) ? toHistory(log) : log;
   const activeKeys = new Set(snapshot.alerts.map(alertKey));
   const marked = prevLog.map((l) =>
     !l.cleared && !activeKeys.has(alertKey(l.alert)) ? { ...l, cleared: true } : l,
@@ -70,7 +83,12 @@ function fromDelta(state: StationState, delta: Delta): StationState {
   const trains = upsertBy(snapshot.trains, delta.trains, (t) => t.id).filter((t) => !removed.has(t.id));
   const clock = delta.clock ?? snapshot.clock;
   // A rebuild sends its delta first and its own departures in the snapshot after it.
-  const past = rebuilt(snapshot, { sim_time: delta.sim_time, clock }) ? [] : snapshot.recent_departures;
+  const jumped = delta.clock !== undefined && toSeconds(delta.sim_time) - toSeconds(snapshot.sim_time) > COMMAND_STEP_S;
+  const anew = jumped || rebuilt(snapshot, { sim_time: delta.sim_time, clock });
+  const past = anew ? [] : snapshot.recent_departures;
+  // The same delta clears what the old run left active, at the new clock's time: that is no time it ended.
+  const alerts = anew ? (delta.alerts ?? []).filter((a) => a.cleared_at === undefined) : (delta.alerts ?? []);
+  const log = anew ? toHistory(state.alertLog) : state.alertLog;
   const departures = [...past, ...(delta.departures ?? [])].slice(
     -RECENT_DEPARTURES_MAX,
   );
@@ -88,13 +106,13 @@ function fromDelta(state: StationState, delta: Delta): StationState {
       incidents: mergeActive(snapshot.incidents, delta.incidents, (i) => i.id),
       recent_departures: departures,
     },
-    alertLog: delta.alerts ? logAlerts(state.alertLog, delta.alerts) : state.alertLog,
+    alertLog: alerts.length > 0 ? logAlerts(log, alerts) : log,
   };
 }
 
 export function applyMessage(state: StationState | null, msg: StreamMessage): ApplyResult {
   if (msg.type === 'snapshot') {
-    return { kind: 'applied', state: fromSnapshot(msg, state?.alertLog ?? []) };
+    return { kind: 'applied', state: fromSnapshot(msg, state) };
   }
   if (!state) return { kind: 'dropped' };
   const current = state.snapshot.seq;

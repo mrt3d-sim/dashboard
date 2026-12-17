@@ -10,11 +10,11 @@ export const CROWD_ICON: Record<CrowdLevel, LucideIcon> = {
   crowded: UsersRound,
 };
 
-export const CROWD_TONE: Record<CrowdLevel, Tone> = { normal: 'plain', busy: 'warn', crowded: 'bad' };
+export const CROWD_TONE: Record<CrowdLevel, Tone> = { normal: 'plain', busy: 'notice', crowded: 'bad' };
 
+/** Share of the platform in use; the word for it stands beside the meter (NFR-22). */
 export function CrowdMeter({ occupancy, level }: { occupancy: number; level: CrowdLevel }) {
   const { t, lang } = useI18n();
-  const Icon = CROWD_ICON[level];
   const pct = Math.min(100, Math.max(0, Math.round(occupancy * 100)));
   return (
     <div className="crowd-meter" data-level={level}>
@@ -30,12 +30,7 @@ export function CrowdMeter({ occupancy, level }: { occupancy: number; level: Cro
         <span className="crowd-meter-tick" style={{ left: '60%' }} aria-hidden="true" />
         <span className="crowd-meter-tick" style={{ left: '85%' }} aria-hidden="true" />
       </div>
-      <span className="crowd-meter-read">
-        <Icon size={16} aria-hidden="true" />
-        <span className="num">{formatPercent(occupancy, lang)}</span>
-        <span aria-hidden="true">·</span>
-        <span>{t(`crowd.${level}`)}</span>
-      </span>
+      <span className="num">{formatPercent(occupancy, lang)}</span>
     </div>
   );
 }

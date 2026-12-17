@@ -1,10 +1,11 @@
 import { useAppContext } from '../AppContext';
 import { TrackName } from '../components/TrackName';
 import { useI18n } from '../i18n/I18nProvider';
-import { currentHeadwaySeconds, scheduledHeadwaySeconds } from '../reference/headway';
+import { currentHeadwaySeconds, scheduledHeadwaySeconds, toSeconds } from '../reference/headway';
 import { useTimetable } from '../reference/useTimetable';
 import { useStation } from '../state/StoreProvider';
-import { EMPTY, delayLabel, formatDuration, formatHm } from './format';
+import { formatDuration, formatHm } from './format';
+import { LateChip } from './tables';
 
 export function HeadwayPanel() {
   const { t, lang } = useI18n();
@@ -50,7 +51,9 @@ export function HeadwayPanel() {
                 </td>
                 <td className="num">{formatHm(d.scheduled, lang, true)}</td>
                 <td className="num">{formatHm(d.actual, lang, true)}</td>
-                <td className="num" data-late={delayLabel(d.scheduled, d.actual) !== EMPTY}>{delayLabel(d.scheduled, d.actual)}</td>
+                <td className="num">
+                  <LateChip seconds={toSeconds(d.actual) - toSeconds(d.scheduled)} />
+                </td>
               </tr>
             ))}
           </tbody>

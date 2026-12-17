@@ -4,6 +4,7 @@ import { useAppContext } from '../AppContext';
 import { DisclaimerBar } from '../components/DisclaimerBar';
 import { LanguageMenu } from '../i18n/LanguageMenu';
 import { useI18n } from '../i18n/I18nProvider';
+import { activeAlertCount } from '../state/store';
 import { useStation } from '../state/StoreProvider';
 import { AlertsBell } from './AlertsBell';
 import { BrandMark } from './BrandMark';
@@ -21,7 +22,7 @@ export function Header() {
   useHeightVar(ref, '--head-h');
   const [open, setOpen] = useState(false);
   /** Phones keep the bell inside the menu: its button carries the count instead. */
-  const alerts = useStation((s) => s.station?.alertLog.filter((l) => !l.cleared).length ?? 0);
+  const alerts = useStation(activeAlertCount);
   const tools = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);

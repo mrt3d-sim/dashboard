@@ -29,9 +29,10 @@ export function useMode(): { kind: ModeKind; label: string; tone: string; speed:
   return { kind, label: t(`mode.${kind}`, { n: speed }), tone: TONE[kind], speed };
 }
 
-/** Controls are off in any recording: this build's fixture or one the api replays. */
-export function useRecording(): boolean {
+/** Why every control is off; null when they work. A recording is this build's fixture or one the api replays. */
+export function useControlsOff(): 'recording' | 'offline' | null {
   const { config } = useAppContext();
   const mode = useStation(clockMode);
-  return config.mockMode || mode === 'recording';
+  const offline = useStation((s) => s.connection === 'disconnected');
+  return config.mockMode || mode === 'recording' ? 'recording' : offline ? 'offline' : null;
 }

@@ -11,10 +11,14 @@ export function near(t: string, now: number): number {
   return s + DAY_S * Math.round((now - s) / DAY_S);
 }
 
-/** The clock left the old run (a jump either way, the recording looping, the return to real time); midnight is no jump. */
+/**
+ * The simulator built the day anew: a jump either way, the recording looping, another day type, the return to real time.
+ * Midnight is none of these, even when it changes the day type.
+ */
 export function rebuilt(prev: Pick<Snapshot, 'sim_time' | 'clock'>, next: Pick<Snapshot, 'sim_time' | 'clock'>): boolean {
-  const step = (toSeconds(next.sim_time) - toSeconds(prev.sim_time) + DAY_S) % DAY_S;
-  return step > JUMP_S || (next.clock.mode === 'realtime' && prev.clock.mode !== 'realtime');
+  const diff = toSeconds(next.sim_time) - toSeconds(prev.sim_time);
+  const step = (diff + DAY_S) % DAY_S;
+  return step > JUMP_S || (diff >= 0 && next.clock.day_type !== prev.clock.day_type) || (next.clock.mode === 'realtime' && prev.clock.mode !== 'realtime');
 }
 
 /** Outside operating hours: no trains and no next departure on any platform (contracts README "Clock modes"). */

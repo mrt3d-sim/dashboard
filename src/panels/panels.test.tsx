@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ApiClient } from '../api/client';
 import { AppContextProvider } from '../AppContext';
@@ -10,8 +11,7 @@ import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
 import { HeadwayPanel } from './HeadwayPanel';
-import { PlatformPanel } from './PlatformPanel';
-import { TrainPanel } from './TrainPanel';
+import { PlatformTable, TabbedTable, TrainTable } from './tables';
 
 const config = { ...readConfig({}, ''), mockMode: true };
 const client = {} as ApiClient;
@@ -44,17 +44,26 @@ function setup(lang: Lang = 'id', snap = snapshot) {
       <StoreProvider store={store}>
         <AppContextProvider value={{ config, client }}>
           <HeadwayPanel />
-          <PlatformPanel />
-          <TrainPanel />
+          <PlatformTable />
+          <TrainTable />
         </AppContextProvider>
       </StoreProvider>
     </I18nProvider>,
   );
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  location.hash = '';
+});
 
-describe('PlatformPanel', () => {
+const go = (hash: string) =>
+  act(() => {
+    location.hash = hash;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+
+describe('PlatformTable', () => {
   it('shows waiting, crowd icon + word + percent, meter value', () => {
     setup();
     const meters = screen.getAllByRole('meter');
@@ -62,33 +71,32 @@ describe('PlatformPanel', () => {
     const m = meters[0]!;
     expect(m.getAttribute('aria-valuenow')).toBe('68');
     expect(m.getAttribute('aria-label')).toBe(id['platform.occupancy']);
-    const group = m.closest('.crowd-meter') as HTMLElement;
-    expect(within(group).getByText('68 %')).toBeTruthy();
-    expect(within(group).getByText(id['crowd.busy'])).toBeTruthy();
-    expect(group.querySelector('svg')).not.toBeNull();
+    const row = m.closest('tr') as HTMLElement;
+    expect(within(row).getByText('68 %')).toBeTruthy();
+    expect(within(row).getByText(id['crowd.busy']).closest('.status-badge')!.querySelector('svg')).not.toBeNull();
     expect(screen.getByText('136')).toBeTruthy();
-    expect(screen.getByText('08.04.10')).toBeTruthy();
-    expect(screen.getByText('—', { selector: '.platform-next-value' })).toBeTruthy();
+    expect(within(row).getByText('08.04.10')).toBeTruthy();
+    expect(within(meters[1]!.closest('tr')!).getByText('—')).toBeTruthy();
   });
   it('says the station is closed instead of a next departure outside operating hours', () => {
     setup('id', makeSnapshot(1, { sim_time: '01:30:00', platforms: [{ track: 1, waiting: 0, occupancy: 0, crowd_level: 'normal' }] }));
-    expect(screen.getByText(id['closed.title'], { selector: '.platform-next-value' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: id['closed.title'] })).toBeTruthy();
   });
   it('orders track 1 before 2', () => {
     setup();
-    const heads = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(heads).toEqual(['Jalur 1', 'Jalur 2']);
+    const heads = within(screen.getByRole('table', { name: id['panel.platform_load'] })).getAllByRole('rowheader');
+    expect(heads.map((h) => h.textContent)).toEqual(['Jalur 1', 'Jalur 2']);
   });
 });
 
-describe('TrainPanel', () => {
+describe('TrainTable', () => {
   it('lists sorted trains with localized state and values', () => {
     setup();
-    const rows = within(screen.getAllByRole('table')[1]!).getAllByRole('row').slice(1);
+    const rows = within(screen.getByRole('table', { name: id['panel.trains'] })).getAllByRole('row').slice(1);
     expect(within(rows[0]!).getByText('TS-07')).toBeTruthy();
     expect(within(rows[0]!).getByText(id['train.state.doors_closed'])).toBeTruthy();
     expect(within(rows[0]!).getByText('62 %')).toBeTruthy();
-    expect(within(rows[0]!).getByText('+1′05″')).toBeTruthy();
+    expect(within(rows[0]!).getByText('+1′05″').closest('.status-badge')).toHaveAttribute('data-tone', 'warn');
     expect(within(rows[1]!).getByText('—', { selector: 'td.num:last-child' })).toBeTruthy();
   });
   it('EN toggles state words', () => {
@@ -114,7 +122,8 @@ describe('HeadwayPanel', () => {
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(6);
     expect(within(rows[0]!).getByText('TS-06')).toBeTruthy();
-    expect(within(rows[1]!).getByText('+0′04″')).toBeTruthy();
+    // Inside the on-time window (±60 s): shown, not flagged.
+    expect(within(rows[1]!).getByText('+0′04″').closest('.status-badge')).toBeNull();
     expect(within(rows[5]!).getByText('TS-01')).toBeTruthy();
   });
   it('labels departure columns and associates times with their headers', () => {
@@ -138,5 +147,64 @@ describe('HeadwayPanel', () => {
     setup('en');
     expect(screen.getByRole('columnheader', { name: en['headway.col.scheduled'] })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: en['headway.col.actual'] })).toBeTruthy();
+  });
+});
+
+describe('sorting', () => {
+  it('a header sorts up, then down, then back to the given order, and says so', async () => {
+    const user = userEvent.setup();
+    setup();
+    const table = screen.getByRole('table', { name: id['panel.trains'] });
+    const ids = () => within(table).getAllByRole('rowheader').map((h) => h.textContent);
+    const load = within(table).getByRole('columnheader', { name: id['train.col.load'] });
+    expect(ids()).toEqual(['TS-07', 'TS-09']);
+    await user.click(within(load).getByRole('button'));
+    expect(ids()).toEqual(['TS-09', 'TS-07']);
+    expect(load).toHaveAttribute('aria-sort', 'ascending');
+    await user.click(within(load).getByRole('button'));
+    expect(ids()).toEqual(['TS-07', 'TS-09']);
+    expect(load).toHaveAttribute('aria-sort', 'descending');
+    await user.click(within(load).getByRole('button'));
+    expect(load).not.toHaveAttribute('aria-sort');
+  });
+});
+
+describe('the row a link points at', () => {
+  it('is marked and focused', () => {
+    setup();
+    go('#trains/TS-09');
+    const row = screen.getByRole('row', { current: true });
+    expect(row).toHaveTextContent('TS-09');
+    expect(row).toHaveFocus();
+  });
+  it('says when the train is not at the station', () => {
+    setup();
+    go('#trains/TS-99');
+    expect(screen.getByText('TS-99 tidak ada di sekitar stasiun saat ini.')).toBeTruthy();
+    expect(screen.queryByRole('row', { current: true })).toBeNull();
+  });
+});
+
+describe('TabbedTable', () => {
+  it('has three tabs with counts; a platform link opens Peron', async () => {
+    const user = userEvent.setup();
+    const store = createStationStore();
+    store.receive(snapshot);
+    render(
+      <I18nProvider initialLang="id">
+        <StoreProvider store={store}>
+          <TabbedTable />
+        </StoreProvider>
+      </I18nProvider>,
+    );
+    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Peron, 2', 'Kereta, 2', 'Fasilitas, 20/20']);
+    await user.click(screen.getByRole('tab', { name: /Kereta/ }));
+    expect(screen.getByRole('table', { name: id['panel.trains'] })).toBeTruthy();
+    go('#station/2');
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Peron');
+    expect(screen.getByRole('row', { current: true })).toHaveTextContent('Jalur 2');
+    await user.keyboard('{Tab}');
+    await user.click(screen.getByRole('tab', { name: /Fasilitas/ }));
+    expect(screen.getAllByRole('rowheader')).toHaveLength(20);
   });
 });

@@ -1,17 +1,26 @@
-import { Film } from 'lucide-react';
+import { Film, WifiOff } from 'lucide-react';
 import { useAppContext } from '../AppContext';
-import { useRecording } from '../header/mode';
+import { useControlsOff } from '../header/mode';
 import { useI18n } from '../i18n/I18nProvider';
 import { IncidentControls } from './IncidentControls';
 import { TimeControls } from './TimeControls';
 
-/** Why every control is off in a recording (DESIGN "Controls panel"). */
-function RecordingNote() {
+/** Why every control is off: a recording, or no connection (DESIGN "Controls panel"). */
+function OffNote() {
   const { t } = useI18n();
   const { config } = useAppContext();
-  if (!useRecording()) return null;
+  const off = useControlsOff();
+  if (off === null) return null;
+  if (off === 'offline') {
+    return (
+      <div className="off-note" data-tone="bad">
+        <WifiOff size={16} aria-hidden="true" />
+        <p>{t('control.offline')}</p>
+      </div>
+    );
+  }
   return (
-    <div className="recording-note">
+    <div className="off-note">
       <Film size={16} aria-hidden="true" />
       <p>
         {t('mock.notice')}
@@ -25,7 +34,7 @@ export function ControlsPanel() {
   const { t } = useI18n();
   return (
     <div className="controls-body">
-      <RecordingNote />
+      <OffNote />
       <TimeControls />
       <h3 className="control-subhead">{t('control.incidents')}</h3>
       <IncidentControls />
@@ -36,7 +45,7 @@ export function ControlsPanel() {
 export function IncidentPanel() {
   return (
     <div className="controls-body">
-      <RecordingNote />
+      <OffNote />
       <IncidentControls />
     </div>
   );

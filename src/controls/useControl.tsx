@@ -1,0 +1,80 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { ControlOutcome } from '../api/client';
+import type { Translate } from '../i18n/I18nProvider';
+
+export const OUTCOME_VISIBLE_MS = 4000;
+
+/** Commands that share one result line and wait for each other. */
+export type ControlGroup = 'time' | 'realtime' | 'incident' | 'clear' | 'shortcut';
+/** Names the command; a function, so a language switch renames a result still on screen. */
+type What = (t: Translate) => string;
+type Send = () => Promise<ControlOutcome>;
+
+interface Entry {
+  what: What;
+  send: Send;
+  /** null while the command is under way. */
+  outcome: ControlOutcome | null;
+  /** What had the focus when it was sent; the focus goes back there when "Coba lagi" or the close button goes. */
+  from: Element | null;
+  retried: boolean;
+}
+
+interface ControlsState {
+  entries: Partial<Record<ControlGroup, Entry>>;
+  run(group: ControlGroup, what: What, send: Send, retryOf?: Entry): Promise<void>;
+  dismiss(group: ControlGroup): void;
+}
+
+const ControlsContext = createContext<ControlsState | null>(null);
+
+/** Above the views: a result outlives the panel it came from. An ack goes after 4 s; a failure stays until dismissed or replaced. */
+export function ControlsProvider({ children }: { children: ReactNode }) {
+  const [entries, setEntries] = useState<ControlsState['entries']>({});
+  const busy = useRef(new Set<ControlGroup>());
+  const timers = useRef(new Map<ControlGroup, ReturnType<typeof setTimeout>>());
+
+  useEffect(() => {
+    const running = timers.current;
+    return () => running.forEach(clearTimeout);
+  }, []);
+
+  const dismiss = useCallback((group: ControlGroup) => setEntries((e) => ({ ...e, [group]: undefined })), []);
+
+  const run = useCallback(
+    async (group: ControlGroup, what: What, send: Send, retryOf?: Entry) => {
+      if (busy.current.has(group)) return;
+      busy.current.add(group);
+      clearTimeout(timers.current.get(group));
+      const entry = { what, send, from: retryOf ? retryOf.from : document.activeElement, retried: retryOf !== undefined };
+      setEntries((e) => ({ ...e, [group]: { ...entry, outcome: null } }));
+      let outcome: ControlOutcome;
+      try {
+        outcome = await send();
+      } catch {
+        outcome = { kind: 'unreachable' };
+      }
+      busy.current.delete(group);
+      setEntries((e) => ({ ...e, [group]: { ...entry, outcome } }));
+      if (outcome.kind === 'ack') timers.current.set(group, setTimeout(() => dismiss(group), OUTCOME_VISIBLE_MS));
+    },
+    [dismiss],
+  );
+
+  const value = useMemo(() => ({ entries, run, dismiss }), [entries, run, dismiss]);
+  return <ControlsContext value={value}>{children}</ControlsContext>;
+}
+
+export function useControl(group: ControlGroup) {
+  const ctx = useContext(ControlsContext);
+  if (!ctx) throw new Error('useControl requires ControlsProvider');
+  const { entries, run, dismiss } = ctx;
+  const entry = entries[group];
+  return {
+    entry,
+    pending: entry?.outcome === null,
+    run: (what: What, send: Send) => void run(group, what, send),
+    retry: () => void (entry && run(group, entry.what, entry.send, entry)),
+    dismiss: () => dismiss(group),
+  };
+}

@@ -1,0 +1,139 @@
+import { CircleCheck, ExternalLink, Info, OctagonAlert, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useAppContext } from '../AppContext';
+import { StatusBadge } from '../components/StatusBadge';
+import { Tabs } from '../components/Tabs';
+import type { Severity } from '../contracts/types';
+import { ControlResult } from '../controls/ControlResult';
+import { useControl } from '../controls/useControl';
+import { useControlsOff } from '../header/mode';
+import { useI18n } from '../i18n/I18nProvider';
+import { rowHash } from '../nav/views';
+import { alertKey, type LoggedAlert } from '../state/reducer';
+import { useStation } from '../state/StoreProvider';
+import { alertText } from './alertText';
+import { formatHm } from './format';
+
+const SEVERITY_ICON: Record<Severity, LucideIcon> = { info: Info, warning: TriangleAlert, critical: OctagonAlert };
+const NONE: readonly LoggedAlert[] = [];
+
+type Tab = 'active' | 'all';
+
+function AlertRow({ entry: { alert, cleared, past }, list, onNavigate }: {
+  entry: LoggedAlert;
+  list: RefObject<HTMLDivElement | null>;
+  onNavigate?: (() => void) | undefined;
+}) {
+  const { t, lang } = useI18n();
+  const { config, client } = useAppContext();
+  const off = useControlsOff() !== null;
+  const { run, pending } = useControl('clear');
+  const Icon = SEVERITY_ICON[alert.severity];
+  const text = alertText(t, alert);
+  const from = formatHm(alert.raised_at, lang, true);
+  const time = alert.cleared_at ? `${from}–${formatHm(alert.cleared_at, lang, true)}` : from;
+  const incident = alert.incident_id;
+  /** The row goes with the incident: the keyboard then stays in the list. */
+  const keepFocus = useCallback(
+    (el: HTMLElement | null) => () => {
+      if (el?.contains(document.activeElement)) list.current?.focus();
+    },
+    [list],
+  );
+  return (
+    <li className={cleared ? 'alert-row is-cleared' : 'alert-row'} data-severity={alert.severity}>
+      <Icon size={16} aria-hidden="true" />
+      <div className="alert-main">
+        <p className="alert-text">
+          {past ? (
+            text
+          ) : (
+            <a href={rowHash(alert.subject)} title={t('alert.open_row')} onClick={onNavigate}>
+              {text}
+            </a>
+          )}
+        </p>
+        <p className="alert-meta">{t('alert.meta', { severity: t(`severity.${alert.severity}`), t: time })}</p>
+        {cleared ? null : (
+          <div className="alert-actions">
+            <a className="btn" href={config.viewerUrl} target="_blank" rel="noopener noreferrer" aria-label={t('alert.show3d.label', { alert: text })}>
+              {t('alert.show3d')}
+              <ExternalLink size={14} aria-hidden="true" />
+            </a>
+            {incident ? (
+              <button
+                ref={keepFocus}
+                type="button"
+                className="btn"
+                aria-label={`${t('control.clear')}: ${text}`}
+                disabled={off}
+                aria-disabled={pending || undefined}
+                onClick={() => run((tr) => `${tr('control.clear')}, ${alertText(tr, alert)}`, () => client.clearIncident(incident))}
+              >
+                {t('control.clear')}
+              </button>
+            ) : null}
+          </div>
+        )}
+      </div>
+      {cleared ? <StatusBadge tone="muted" icon={CircleCheck} label={t('alert.cleared')} /> : null}
+    </li>
+  );
+}
+
+/**
+ * Alerts center (DESIGN), in the panel and behind the bell: Aktif / Semua, newest first. An alert links to the row of
+ * what caused it; alerts from before the clock was rebuilt close the Semua list as history.
+ */
+export function AlertCenter({ onNavigate }: { onNavigate?: () => void }) {
+  const { t } = useI18n();
+  const log = useStation((s) => s.station?.alertLog) ?? NONE;
+  const [tab, setTab] = useState<Tab>('active');
+  const list = useRef<HTMLDivElement>(null);
+  const active = log.filter((l) => !l.cleared);
+  const current = tab === 'active' ? active : log.filter((l) => !l.past);
+  const past = tab === 'active' ? [] : log.filter((l) => l.past);
+  const rows = (entries: readonly LoggedAlert[]) => (
+    <ul className="alert-list">
+      {entries.map((l) => (
+        <AlertRow key={alertKey(l.alert)} entry={l} list={list} onNavigate={onNavigate} />
+      ))}
+    </ul>
+  );
+  return (
+    <div className="alert-center">
+      <Tabs<Tab>
+        label={t('panel.alerts')}
+        tabs={[
+          { id: 'active', label: t('alerts.tab.active'), count: active.length },
+          { id: 'all', label: t('alerts.tab.all'), count: log.length },
+        ]}
+        value={tab}
+        onChange={setTab}
+        panelClass="alert-feed"
+        panelRef={list}
+      >
+        {current.length > 0 ? rows(current) : null}
+        {current.length + past.length === 0 ? <p className="panel-waiting">{t(tab === 'active' ? 'alert.empty.active' : 'alert.empty')}</p> : null}
+        {past.length > 0 ? (
+          <>
+            <h3 className="alert-past">{t('alerts.past')}</h3>
+            {rows(past)}
+          </>
+        ) : null}
+      </Tabs>
+      <ControlResult group="clear" />
+    </div>
+  );
+}
+
+/** Says a new alert on every view; the lists themselves are silent. */
+export function AlertAnnouncer() {
+  const { t } = useI18n();
+  const top = useStation((s) => s.station?.alertLog[0]);
+  return (
+    <p className="sr-only" role="status" aria-live={top?.alert.severity === 'critical' ? 'assertive' : 'polite'}>
+      {top && !top.cleared ? `${t(`severity.${top.alert.severity}`)}: ${alertText(t, top.alert)}` : ''}
+    </p>
+  );
+}

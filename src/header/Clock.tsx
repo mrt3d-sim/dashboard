@@ -29,7 +29,10 @@ export function Clock() {
         aria-controls={open ? id : undefined}
         onClick={(e) => toggle(e.currentTarget)}
       >
-        <time className="clock-sim">{t('clock.wib', { time: time ? formatHm(time, lang, true) : '--:--:--' })}</time>
+        <time className="clock-sim">
+          {time ? formatHm(time, lang, true) : '--:--:--'}
+          <span className="clock-zone"> {t('clock.wib')}</span>
+        </time>
       </button>
       {open ? <ModePopover /> : null}
     </div>

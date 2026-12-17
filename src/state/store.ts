@@ -8,6 +8,11 @@ export interface StoreState {
   connection: ConnectionStatus;
 }
 
+/** The one badge count: bell, Insiden and the phone menu. Every incident raises an alert, a crowded platform only an alert. */
+export function activeAlertCount({ station }: StoreState): number {
+  return station?.alertLog.filter((l) => !l.cleared).length ?? 0;
+}
+
 export interface StationStore {
   getState(): StoreState;
   subscribe(fn: () => void): () => void;

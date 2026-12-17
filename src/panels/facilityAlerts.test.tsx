@@ -1,5 +1,6 @@
-import { act, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '../api/client';
 import { AppContextProvider } from '../AppContext';
 import { readConfig } from '../config';
@@ -10,11 +11,11 @@ import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
 import type { Alert } from '../contracts/types';
-import { AlertFeed } from './AlertFeed';
-import { FacilityPanel } from './FacilityPanel';
+import { ControlsProvider } from '../controls/useControl';
+import { AlertAnnouncer, AlertCenter } from './AlertCenter';
+import { FacilityTable } from './tables';
 
-const config = readConfig({}, '');
-const client = {} as ApiClient;
+const config = readConfig({ VITE_VIEWER_URL: 'http://viewer.test/' }, '');
 
 function mk(over: Partial<Alert> & Pick<Alert, 'id' | 'key'>): Alert {
   return {
@@ -26,7 +27,7 @@ function mk(over: Partial<Alert> & Pick<Alert, 'id' | 'key'>): Alert {
   } as Alert;
 }
 
-function setup(lang: Lang = 'id') {
+function setup(lang: Lang = 'id', client = {} as ApiClient) {
   const store = createStationStore();
   store.receive(
     makeSnapshot(100, {
@@ -39,8 +40,11 @@ function setup(lang: Lang = 'id') {
     <I18nProvider initialLang={lang}>
       <StoreProvider store={store}>
         <AppContextProvider value={{ config, client }}>
-          <FacilityPanel />
-          <AlertFeed />
+          <ControlsProvider>
+            <FacilityTable />
+            <AlertCenter />
+            <AlertAnnouncer />
+          </ControlsProvider>
         </AppContextProvider>
       </StoreProvider>
     </I18nProvider>,
@@ -50,102 +54,107 @@ function setup(lang: Lang = 'id') {
 
 beforeEach(() => localStorage.clear());
 
-describe('FacilityPanel', () => {
-  it('lists all 20 facilities in two level groups', () => {
+const alerts = () => screen.getAllByRole('listitem');
+const outage = (over: Partial<Alert> = {}) =>
+  mk({ id: 'alr-0005', key: 'alert.facility_out_of_service', params: { facility_id: 'ESC-P2' }, subject: { kind: 'facility', id: 'ESC-P2' }, raised_at: '07:20:00', incident_id: 'inc-0001', ...over });
+
+describe('FacilityTable', () => {
+  it('lists all 20 facilities with their level; in service carries no tinted chip', () => {
     setup();
-    const groups = screen.getAllByRole('group');
-    expect(groups).toHaveLength(2);
-    expect(within(groups[0]!).getByText(id['level.concourse'])).toBeTruthy();
-    expect(within(groups[1]!).getByText(id['level.platform'])).toBeTruthy();
-    expect(screen.getAllByRole('listitem').filter((li) => li.classList.contains('facility-row'))).toHaveLength(20);
-    expect(screen.getAllByText(id['facility.in_service'])).toHaveLength(20);
+    expect(screen.getAllByRole('rowheader')).toHaveLength(20);
+    const words = screen.getAllByText(id['facility.in_service']);
+    expect(words).toHaveLength(20);
+    for (const w of words) expect(w.closest('.status-badge')).toHaveAttribute('data-tone', 'plain');
   });
 
-  it('shows out of service with word after a delta and sorts it first', () => {
+  it('puts a facility out of service first, with icon, word and since when', () => {
     const store = setup();
     act(() => {
-      store.receive(makeDelta(101, { facilities: [{ id: 'ESC-P2', status: 'out_of_service', incident_id: 'inc-0001' }] }));
+      store.receive(
+        makeDelta(101, {
+          facilities: [{ id: 'ESC-P2', status: 'out_of_service', incident_id: 'inc-0001' }],
+          incidents: [{ id: 'inc-0001', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '07:05:00' }],
+        }),
+      );
     });
-    const badge = screen.getByText(id['facility.out_of_service']);
-    expect(badge.closest('.status-badge')?.querySelector('svg')).not.toBeNull();
-    const group = badge.closest('[role="group"]') as HTMLElement;
-    const first = group.querySelector('.facility-row') as HTMLElement;
-    expect(first.textContent).toContain('Eskalator 2, peron');
+    const first = screen.getAllByRole('row')[1]!;
+    expect(first).toHaveTextContent('Eskalator 2PeronTidak beroperasisejak 07.05');
+    expect(within(first).getByText(id['facility.out_of_service']).closest('.status-badge')?.querySelector('svg')).not.toBeNull();
     expect(screen.getAllByText(id['facility.in_service'])).toHaveLength(19);
   });
 
   it('localizes names in English', () => {
     setup('en');
-    expect(screen.getByText('Escalator 2, platform')).toBeTruthy();
+    expect(screen.getAllByText('Escalator 2')).toHaveLength(2);
     expect(screen.getAllByText(en['facility.in_service'])).toHaveLength(20);
   });
 });
 
-describe('AlertFeed', () => {
-  it('shows active and cleared alerts newest first with text, severity and time', () => {
+describe('AlertCenter', () => {
+  it('lists active alerts newest first, each linked to its row and to the 3D view', () => {
     const store = setup();
-    act(() => {
-      store.receive(
-        makeDelta(101, {
-          alerts: [
-            mk({
-              id: 'alr-0005',
-              key: 'alert.facility_out_of_service',
-              params: { facility_id: 'ESC-P2' },
-              severity: 'critical',
-              raised_at: '07:20:00',
-            }),
-          ],
-        }),
-      );
-    });
-    const rows = screen.getAllByRole('listitem').filter((li) => li.classList.contains('alert-row'));
-    expect(rows).toHaveLength(2);
-    expect(rows[0]!.textContent).toContain('Eskalator 2, peron tidak beroperasi');
-    expect(rows[0]!.textContent).toContain(id['severity.critical']);
-    expect(rows[0]!.textContent).toContain('07.20.00');
-    expect(rows[1]!.textContent).toContain('Peron jalur 1 padat');
-    expect(rows[1]!.textContent).toContain(id['severity.warning']);
-    expect(rows[1]!.querySelector('svg')).not.toBeNull();
-    expect(screen.queryByText(id['alert.cleared'])).toBeNull();
+    act(() => store.receive(makeDelta(101, { alerts: [outage(), mk({ id: 'alr-0006', key: 'alert.train_delayed', params: { train_id: 'TS-07', delay_minutes: '3' }, subject: { kind: 'train', id: 'TS-07' } })] })));
+    expect(alerts().map((li) => li.querySelector('.alert-text a')?.getAttribute('href'))).toEqual(['#trains/TS-07', '#facilities/ESC-P2', '#station/1']);
+    expect(alerts()[1]).toHaveTextContent('Eskalator 2, peron tidak beroperasi');
+    expect(alerts()[1]).toHaveTextContent('Peringatan · 07.20.00');
+    expect(alerts()[0]).toHaveTextContent('TS-07 terlambat 3 menit');
+    expect(screen.getByRole('link', { name: 'Lihat di 3D: Eskalator 2, peron tidak beroperasi (tab baru)' })).toHaveAttribute('href', 'http://viewer.test/');
   });
 
-  it('marks cleared alerts with Selesai and cleared_at', () => {
-    const store = setup();
-    act(() => {
-      store.receive(
-        makeDelta(101, {
-          alerts: [
-            mk({
-              id: 'alr-0004',
-              key: 'alert.platform_crowded',
-              params: { track: '1' },
-              cleared_at: '07:30:00',
-            }),
-          ],
-        }),
-      );
-    });
-    const row = screen.getByText('Peron jalur 1 padat').closest('.alert-row') as HTMLElement;
-    expect(within(row).getByText(id['alert.cleared'])).toBeTruthy();
-    expect(row.textContent).toContain('07.10.00–07.30.00');
-    expect(row.className).toContain('is-cleared');
+  it('clears an incident from its alert; a crowded platform has none to clear', async () => {
+    const user = userEvent.setup();
+    const clearIncident = vi.fn(() => Promise.resolve({ kind: 'ack', result: {} as never }));
+    const store = setup('id', { clearIncident } as unknown as ApiClient);
+    act(() => store.receive(makeDelta(101, { alerts: [outage()] })));
+    const clear = screen.getByRole('button', { name: 'Hapus insiden: Eskalator 2, peron tidak beroperasi' });
+    await user.click(clear);
+    expect(clearIncident).toHaveBeenCalledWith('inc-0001');
+    // The row goes while its button has the focus.
+    act(() => store.receive(makeDelta(102, { alerts: [outage({ cleared_at: '07:21:00' })] })));
+    expect(screen.getAllByRole('tabpanel')[0]).toHaveFocus();
+    await waitFor(() => expect(alerts()).toHaveLength(1));
+    expect(within(alerts()[0]!).queryByRole('button')).toBeNull();
   });
 
-  it('renders train delay text, unknown facility id fallback, live region and empty state', () => {
+  it('keeps the clear button off while disconnected', () => {
     const store = setup();
     act(() => {
-      store.receive(
-        makeDelta(101, {
-          alerts: [
-            mk({ id: 'alr-0006', key: 'alert.train_delayed', params: { train_id: 'TS-07', delay_minutes: '3' } }),
-            mk({ id: 'alr-0007', key: 'alert.facility_out_of_service', params: { facility_id: 'XYZ-9' } }),
-          ],
-        }),
-      );
+      store.receive(makeDelta(101, { alerts: [outage()] }));
+      store.setConnection('disconnected');
     });
-    expect(screen.getByText('TS-07 terlambat 3 menit')).toBeTruthy();
-    expect(screen.getByText('XYZ-9 tidak beroperasi')).toBeTruthy();
-    expect(document.querySelector('[aria-live="polite"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /^Hapus insiden/ })).toBeDisabled();
   });
+
+  it('moves cleared alerts to Semua, and those from before a jump to the history there', async () => {
+    const user = userEvent.setup();
+    const store = setup();
+    act(() => store.receive(makeDelta(101, { alerts: [mk({ id: 'alr-0004', key: 'alert.platform_crowded', params: { track: '1' }, cleared_at: '07:30:00' })] })));
+    expect(screen.getByText(id['alert.empty.active'])).toBeTruthy();
+    await user.click(screen.getByRole('tab', { name: /Semua/ }));
+    expect(alerts()[0]).toHaveTextContent('07.10.00–07.30.00');
+    expect(within(alerts()[0]!).getByText(id['alert.cleared'])).toBeTruthy();
+    expect(screen.queryByText(id['alerts.past'])).toBeNull();
+
+    act(() => store.receive(makeDelta(102, { sim_time: '14:00:00', alerts: [outage({ raised_at: '14:00:00' })] })));
+    const past = screen.getByRole('heading', { name: id['alerts.past'] });
+    expect(alerts()[0]).toHaveTextContent('Eskalator 2');
+    expect(past.nextElementSibling).toHaveTextContent('Peron jalur 1 padat');
+    expect(past.nextElementSibling!.querySelector('a')).toBeNull();
+  });
+
+  it('announces a new alert once, outside the list, and survives an unknown facility id', () => {
+    const store = setup();
+    act(() => store.receive(makeDelta(101, { alerts: [mk({ id: 'alr-0007', key: 'alert.facility_out_of_service', params: { facility_id: 'XYZ-9' } })] })));
+    expect(screen.getByText('Peringatan: XYZ-9 tidak beroperasi')).toHaveAttribute('role', 'status');
+    expect(screen.getByRole('link', { name: 'XYZ-9 tidak beroperasi' })).toBeTruthy();
+  });
+});
+
+it('news on an alert row leaves the keyboard where it is', () => {
+  const store = setup();
+  act(() => store.receive(makeDelta(101, { sim_time: '07:20:00', alerts: [outage()] })));
+  const clear = screen.getByRole('button', { name: /^Hapus insiden: Eskalator 2/ });
+  clear.focus();
+  act(() => store.receive(makeDelta(102, { sim_time: '07:20:01', alerts: [outage({ severity: 'critical' })] })));
+  expect(clear).toHaveFocus();
 });

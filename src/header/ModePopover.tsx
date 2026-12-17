@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useAppContext } from '../AppContext';
-import { ControlResult } from '../components/ControlResult';
+import { ControlResult } from '../controls/ControlResult';
+import { PauseButton } from '../controls/Pause';
 import { useControl } from '../controls/useControl';
 import { useI18n } from '../i18n/I18nProvider';
 import { useStation } from '../state/StoreProvider';
@@ -59,15 +60,16 @@ function ReturnAction({ done }: { done: boolean }) {
   const { t } = useI18n();
   const { client } = useAppContext();
   const { keepFocus } = useModePopover();
-  const { run, pending, outcome } = useControl();
+  const { run, pending } = useControl('realtime');
   return (
     <div className="mode-return">
+      <PauseButton group="realtime" />
       {done ? null : (
-        <button ref={keepFocus} type="button" className="btn" aria-describedby="return-effect" aria-disabled={pending || undefined} onClick={() => void run(() => client.returnToRealtime())}>
+        <button ref={keepFocus} type="button" className="btn" aria-describedby="return-effect" aria-disabled={pending || undefined} onClick={() => run((tr) => tr('control.realtime'), () => client.returnToRealtime())}>
           {t('control.realtime')}
         </button>
       )}
-      <ControlResult outcome={outcome} pending={pending} />
+      <ControlResult group="realtime" />
       {done ? null : (
         <span id="return-effect" className="control-hint">
           {t('control.realtime.effect')}
@@ -94,7 +96,7 @@ export function ModePopover() {
       {clock ? (
         <dl className="mode-facts">
           <dt>{t('control.speed')}</dt>
-          <dd>{kind === 'paused' ? label : rate}</dd>
+          <dd>{kind === 'paused' ? `${rate} · ${label}` : rate}</dd>
           <dt>{t('control.daytype')}</dt>
           <dd>{t(`daytype.${clock.day_type}`)}</dd>
         </dl>
