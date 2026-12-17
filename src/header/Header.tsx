@@ -1,7 +1,7 @@
 import { ExternalLink, Menu as MenuIcon, X } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { useAppContext } from '../AppContext';
-import { DisclaimerBar } from '../components/DisclaimerBar';
+import { VIEWER_TAB } from '../config';
 import { LanguageMenu } from '../i18n/LanguageMenu';
 import { useI18n } from '../i18n/I18nProvider';
 import { activeAlertCount } from '../state/store';
@@ -13,9 +13,10 @@ import { HelpButton } from './HelpButton';
 import { useHeightVar } from './heightVar';
 import { useDismiss } from './Menu';
 import { ModeChip } from './ModeChip';
+import { StationMenu } from './StationMenu';
 import { ThemeMenu } from './ThemeMenu';
 
-/** Header block (DESIGN "Header"): mark, station, clock, mode chip, bell, language, theme, help, 3D link, then the disclaimer. */
+/** Header block (DESIGN "Header"): mark, station, clock, mode chip, bell, language, theme, help, 3D link. The disclaimer is at the bottom of the viewport (decision 131). */
 export function Header() {
   const { t } = useI18n();
   const { config } = useAppContext();
@@ -35,12 +36,7 @@ export function Header() {
         <a className="brand" href={config.webUrl} title={t('link.web')}>
           <BrandMark />
         </a>
-        <div className="station-chip">
-          <span className="station-code" aria-hidden="true">
-            {t('station.bhi.code')}
-          </span>
-          <span className="station-name">{t('station.bhi')}</span>
-        </div>
+        <StationMenu />
         <span className="header-spacer" />
         <Clock />
         <ModeChip />
@@ -68,10 +64,9 @@ export function Header() {
             <a
               className="header-control viewer-link"
               href={config.viewerUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              target={VIEWER_TAB}
               aria-label={t('link.viewer')}
-              title={t('link.viewer')}
+              title={t('link.viewer.tab')}
             >
               <ExternalLink size={18} aria-hidden="true" />
               <span className="tool-label" aria-hidden="true">
@@ -81,7 +76,6 @@ export function Header() {
           </div>
         </div>
       </div>
-      <DisclaimerBar />
     </header>
   );
 }

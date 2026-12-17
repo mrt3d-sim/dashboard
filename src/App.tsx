@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import type { ApiClient } from './api/client';
 import { AppContextProvider } from './AppContext';
+import { DisclaimerBar } from './components/DisclaimerBar';
 import { Panel, type Span } from './components/Panel';
 import type { AppConfig } from './config';
 import { ControlsPanel, IncidentPanel } from './controls/ControlsPanel';
@@ -19,7 +20,9 @@ import { occupancyBufferFor } from './occupancy/occupancy';
 import { OccupancyChart } from './occupancy/OccupancyChart';
 import { AlertAnnouncer, AlertCenter } from './panels/AlertCenter';
 import { HeadwayPanel } from './panels/HeadwayPanel';
+import { LineMap, LiveStation } from './panels/network';
 import { FacilityTable, TabbedTable, TrainTable } from './panels/tables';
+import { LINE, LIVE_STATION } from './reference/stations';
 import { useDataSource } from './source/useDataSource';
 import { Splash } from './splash/Splash';
 import { useSplashGate } from './splash/useSplashGate';
@@ -40,6 +43,8 @@ const PANELS = {
   alerts: { titleKey: 'panel.alerts', body: () => <AlertCenter /> },
   controls: { titleKey: 'panel.controls', body: ControlsPanel },
   incidents: { titleKey: 'control.incidents', body: IncidentPanel },
+  line: { titleKey: 'panel.line', body: LineMap },
+  live: { titleKey: 'panel.live', body: LiveStation },
 } satisfies Record<string, PanelSpec>;
 
 type Area = keyof typeof PANELS | 'kpis' | 'occupancy';
@@ -51,16 +56,21 @@ const LAYOUT: Record<ViewId, [Area, Span][]> = {
   facilities: [['facilities', 8], ['alerts', 4]],
   incidents: [['alerts', 8], ['incidents', 4]],
   controls: [['controls', 4], ['occupancy', 8], ['alerts', 8], ['facilities', 8]],
+  network: [['line', 12], ['live', 8], ['alerts', 4]],
 };
 
 function Section({ area, span, view }: { area: Area; span: Span; view: ViewId }) {
-  const { t } = useI18n();
-  const waiting = useStation((s) => s.station === null);
+  const { t, lang } = useI18n();
+  const waiting = useStation((s) => s.station === null) && area !== 'line';
   if (area === 'kpis') return <KpiCards />;
   if (area === 'occupancy') return <OccupancyChart span={span} />;
   const { titleKey, body: Body, quiet = false }: PanelSpec = PANELS[area];
   return (
-    <Panel area={area} titleKey={titleKey} span={span} quiet={(quiet && !waiting) || (area === 'facilities' && view === area)}>
+    <Panel
+      area={area}
+      titleKey={titleKey}
+      titleParams={area === 'line' ? { line: LINE.name[lang] } : area === 'live' ? { name: LIVE_STATION.name } : undefined}
+      span={span} quiet={(quiet && !waiting) || (area === 'facilities' && view === area)}>
       {waiting ? (
         <p className="panel-waiting">{t('panel.waiting')}</p>
       ) : (
@@ -117,6 +127,7 @@ export function App({ config, store, client }: { config: AppConfig; store: Stati
               </div>
             </main>
           </div>
+          <DisclaimerBar fixed />
         </ModePopoverProvider>
       </ControlsProvider>
     </AppContextProvider>

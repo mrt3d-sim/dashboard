@@ -164,9 +164,10 @@ describe('App header', () => {
 });
 
 describe('App shell', () => {
-  it('ID mode shows both disclaimer lines inside the header', () => {
+  it('ID mode shows both disclaimer lines in the footer bar, not in the header (decision 131)', () => {
     setup();
-    const header = screen.getByRole('banner');
+    expect(within(screen.getByRole('banner')).queryByText(id['disclaimer.en'])).toBeNull();
+    const header = screen.getByRole('contentinfo');
     expect(within(header).getByText(id['disclaimer.id'])).toBeTruthy();
     expect(within(header).getByText(id['disclaimer.en'])).toBeTruthy();
     expect(within(header).getByText(id['disclaimer.id']).getAttribute('lang')).toBe('id');
@@ -175,7 +176,7 @@ describe('App shell', () => {
 
   it('EN mode shows only the EN disclaimer line', () => {
     setup({ lang: 'en' });
-    const header = screen.getByRole('banner');
+    const header = screen.getByRole('contentinfo');
     expect(within(header).getByText(en['disclaimer.en'])).toBeTruthy();
     expect(within(header).queryByText(id['disclaimer.id'])).toBeNull();
   });
@@ -185,8 +186,10 @@ describe('App shell', () => {
     const viewer = screen.getByRole('link', { name: id['link.viewer'] });
     const web = screen.getByRole('link', { name: /MRT3D Sim/, description: id['link.web'] });
     expect(viewer.getAttribute('href')).toBe('http://viewer.test/');
-    expect(viewer.getAttribute('target')).toBe('_blank');
-    expect(viewer.getAttribute('rel')).toContain('noopener');
+    // Decision 133: one named tab, reused; noopener would stop the browser from finding it again.
+    expect(viewer.getAttribute('target')).toBe('mrt3d-viewer');
+    expect(viewer.getAttribute('rel')).toBeNull();
+    expect(viewer).toHaveAttribute('title', id['link.viewer.tab']);
     expect(web.getAttribute('href')).toBe('http://web.test/');
     expect(web.getAttribute('target')).toBeNull();
   });
@@ -208,7 +211,7 @@ describe('App shell', () => {
     setup();
     const rail = screen.getByRole('navigation', { name: id['nav.label'] });
     const links = within(rail).getAllByRole('link');
-    expect(links.map((l) => l.getAttribute('aria-label'))).toEqual(['Stasiun', 'Kereta', 'Fasilitas', 'Insiden', 'Kontrol']);
+    expect(links.map((l) => l.getAttribute('aria-label'))).toEqual(['Stasiun', 'Kereta', 'Fasilitas', 'Insiden', 'Kontrol', 'Semua stasiun']);
     expect(links[0]).toHaveAttribute('aria-current', 'page');
     for (const [hash, want] of [
       ['#trains', ['occupancy', 'trains', 'headway', 'alerts']],
@@ -225,6 +228,51 @@ describe('App shell', () => {
     go('#unknown');
     expect(areas()[0]).toBe('occupancy');
     expect(links[0]).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('Semua stasiun: the line schematic in line order, Bundaran HI with its KPIs and alerts (decision 134)', () => {
+    setup();
+    go('#network');
+    expect(areas()).toEqual(['line', 'live', 'alerts']);
+    expect(screen.getByRole('heading', { level: 1, name: id['nav.network'] })).toBeTruthy();
+    const map = screen.getByRole('list', { name: 'Lin Utara–Selatan: 13 stasiun dari Lebak Bulus sampai Bundaran HI Bank Jakarta' });
+    const stops = within(map).getAllByRole('listitem');
+    expect(stops).toHaveLength(13);
+    expect(stops[0]).toHaveTextContent('Lebak Bulus, belum disimulasikan');
+    expect(stops[12]).toHaveTextContent('Bundaran HI Bank Jakarta, Disimulasikan');
+    expect(within(map).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#station']);
+    const live = screen.getByRole('region', { name: 'Stasiun Bundaran HI Bank Jakarta' });
+    expect(within(live).getByRole('region', { name: id['kpi.title'] })).toBeTruthy();
+    expect(within(live).getByRole('link', { name: id['station.open'] })).toHaveAttribute('href', '#station');
+    expect(screen.getByRole('region', { name: id['panel.alerts'] })).toBeTruthy();
+  });
+
+  it('the station menu lists the line; only Bundaran HI and Semua stasiun can be chosen', async () => {
+    const user = userEvent.setup();
+    setup({ lang: 'en' });
+    await user.click(screen.getByRole('button', { name: 'Station: BHI Bundaran HI Bank Jakarta' }));
+    const menu = screen.getByRole('menu', { name: 'Station: BHI Bundaran HI Bank Jakarta' });
+    const items = within(menu).getAllByRole('menuitemradio');
+    expect(items.map((i) => i.textContent)).toEqual([
+      'All stations',
+      ...['Lebak Bulus', 'Fatmawati', 'Cipete Raya', 'Haji Nawi', 'Blok A', 'Blok M', 'ASEAN', 'Senayan', 'Istora', 'Bendungan Hilir', 'Setiabudi', 'Dukuh Atas'].map(
+        (n) => `${n}not simulated yet`,
+      ),
+      'Bundaran HI Bank Jakarta',
+    ]);
+    expect(items.filter((i) => i.getAttribute('aria-disabled') === 'true')).toHaveLength(12);
+    expect(items[13]).toHaveAttribute('aria-checked', 'true');
+    expect(items[13]).toHaveFocus();
+    await user.click(items[1]!);
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(location.hash).toBe('');
+    await user.click(items[0]!);
+    expect(location.hash).toBe('#network');
+    go('#network');
+    expect(screen.queryByRole('menu')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Station: All stations' }));
+    await user.keyboard('{End}{Enter}');
+    expect(location.hash).toBe('#station');
   });
 
   it('the rail, the bell and the phone menu carry one count', () => {
@@ -361,7 +409,7 @@ describe('App panel error boundary', () => {
       expect(within(trains).getByRole('alert')).toHaveTextContent(id['error.panel']);
       expect(within(trains).getByText(id['error.status'])).toBeInTheDocument();
       expect(within(trains).getByRole('button', { name: id['error.reload'] })).toBeInTheDocument();
-      const header = screen.getByRole('banner');
+      const header = screen.getByRole('contentinfo');
       expect(within(header).getByText(id['disclaimer.id'])).toBeVisible();
       expect(within(header).getByText(id['disclaimer.en'])).toBeVisible();
       const headway = screen.getByRole('region', { name: id['panel.headway'] });

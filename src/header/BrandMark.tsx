@@ -3,15 +3,13 @@ import logoLight from '../assets/brand/logo-light.png';
 import { useI18n } from '../i18n/I18nProvider';
 import { useTheme } from '../theme/theme';
 
+/** Decision 132: the project mark ("MRT3D Sim") only, no product label. */
 export function BrandMark() {
   const { t } = useI18n();
   const { resolved } = useTheme();
   return (
-    <>
-      <span className="brand-logo">
-        <img src={resolved === 'dark' ? logoDark : logoLight} alt={t('brand.logo_alt')} height={22} />
-      </span>
-      <span className="brand-title">{t('app.title')}</span>
-    </>
+    <span className="brand-logo">
+      <img src={resolved === 'dark' ? logoDark : logoLight} alt={t('brand.logo_alt')} height={22} />
+    </span>
   );
 }

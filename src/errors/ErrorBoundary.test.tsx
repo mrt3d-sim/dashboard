@@ -35,10 +35,11 @@ function renderCrash(lang: Lang) {
 describe('AppErrorBoundary', () => {
   it('shows a localized fallback with header and both disclaimer lines (ID)', () => {
     renderCrash('id');
-    const header = screen.getByRole('banner');
-    expect(within(header).getByText(id['app.title'])).toBeInTheDocument();
-    expect(within(header).getByText(id['disclaimer.id'])).toBeInTheDocument();
-    expect(within(header).getByText(id['disclaimer.en'])).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByRole('img', { name: id['brand.logo_alt'] })).toBeInTheDocument();
+    expect(screen.queryByText(id['app.title'])).toBeNull();
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByText(id['disclaimer.id'])).toBeInTheDocument();
+    expect(within(footer).getByText(id['disclaimer.en'])).toBeInTheDocument();
     const alert = screen.getByRole('alert');
     expect(within(alert).getByText(id['error.status'])).toBeInTheDocument();
     expect(within(alert).getByText(id['error.app'])).toBeInTheDocument();

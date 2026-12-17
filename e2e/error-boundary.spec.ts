@@ -29,7 +29,7 @@ async function serveFixture(page: Page, body: unknown): Promise<string[]> {
 }
 
 async function expectDisclaimer(page: Page): Promise<void> {
-  const header = page.locator('header');
+  const header = page.getByRole('contentinfo');
   await expect(header.getByText(DISCLAIMER_ID, { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(header.getByText(DISCLAIMER_EN, { exact: true })).toBeInViewport({ ratio: 1 });
 }

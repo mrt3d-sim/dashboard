@@ -78,8 +78,8 @@ test('an alert opens the row of its cause and offers the 3D view; bell and Insid
   await open(page, 'id');
   for (const badge of ['.bell .bell-count', '.rail .bell-count']) await expect(page.locator(badge)).toHaveText('1');
   const alerts = page.locator('[data-area=alerts]');
-  const in3D = page.getByRole('link', { name: 'Lihat di 3D: Eskalator 2, peron (tab baru)' });
-  await expect(in3D).toHaveAttribute('target', '_blank');
+  const in3D = page.getByRole('link', { name: 'Lihat di 3D: Eskalator 2, peron (tab 3D)' });
+  await expect(in3D).toHaveAttribute('target', 'mrt3d-viewer');
   await expect(in3D).toHaveAttribute('href', /\/\?focus=ESC-P2$/);
   await alerts.getByRole('link', { name: 'Eskalator 2, peron tidak beroperasi', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Fasilitas' })).toBeVisible();
@@ -316,15 +316,21 @@ for (const [width, height, max] of [[390, 844, 2], [1280, 800, 3], [1440, 900, 3
     await expect(shown).toHaveCount(max);
     await expect(page.locator('.bell .bell-count')).toHaveText('5');
 
-    for (const view of ['station', 'trains', 'facilities', 'incidents', 'controls']) {
+    for (const view of ['station', 'trains', 'facilities', 'incidents', 'controls', 'network']) {
       await page.evaluate((v) => (location.hash = v), view);
       await expect(page.locator(`.grid[data-view=${view}]`)).toBeVisible();
-      await expect(page.locator('header').getByText('Concept/demo', { exact: false })).toBeInViewport({ ratio: 1 });
+      await page.evaluate(() => scrollTo(0, 0));
+      const disclaimer = (await page.getByRole('contentinfo').boundingBox())!;
+      expect(disclaimer.y + disclaimer.height).toBeCloseTo(height, 0);
       if (await stack.isVisible()) {
         const box = (await stack.boundingBox())!;
-        const head = (await page.locator('.head').boundingBox())!;
-        expect(box.y).toBeGreaterThan(head.y + head.height);
-        const bar = width < 600 ? (await page.getByRole('navigation', { name: 'Navigasi' }).boundingBox())!.y : height;
+        // At scroll 0 the stack keeps to the lower half: header, view title and the top of the content stay free.
+        const pageHead = (await page.locator('.page-head').boundingBox())!;
+        expect(box.y).toBeGreaterThan(pageHead.y + pageHead.height);
+        expect(box.y).toBeGreaterThanOrEqual(height / 2 - 1);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        const bar = width < 600 ? (await page.getByRole('navigation', { name: 'Navigasi' }).boundingBox())!.y : disclaimer.y;
         expect(box.y + box.height).toBeLessThan(bar);
       }
       const clear = page.locator('main').getByRole('button', { name: /^Hapus insiden: / });

@@ -37,11 +37,11 @@ export function CrashScreen() {
           <LanguageMenu />
           <ThemeMenu />
         </div>
-        <DisclaimerBar />
       </header>
       <main className="crash-main">
         <ErrorNotice messageKey="error.app" />
       </main>
+      <DisclaimerBar fixed />
     </>
   );
 }

@@ -11,7 +11,7 @@ for (const lang of ['id', 'en'] as const) {
     await setLang(page, lang);
     await page.goto('/');
     await waitPopulated(page);
-    const header = page.locator('header');
+    const header = page.getByRole('contentinfo');
     await expect(header.getByText(DISCLAIMER_EN, { exact: true })).toBeInViewport({ ratio: 1 });
     if (lang === 'id') await expect(header.getByText(DISCLAIMER_ID, { exact: true })).toBeInViewport({ ratio: 1 });
     const geo = await page.evaluate(() => {

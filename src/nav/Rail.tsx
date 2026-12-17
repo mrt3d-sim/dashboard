@@ -1,4 +1,4 @@
-import { ArrowUpDown, LayoutDashboard, SlidersHorizontal, TrainFront, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { ArrowUpDown, LayoutDashboard, Route, SlidersHorizontal, TrainFront, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useShortcutsOn } from '../controls/shortcuts';
 import { useI18n } from '../i18n/I18nProvider';
 import { activeAlertCount } from '../state/store';
@@ -11,6 +11,7 @@ const ICON: Record<ViewId, LucideIcon> = {
   facilities: ArrowUpDown,
   incidents: TriangleAlert,
   controls: SlidersHorizontal,
+  network: Route,
 };
 
 /** Left rail, or the bottom bar below 600 px (DESIGN "Navigation rail"). */

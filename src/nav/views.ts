@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type { Schemas } from '../contracts/types';
 
-/** DESIGN "Navigation rail": Stasiun / Kereta / Fasilitas / Insiden / Kontrol. */
-export const VIEWS = ['station', 'trains', 'facilities', 'incidents', 'controls'] as const;
+/** DESIGN "Navigation rail": Stasiun / Kereta / Fasilitas / Insiden / Kontrol, then the network overview (decision 134). */
+export const VIEWS = ['station', 'trains', 'facilities', 'incidents', 'controls', 'network'] as const;
 export type ViewId = (typeof VIEWS)[number];
 
 const ROW_VIEW = { platform: 'station', train: 'trains', facility: 'facilities' } as const;

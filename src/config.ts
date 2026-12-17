@@ -37,6 +37,9 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
   };
 }
 
+/** Decision 133: every link to the viewer opens or reuses this one tab. Without noopener, so the browser can find it again. */
+export const VIEWER_TAB = 'mrt3d-viewer';
+
 /** Opens the viewer on one facility or train: the public contract is `<viewerUrl>/?focus=<id>` (viewer README "Deep link"). */
 export function focusUrl(viewerUrl: string, id: string): string {
   const url = new URL(viewerUrl, location.href);

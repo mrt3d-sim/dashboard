@@ -15,21 +15,37 @@ for (const vp of VIEWPORTS) {
       await setLang(page, lang);
       await page.goto('/');
       await waitPopulated(page);
-      const header = page.locator('header');
-      const en = header.getByText(DISCLAIMER_EN, { exact: true });
+      const footer = page.getByRole('contentinfo');
+      const en = footer.getByText(DISCLAIMER_EN, { exact: true });
       await expect(en).toBeInViewport({ ratio: 1 });
-      if (lang === 'id') await expect(header.getByText(DISCLAIMER_ID, { exact: true })).toBeInViewport({ ratio: 1 });
+      if (lang === 'id') await expect(footer.getByText(DISCLAIMER_ID, { exact: true })).toBeInViewport({ ratio: 1 });
       else await expect(page.getByText(DISCLAIMER_ID)).toHaveCount(0);
-      // The page scrolls under the header block; the disclaimer never leaves the screen.
+      // Decision 131: the bar is the bottom edge of the viewport, never between header and content.
+      await expect(page.getByRole('banner').getByText(DISCLAIMER_EN)).toHaveCount(0);
+      const atBottom = async () => {
+        const bar = (await footer.boundingBox())!;
+        expect(bar.y + bar.height).toBeCloseTo(vp.height, 0);
+        expect(bar.x).toBe(0);
+      };
+      await atBottom();
+      // The page scrolls; the disclaimer never leaves the screen, and the end of the page clears it.
       await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
       expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
       await expect(en).toBeInViewport({ ratio: 1 });
+      await atBottom();
+      const last = (await page.locator('main [data-area]').last().boundingBox())!;
+      const bottomBar = vp.width < 600 ? (await page.getByRole('navigation').boundingBox())! : (await footer.boundingBox())!;
+      expect(last.y + last.height).toBeLessThanOrEqual(bottomBar.y);
+      if (vp.width < 600) {
+        const bar = (await footer.boundingBox())!;
+        expect(bottomBar.y + bottomBar.height).toBeCloseTo(bar.y, 0);
+      }
       await page.screenshot({ path: `test-results/disclaimer-${vp.width}x${vp.height}-${lang}.png` });
     });
   }
 }
 
-for (const view of ['trains', 'facilities', 'incidents', 'controls']) {
+for (const view of ['trains', 'facilities', 'incidents', 'controls', 'network']) {
   test(`disclaimer on every view: ${view}`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await skipSplash(page);
@@ -52,27 +68,33 @@ test('header fits at 1280x800 in ID', async ({ page }) => {
     page.getByRole('button', { name: /^Tema/ }),
     page.getByRole('link', { name: 'Buka tampilan 3D' }),
     page.getByRole('link', { name: /MRT3D Sim/ }),
+    page.getByRole('button', { name: /^Stasiun:/ }),
   ];
+  // Decision 132: the mark only, no product label.
+  await expect(page.getByRole('banner').getByText('Simulasi Stasiun 3D')).toHaveCount(0);
   for (const t of targets) await expect(t).toBeInViewport({ ratio: 1 });
 });
 
 const PHONE = { width: 390, height: 844 };
 for (const vp of [{ width: 1280, height: 800 }, { width: 720, height: 780 }, PHONE]) {
-  test(`no menu or popover covers the disclaimer ${vp.width}x${vp.height}`, async ({ page }) => {
+  test(`menus open just below the header and clear of the disclaimer ${vp.width}x${vp.height}`, async ({ page }) => {
     await page.setViewportSize(vp);
     await skipSplash(page);
     await page.goto('/');
     await waitPopulated(page);
     const bar = (await page.locator('.disclaimer-bar').boundingBox())!;
-    for (const trigger of ['.clock', '.mode-chip', '.bell', '.lang-button', '.theme-button', '.help-button']) {
-      const inSheet = vp === PHONE && !['.clock', '.mode-chip'].includes(trigger);
+    const head = (await page.locator('.head').boundingBox())!;
+    for (const trigger of ['.station-chip', '.clock', '.mode-chip', '.bell', '.lang-button', '.theme-button', '.help-button']) {
+      const inSheet = vp === PHONE && !['.station-chip', '.clock', '.mode-chip'].includes(trigger);
       if (inSheet) await page.locator('.header-toggle').click();
       await page.locator(trigger).click();
       const menu = page.locator('.menu');
       await expect(menu).toBeVisible();
       await menu.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
       const box = (await menu.boundingBox())!;
-      expect(box.y, trigger).toBeGreaterThanOrEqual(bar.y + bar.height);
+      expect(box.y, trigger).toBeGreaterThanOrEqual(head.y + head.height);
+      if (!inSheet) expect(box.y, trigger).toBeLessThanOrEqual(head.y + head.height + 12);
+      expect(box.y + box.height, trigger).toBeLessThanOrEqual(bar.y);
       expect(box.x, trigger).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, trigger).toBeLessThanOrEqual(vp.width);
       await page.keyboard.press('Escape');

@@ -1,0 +1,74 @@
+import { expect, setLang, skipSplash, test, waitPopulated } from './helpers';
+
+const OTHERS = ['Lebak Bulus', 'Fatmawati', 'Cipete Raya', 'Haji Nawi', 'Blok A', 'Blok M', 'ASEAN', 'Senayan', 'Istora', 'Bendungan Hilir', 'Setiabudi', 'Dukuh Atas'];
+
+for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  test(`${vp.width}x${vp.height}: station switcher, only Bundaran HI opens (decision 134)`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await skipSplash(page);
+    await setLang(page, 'id');
+    await page.goto('/#trains');
+    await waitPopulated(page);
+    const trigger = page.getByRole('button', { name: 'Stasiun: BHI Bundaran HI Bank Jakarta' });
+    await trigger.click();
+    const menu = page.getByRole('menu', { name: 'Stasiun: BHI Bundaran HI Bank Jakarta' });
+    await expect(menu).toBeInViewport();
+    const items = menu.getByRole('menuitemradio');
+    await expect(items).toHaveCount(14);
+    for (const [i, name] of OTHERS.entries()) {
+      await expect(items.nth(i + 1)).toHaveText(`${name}belum disimulasikan`);
+      await expect(items.nth(i + 1)).toHaveAttribute('aria-disabled', 'true');
+    }
+    await expect(items.last()).toHaveAttribute('aria-checked', 'true');
+    await page.screenshot({ path: `test-results/station-menu-${vp.width}.png` });
+    // Disabled: force the press past Playwright's actionability wait; nothing may happen.
+    await items.nth(5).click({ force: true });
+    await expect(menu).toBeVisible();
+    await expect(page).toHaveURL(/#trains$/);
+    await items.first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Semua stasiun' })).toBeVisible();
+    await page.getByRole('button', { name: 'Stasiun: Semua stasiun' }).click();
+    await page.getByRole('menuitemradio', { name: 'Bundaran HI Bank Jakarta' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Stasiun' })).toBeVisible();
+  });
+
+  test(`${vp.width}x${vp.height}: Semua stasiun shows the line, Bundaran HI live with KPIs and alerts`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await skipSplash(page);
+    await setLang(page, 'en');
+    await page.goto('/#network');
+    await waitPopulated(page);
+    const map = page.getByRole('list', { name: /^North–South line: 13 stations from Lebak Bulus to Bundaran HI Bank Jakarta$/ });
+    const stops = map.getByRole('listitem');
+    await expect(stops).toHaveCount(13);
+    await expect(stops.first()).toHaveText('Lebak Bulus, not simulated yet');
+    await expect(stops.last()).toHaveText('Bundaran HI Bank Jakarta, Simulated');
+    const boxes = await stops.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y })));
+    // Across the page on a wide screen, down it on a phone; south to north either way.
+    if (vp.width < 600) expect(new Set(boxes.map((b) => Math.round(b.x))).size).toBe(1);
+    else expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(vp.width);
+    const live = page.getByRole('region', { name: 'Bundaran HI Bank Jakarta station' });
+    await expect(live.getByRole('region', { name: 'Key figures' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Alerts' })).toBeVisible();
+    await page.screenshot({ path: `test-results/network-${vp.width}.png`, fullPage: true });
+    await map.getByRole('link', { name: /Bundaran HI/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Station' })).toBeVisible();
+  });
+}
+
+test('Open 3D reuses one named tab (decision 133)', async ({ page, context }) => {
+  await context.route('http://localhost:5174/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>viewer stub</title>' }));
+  await skipSplash(page);
+  await setLang(page, 'en');
+  await page.goto('/');
+  await waitPopulated(page);
+  const link = page.getByRole('link', { name: 'Open 3D view' });
+  await expect(link).toHaveAttribute('title', 'Opens in the 3D tab');
+  const [viewer] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+  await viewer.waitForLoadState();
+  await page.bringToFront();
+  // The second press loads the viewer again in the same tab instead of opening another.
+  await Promise.all([viewer.waitForEvent('framenavigated'), link.click()]);
+  expect(context.pages()).toHaveLength(2);
+});

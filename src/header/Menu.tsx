@@ -45,6 +45,9 @@ export interface MenuItem<T extends string> {
   label: string;
   icon?: ReactNode;
   lang?: string;
+  /** Shown, reachable with the arrows, but not selectable; `hint` says why. */
+  disabled?: boolean;
+  hint?: string;
 }
 
 interface MenuProps<T extends string> {
@@ -58,10 +61,12 @@ interface MenuProps<T extends string> {
   onSelect(id: T): void;
   /** Rendered under the items, inside the menu (hints, disabled options). */
   footer?: ReactNode;
+  /** Extra class on the root, e.g. to open the menu from the left edge. */
+  className?: string;
 }
 
 /** Menu button with `menuitemradio` items (WAI-ARIA menu button): Enter/Space/↓ open, arrows move, Enter selects, Esc closes. */
-export function Menu<T extends string>({ label, trigger, triggerClass, items, value, onSelect, footer }: MenuProps<T>) {
+export function Menu<T extends string>({ label, trigger, triggerClass, items, value, onSelect, footer, className }: MenuProps<T>) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -81,6 +86,7 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
   }, [open]);
 
   const choose = (next: T) => {
+    if (items.find((it) => it.id === next)?.disabled) return;
     onSelect(next);
     setOpen(false);
     button.current?.focus();
@@ -98,7 +104,7 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
   };
 
   return (
-    <div className="menu-root" ref={root}>
+    <div className={className ? `menu-root ${className}` : 'menu-root'} ref={root}>
       <button
         ref={button}
         type="button"
@@ -129,6 +135,7 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
               }}
               role="menuitemradio"
               aria-checked={it.id === value}
+              aria-disabled={it.disabled || undefined}
               tabIndex={-1}
               lang={it.lang}
               className="menu-item"
@@ -142,6 +149,7 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
             >
               {it.icon}
               <span>{it.label}</span>
+              {it.hint ? <span className="menu-item-hint">{it.hint}</span> : null}
               {it.id === value ? <Check className="menu-check" size={16} aria-hidden="true" /> : null}
             </div>
           ))}
