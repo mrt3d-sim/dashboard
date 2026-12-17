@@ -987,7 +987,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Facilities of the station. The example is truncated; the full list holds every escalator, stair, lift, gate array and platform screen door set. */
+            /** @description Facilities of the station. The example is truncated; the full list holds every escalator, stair, lift, ticket gate line and platform screen door set. */
             200: {
                 headers: {
                     [name: string]: unknown;
