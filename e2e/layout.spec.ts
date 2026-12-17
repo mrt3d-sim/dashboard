@@ -119,8 +119,32 @@ test('a lost connection turns the controls off and says why', async ({ page }) =
   for (const el of await fields.all()) await expect(el).toBeDisabled();
 });
 
+test('1 to 5 open the views and close an open popover, but not from the speed control', async ({ page }) => {
+  await open(page, 'id', '#controls');
+  await page.getByRole('radio', { name: '10×' }).focus();
+  await page.keyboard.press('1');
+  await expect(page.getByRole('heading', { level: 1, name: 'Kontrol' })).toBeVisible();
+  await page.getByRole('button', { name: 'Bantuan' }).click();
+  await page.keyboard.press('2');
+  await expect(page.getByRole('heading', { level: 1, name: 'Kereta' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test('a failed command is not left under the bottom bar', async ({ page }) => {
+    await page.route('**/api/v1/control/**', (r) => r.abort());
+    await open(page, 'id', '#controls');
+    const send = page.getByRole('button', { name: /^Tunda/ });
+    // The button just above the bar, so its result would land behind it.
+    await send.evaluate((el) => scrollBy(0, el.getBoundingClientRect().bottom - (innerHeight - 70)));
+    await send.click();
+    const result = page.locator('[data-area=controls] .control-result[data-failed]');
+    await expect(result).toBeVisible();
+    const bar = (await page.getByRole('navigation', { name: 'Navigasi' }).boundingBox())!;
+    await expect.poll(async () => { const b = (await result.boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(bar.y);
+  });
 
   for (const lang of ['id', 'en'] as const) {
     for (const view of ['#station', '#trains', '#facilities', '#incidents', '#controls']) {
