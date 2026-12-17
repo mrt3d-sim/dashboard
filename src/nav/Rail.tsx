@@ -1,4 +1,5 @@
 import { ArrowUpDown, LayoutDashboard, SlidersHorizontal, TrainFront, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { useShortcutsOn } from '../controls/shortcuts';
 import { useI18n } from '../i18n/I18nProvider';
 import { activeAlertCount } from '../state/store';
 import { useStation } from '../state/StoreProvider';
@@ -16,6 +17,7 @@ const ICON: Record<ViewId, LucideIcon> = {
 export function Rail({ view }: { view: ViewId }) {
   const { t } = useI18n();
   const alerts = useStation(activeAlertCount);
+  const keysOn = useShortcutsOn();
   return (
     <nav className="rail" aria-label={t('nav.label')}>
       {VIEWS.map((v) => {
@@ -26,8 +28,8 @@ export function Rail({ view }: { view: ViewId }) {
             key={v}
             className="rail-item"
             href={`#${v}`}
-            title={t('control.shortcut', { action: t(`nav.${v}`), key: VIEWS.indexOf(v) + 1 })}
-            aria-keyshortcuts={String(VIEWS.indexOf(v) + 1)}
+            title={keysOn ? t('control.shortcut', { action: t(`nav.${v}`), key: VIEWS.indexOf(v) + 1 }) : t(`nav.${v}`)}
+            aria-keyshortcuts={keysOn ? String(VIEWS.indexOf(v) + 1) : undefined}
             aria-label={count > 0 ? t('nav.incidents.active', { n: count }) : t(`nav.${v}`)}
             onClick={() => {
               // The current view again: back to its top, as tab bars do.

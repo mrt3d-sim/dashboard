@@ -10,6 +10,7 @@ import { readConfig, type AppConfig } from './config';
 import type { Snapshot } from './contracts/types';
 import en from './i18n/en.json';
 import id from './i18n/id.json';
+import { setShortcuts } from './controls/shortcuts';
 import { I18nProvider, type Lang } from './i18n/I18nProvider';
 import { StoreProvider } from './state/StoreProvider';
 import { makeDelta } from './state/testMessages';
@@ -242,6 +243,42 @@ describe('pause shortcut', () => {
     act(() => store.setConnection('disconnected'));
     await user.keyboard('p');
     expect(pause).not.toHaveBeenCalled();
+  });
+
+  it('the switch in Bantuan turns P and 1 to 5 off, stores it, and no control names a key that does nothing', async () => {
+    const { pause, user } = run();
+    try {
+      await user.click(screen.getByRole('button', { name: id['help.title'] }));
+      const toggle = screen.getByRole('switch', { name: id['keys.single'] });
+      expect(toggle).toBeChecked();
+      expect(toggle).toHaveAccessibleDescription(id['keys.single.hint']);
+      await user.click(toggle);
+      expect(toggle).not.toBeChecked();
+      expect(localStorage.getItem('shortcuts')).toBe('off');
+      expect(document.querySelector('[aria-keyshortcuts]')).toBeNull();
+      expect(document.querySelector('.btn .key')).toBeNull();
+      expect(screen.getByRole('link', { name: id['nav.trains'] })).toHaveAttribute('title', id['nav.trains']);
+      for (const b of screen.getAllByRole('button', { name: id['control.pause'] })) expect(b).not.toHaveAttribute('title');
+      await user.keyboard('p2');
+      expect(pause).not.toHaveBeenCalled();
+      expect(screen.getByRole('heading', { level: 1, name: id['nav.station'] })).toBeTruthy();
+      // Named keys keep working.
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await user.keyboard('{Enter}{Tab} ');
+      expect(screen.getByRole('switch')).toBeChecked();
+      expect(localStorage.getItem('shortcuts')).toBe('on');
+      await user.keyboard('p');
+      expect(pause).toHaveBeenCalledTimes(1);
+    } finally {
+      setShortcuts(true);
+    }
+  });
+
+  it.each([['off', false], ['on', true], ['nonsense', true], [null, true]])('starts from the stored value %s', async (stored, expected) => {
+    if (stored !== null) localStorage.setItem('shortcuts', stored);
+    vi.resetModules();
+    expect((await import('./controls/shortcuts')).shortcutsOn()).toBe(expected);
   });
 
   it('a failure stays over a view change until it is closed', async () => {

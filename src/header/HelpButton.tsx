@@ -1,6 +1,7 @@
 import { CircleHelp } from 'lucide-react';
 import { useCallback, useId, useRef, useState } from 'react';
 import { PAUSE_KEY, VIEW_KEYS } from '../controls/Pause';
+import { setShortcuts, useShortcutsOn } from '../controls/shortcuts';
 import { useI18n } from '../i18n/I18nProvider';
 import { useDismiss } from './Menu';
 
@@ -11,6 +12,7 @@ const focusOnOpen = (el: HTMLElement | null) => el?.focus();
 /** What the figures mean and which keys work. */
 export function HelpButton() {
   const { t } = useI18n();
+  const keysOn = useShortcutsOn();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -48,8 +50,15 @@ export function HelpButton() {
               </div>
             ))}
           </dl>
-          <div className="help-keys">
+          <div className="help-keys" data-off={!keysOn}>
             <h3 className="control-subhead">{t('help.keys')}</h3>
+            <button type="button" role="switch" className="switch" aria-checked={keysOn} aria-describedby={`${id}-single`} onClick={() => setShortcuts(!keysOn)}>
+              {t('keys.single')}
+              <span className="switch-track" aria-hidden="true" />
+            </button>
+            <p id={`${id}-single`} className="switch-hint">
+              {t('keys.single.hint')}
+            </p>
             <p>
               <kbd className="key">{PAUSE_KEY}</kbd> {t('help.key.pause')}
             </p>

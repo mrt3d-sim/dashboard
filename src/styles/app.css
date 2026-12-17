@@ -423,7 +423,6 @@ input {
 }
 
 .help-keys {
-  display: none;
   margin-top: var(--space-3);
   padding-top: var(--space-3);
   border-top: var(--hairline) solid var(--grid);
@@ -433,10 +432,68 @@ input {
   margin: var(--space-2) 0 0;
 }
 
+/* Shown on every width: the keys also work in a narrow or zoomed window. */
 .help-keys .key {
+  display: inline-block;
   min-width: 36px;
   margin-right: var(--space-1);
   text-align: center;
+}
+
+.help-keys[data-off='true'] .key {
+  border-style: dashed;
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.switch-track {
+  flex: none;
+  width: 36px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 3px;
+  border: 1px solid var(--border-control);
+  border-radius: 10px;
+}
+
+.switch-track::before {
+  content: '';
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--border-control);
+  transition: transform var(--dur-fast) var(--ease-enter);
+}
+
+[aria-checked='true'] > .switch-track {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+[aria-checked='true'] > .switch-track::before {
+  background: var(--on-accent);
+  transform: translateX(16px);
+}
+
+.help-keys .switch-hint {
+  margin: 0;
+  color: var(--text-muted);
 }
 
 .alerts-head {
@@ -1735,10 +1792,6 @@ p.control-hint {
 @media (pointer: fine) and (width >= 600px) {
   .key {
     display: inline-block;
-  }
-
-  .help-keys {
-    display: block;
   }
 }
 

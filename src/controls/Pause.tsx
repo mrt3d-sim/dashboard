@@ -4,6 +4,7 @@ import { useControlsOff } from '../header/mode';
 import { useI18n, type Translate } from '../i18n/I18nProvider';
 import { VIEWS } from '../nav/views';
 import { useStation } from '../state/StoreProvider';
+import { shortcutsOn, useShortcutsOn } from './shortcuts';
 import { useControl, type ControlGroup } from './useControl';
 
 export const PAUSE_KEY = 'P';
@@ -25,31 +26,34 @@ function usePause(group: ControlGroup) {
 export function PauseButton({ group, primary = false }: { group: ControlGroup; primary?: boolean }) {
   const { t } = useI18n();
   const { label, pending, enabled, toggle } = usePause(group);
+  const keysOn = useShortcutsOn();
   return (
     <button
       type="button"
       className={primary ? 'btn btn-primary' : 'btn'}
-      title={t('control.shortcut', { action: t(label), key: PAUSE_KEY })}
-      aria-keyshortcuts={PAUSE_KEY}
+      title={keysOn ? t('control.shortcut', { action: t(label), key: PAUSE_KEY }) : undefined}
+      aria-keyshortcuts={keysOn ? PAUSE_KEY : undefined}
       disabled={!enabled}
       aria-disabled={pending || undefined}
       onClick={toggle}
     >
       {t(label)}
-      <kbd className="key" aria-hidden="true">
-        {PAUSE_KEY}
-      </kbd>
+      {keysOn ? (
+        <kbd className="key" aria-hidden="true">
+          {PAUSE_KEY}
+        </kbd>
+      ) : null}
     </button>
   );
 }
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || el.closest('input, select, textarea, [role=menu]') !== null);
 
-/** `P` pauses and resumes, `1` to `5` open a view; never while typing or in a menu, held down, or as part of a browser shortcut. */
+/** `P` pauses and resumes, `1` to `5` open a view; never with single-key shortcuts off (WCAG 2.1.4), while typing or in a menu, held down, or as part of a browser shortcut. */
 export function Shortcuts() {
   const { enabled, toggle } = usePause('shortcut');
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+    if (!shortcutsOn() || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
     // On the speed control a digit reads as a speed, not as a view.
     const view = (e.target as Element).closest?.('[role=radiogroup]') ? undefined : VIEWS[Number(e.key) - 1];
     if (view) location.hash = view;

@@ -234,5 +234,7 @@
   "help.train.body": "A train number used only in this simulation.",
   "help.keys": "Shortcuts",
   "help.key.pause": "Pause or resume the simulation",
-  "help.key.views": "Open Station through Controls"
+  "help.key.views": "Open Station through Controls",
+  "keys.single": "Single-key shortcuts",
+  "keys.single.hint": "Letters, digits and punctuation. Esc, Tab, arrows and Enter always work."
 }

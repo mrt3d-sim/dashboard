@@ -234,5 +234,7 @@
   "help.train.body": "Nomor kereta di simulasi ini saja.",
   "help.keys": "Pintasan",
   "help.key.pause": "Jeda atau lanjutkan simulasi",
-  "help.key.views": "Buka Stasiun sampai Kontrol"
+  "help.key.views": "Buka Stasiun sampai Kontrol",
+  "keys.single": "Pintasan satu tombol",
+  "keys.single.hint": "Huruf, angka, dan tanda baca. Esc, Tab, panah, dan Enter selalu berfungsi."
 }
