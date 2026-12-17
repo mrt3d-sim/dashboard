@@ -200,6 +200,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/control/realtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return to real time
+         * @description Leaves every demo mode: the simulated clock follows the current WIB time again at 1x, unpaused, with the day type of the current date (see `ClockMode`). Incidents and alerts are cleared, the seed is kept. Accepted without effect when already in real time.
+         */
+        post: operations["returnToRealtime"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/control/day-type": {
         parameters: {
             query?: never;
@@ -228,7 +248,7 @@ export interface paths {
         put?: never;
         /**
          * Inject a simulated incident
-         * @description Injects a facility outage (SIM-16) or a train delay (SIM-17). The ack carries the new `incident_id`.
+         * @description Injects a facility outage (SIM-16) or a train delay (SIM-17). The ack carries the new `incident_id`. A delay that would push any departure past 23:59:59 is rejected with 422 `delay_past_service_end` and changes nothing (decision 112).
          */
         post: operations["injectIncident"];
         delete?: never;
@@ -296,6 +316,11 @@ export interface components {
          * @enum {string}
          */
         DayType: "weekday" | "weekend_holiday";
+        /**
+         * @description What drives the simulated clock. `realtime`: `sim_time` follows the simulator host's current time in WIB (Asia/Jakarta, whatever the host timezone), `multiplier` is 1, `paused` is false and `day_type` comes from the date; outside operating hours the station is closed (no trains, no `next_departure`). `simulated`: a demo run, entered from `realtime` by `pause`, `jump`, `set_day_type`, `reset` or a `set_speed` above 1, and left only by `return_to_realtime` (`resume` or 1x alone do not return). `recording`: a recorded stream; no control applies. Pause is not a mode: read `paused`.
+         * @enum {string}
+         */
+        ClockMode: "realtime" | "simulated" | "recording";
         /** @description Platform track number (SIM-09). */
         Track: number;
         /** @description Simulation speed multiplier (SIM-02). */
@@ -340,12 +365,12 @@ export interface components {
         /** @enum {string} */
         IncidentType: "facility_out_of_service" | "train_delay";
         /**
-         * @description Stable error / reject reason key (API-07, API-08, API-11, SIM-22).
+         * @description Stable error / reject reason key (API-07, API-08, API-11, SIM-22). Keys may be added in any version; clients show a generic rejection for a key they do not know.
          * @enum {string}
          */
-        ReasonKey: "invalid_request" | "not_found" | "state_unavailable" | "replay_mode" | "simulator_timeout" | "broker_unavailable" | "internal_error" | "speed_out_of_range" | "time_out_of_range" | "unknown_facility" | "unknown_train" | "unknown_incident" | "incident_already_active" | "no_upcoming_departure";
+        ReasonKey: "invalid_request" | "not_found" | "state_unavailable" | "replay_mode" | "simulator_timeout" | "broker_unavailable" | "internal_error" | "speed_out_of_range" | "time_out_of_range" | "unknown_facility" | "unknown_train" | "unknown_incident" | "incident_already_active" | "no_upcoming_departure" | "delay_past_service_end";
         /** @enum {string} */
-        CommandName: "set_speed" | "pause" | "resume" | "jump" | "set_day_type" | "inject_incident" | "clear_incident" | "reset";
+        CommandName: "set_speed" | "pause" | "resume" | "jump" | "set_day_type" | "inject_incident" | "clear_incident" | "reset" | "return_to_realtime";
         /**
          * Format: uuid
          * @description Command correlation id; equals the AMQP `correlation_id` property.
@@ -415,6 +440,8 @@ export interface components {
             multiplier: components["schemas"]["Multiplier"];
             paused: boolean;
             seed: components["schemas"]["Seed"];
+            /** @description Absent from producers older than contract 0.1.1; read absent as `simulated`, or as `recording` when the client itself replays a fixture. */
+            mode?: components["schemas"]["ClockMode"];
         };
         /** @description Full simulated station state. Always the first stream message (API-02, NFR-04). */
         Snapshot: {
@@ -549,8 +576,17 @@ export interface components {
             time: components["schemas"]["JumpTime"];
             multiplier: components["schemas"]["Multiplier"];
         };
+        /** @description Leave every demo mode and follow the current WIB time again (see `ClockMode`). */
+        ReturnToRealtimeCommand: {
+            correlation_id: components["schemas"]["CorrelationId"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "return_to_realtime";
+        };
         /** @description Simulator command (RabbitMQ message body). */
-        Command: components["schemas"]["SetSpeedCommand"] | components["schemas"]["PauseCommand"] | components["schemas"]["ResumeCommand"] | components["schemas"]["JumpCommand"] | components["schemas"]["SetDayTypeCommand"] | components["schemas"]["InjectIncidentCommand"] | components["schemas"]["ClearIncidentCommand"] | components["schemas"]["ResetCommand"];
+        Command: components["schemas"]["SetSpeedCommand"] | components["schemas"]["PauseCommand"] | components["schemas"]["ResumeCommand"] | components["schemas"]["JumpCommand"] | components["schemas"]["SetDayTypeCommand"] | components["schemas"]["InjectIncidentCommand"] | components["schemas"]["ClearIncidentCommand"] | components["schemas"]["ResetCommand"] | components["schemas"]["ReturnToRealtimeCommand"];
         CommandAck: {
             correlation_id: components["schemas"]["CorrelationId"];
             /** @enum {string} */
@@ -1278,6 +1314,37 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            409: components["responses"]["ReplayMode"];
+            422: components["responses"]["Rejected"];
+            503: components["responses"]["Unavailable"];
+            504: components["responses"]["Timeout"];
+        };
+    };
+    returnToRealtime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Simulator acknowledged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "ack",
+                     *       "command": "return_to_realtime",
+                     *       "correlation_id": "4d5e6f70-8192-4a3b-8c4d-5e6f708192a3"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ControlResult"];
+                };
+            };
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
             503: components["responses"]["Unavailable"];

@@ -59,6 +59,7 @@
   "reason.unknown_incident": "Unknown incident",
   "reason.incident_already_active": "Incident already active",
   "reason.no_upcoming_departure": "No upcoming departure",
+  "reason.delay_past_service_end": "Delay runs past the end of service",
   "control.ack": "Accepted",
   "control.unreachable": "API unreachable",
   "control.timeout": "No response from simulator",

@@ -59,6 +59,7 @@
   "reason.unknown_incident": "Insiden tidak dikenal",
   "reason.incident_already_active": "Insiden sudah aktif",
   "reason.no_upcoming_departure": "Tidak ada keberangkatan berikutnya",
+  "reason.delay_past_service_end": "Keterlambatan melewati akhir jam operasional",
   "control.ack": "Diterima",
   "control.unreachable": "API tidak terjangkau",
   "control.timeout": "Tidak ada respons dari simulator",
