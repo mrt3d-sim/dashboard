@@ -53,6 +53,10 @@ later phases.
 - Shortcuts on every view, except while typing: `P` pauses and resumes, `1` to `5` open the views (also under Bantuan).
   "Pintasan satu tombol" / "Single-key shortcuts" there turns them off (WCAG 2.1.4); stored in `localStorage` as
   `shortcuts` = `on` | `off`, like the viewer's.
+- While an incident is active, jump, day type and return to real time take a second press in the same button ("Tekan
+  lagi" / "Press again"), because each rebuilds the day and clears incidents. Esc or any other control calls it off.
+- "Lihat di 3D" on an alert, and on the row it leads to, opens `<VITE_VIEWER_URL>/?focus=<facility id | train id>` in a
+  new tab. A crowded platform has no focus id, so its alert has no such link.
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`; live:
   `LIVE_API=1 pnpm exec playwright test --project live-api` (stack must be up).
 
