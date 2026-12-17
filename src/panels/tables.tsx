@@ -2,6 +2,7 @@ import { CircleCheck, OctagonX, TimerReset } from 'lucide-react';
 import { useState } from 'react';
 import { CROWD_ICON, CROWD_TONE, CrowdMeter } from '../components/CrowdMeter';
 import { DataTable, type Column } from '../components/DataTable';
+import { Show3D } from '../components/Show3D';
 import { StatusBadge } from '../components/StatusBadge';
 import { Tabs } from '../components/Tabs';
 import { TrackName } from '../components/TrackName';
@@ -93,6 +94,7 @@ export function TrainTable() {
           columns={columns}
           rows={[...trains].sort((a, b) => a.scheduled_departure.localeCompare(b.scheduled_departure))}
           rowId={id}
+          action={(tr) => <Show3D kind="train" id={tr.id} />}
         />
       )}
     </>
@@ -134,6 +136,7 @@ export function FacilityTable() {
       columns={columns}
       rows={[...FACILITY_IDS].sort((a, b) => order(a) - order(b))}
       rowId={(id) => rowHash({ kind: 'facility', id }).slice(1)}
+      action={(id) => <Show3D kind="facility" id={id} />}
     />
   );
 }

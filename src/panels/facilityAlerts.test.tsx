@@ -10,7 +10,7 @@ import { I18nProvider, type Lang } from '../i18n/I18nProvider';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
-import type { Alert } from '../contracts/types';
+import type { Alert, Train } from '../contracts/types';
 import { ControlsProvider } from '../controls/useControl';
 import { AlertAnnouncer, AlertCenter } from './AlertCenter';
 import { FacilityTable } from './tables';
@@ -91,14 +91,43 @@ describe('FacilityTable', () => {
 });
 
 describe('AlertCenter', () => {
-  it('lists active alerts newest first, each linked to its row and to the 3D view', () => {
+  it('lists active alerts newest first, each linked to its row', () => {
     const store = setup();
     act(() => store.receive(makeDelta(101, { alerts: [outage(), mk({ id: 'alr-0006', key: 'alert.train_delayed', params: { train_id: 'TS-07', delay_minutes: '3' }, subject: { kind: 'train', id: 'TS-07' } })] })));
     expect(alerts().map((li) => li.querySelector('.alert-text a')?.getAttribute('href'))).toEqual(['#trains/TS-07', '#facilities/ESC-P2', '#station/1']);
     expect(alerts()[1]).toHaveTextContent('Eskalator 2, peron tidak beroperasi');
     expect(alerts()[1]).toHaveTextContent('Peringatan · 07.20.00');
     expect(alerts()[0]).toHaveTextContent('TS-07 terlambat 3 menit');
-    expect(screen.getByRole('link', { name: 'Lihat di 3D: Eskalator 2, peron tidak beroperasi (tab baru)' })).toHaveAttribute('href', 'http://viewer.test/');
+  });
+
+  it('opens the 3D view on the facility or the train; not for a platform or a train that is not there', () => {
+    const store = setup();
+    const late = mk({ id: 'alr-0006', key: 'alert.train_delayed', params: { train_id: 'TS-07', delay_minutes: '3' }, subject: { kind: 'train', id: 'TS-07' }, incident_id: 'inc-0002' });
+    act(() => store.receive(makeDelta(101, { alerts: [outage(), late] })));
+    const links = () => screen.queryAllByRole('link', { name: /^Lihat di 3D/ }).map((a) => [a.getAttribute('aria-label'), a.getAttribute('href'), a.getAttribute('target')]);
+    const facility = ['Lihat di 3D: Eskalator 2, peron (tab baru)', 'http://viewer.test/?focus=ESC-P2', '_blank'];
+    expect(links()).toEqual([facility]);
+    const train: Train = { id: 'TS-07', state: 'boarding', track: 1, load: 0.4, delay_s: 180, position_m: 0, scheduled_departure: '07:14:10' };
+    act(() => store.receive(makeDelta(102, { trains: [train] })));
+    expect(links()).toEqual([['Lihat di 3D: TS-07 (tab baru)', 'http://viewer.test/?focus=TS-07', '_blank'], facility]);
+    act(() => store.receive(makeDelta(103, { trains_removed: ['TS-07'] })));
+    expect(links()).toEqual([facility]);
+  });
+
+  it('the row an alert leads to offers the 3D view too, and only that row', () => {
+    setup();
+    act(() => {
+      location.hash = '#facilities/ESC-P2';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    const link = screen.getByRole('link', { name: 'Lihat di 3D: Eskalator 2, peron (tab baru)' });
+    expect(link).toHaveAttribute('href', 'http://viewer.test/?focus=ESC-P2');
+    expect(link.closest('tr')!.previousElementSibling).toHaveAttribute('aria-current', 'true');
+    act(() => {
+      location.hash = '';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(screen.queryByRole('link', { name: /^Lihat di 3D/ })).toBeNull();
   });
 
   it('clears an incident from its alert; a crowded platform has none to clear', async () => {

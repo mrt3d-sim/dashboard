@@ -196,7 +196,7 @@
   "chart.col.act_dep": "Berangkat aktual",
   "alert.open_row": "Buka barisnya di tabel",
   "alert.show3d": "Lihat di 3D",
-  "alert.show3d.label": "Lihat di 3D: {alert} (tab baru)",
+  "alert.show3d.label": "Lihat di 3D: {name} (tab baru)",
   "alerts.past": "Riwayat sebelum jam diubah",
   "control.retry": "Coba lagi",
   "control.dismiss": "Tutup pesan",

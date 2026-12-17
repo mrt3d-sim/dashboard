@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { useRowTarget } from '../nav/views';
 
@@ -13,13 +13,14 @@ export interface Column<R> {
 
 /**
  * Table whose header buttons sort ascending, descending, then back to the given order. The row the URL hash names
- * (`trains/TS-12`) is marked, scrolled to and focused.
+ * (`trains/TS-12`) is marked, scrolled to and focused, with its `action` in a line of its own below it.
  */
-export function DataTable<R>({ caption, columns, rows, rowId }: {
+export function DataTable<R>({ caption, columns, rows, rowId, action }: {
   caption: string;
   columns: readonly Column<R>[];
   rows: readonly R[];
   rowId: (row: R) => string;
+  action?: (row: R) => ReactNode;
 }) {
   const { t } = useI18n();
   const target = useRowTarget();
@@ -68,19 +69,26 @@ export function DataTable<R>({ caption, columns, rows, rowId }: {
           const id = rowId(r);
           const current = id === target;
           return (
-            <tr key={id} id={id} tabIndex={current ? -1 : undefined} aria-current={current || undefined}>
-              {columns.map((c, i) =>
-                i === 0 ? (
-                  <th key={c.label} scope="row">
-                    {c.cell(r)}
-                  </th>
-                ) : (
-                  <td key={c.label} className={c.num ? 'num' : undefined}>
-                    {c.cell(r)}
-                  </td>
-                ),
-              )}
-            </tr>
+            <Fragment key={id}>
+              <tr id={id} tabIndex={current ? -1 : undefined} aria-current={current || undefined}>
+                {columns.map((c, i) =>
+                  i === 0 ? (
+                    <th key={c.label} scope="row">
+                      {c.cell(r)}
+                    </th>
+                  ) : (
+                    <td key={c.label} className={c.num ? 'num' : undefined}>
+                      {c.cell(r)}
+                    </td>
+                  ),
+                )}
+              </tr>
+              {current && action ? (
+                <tr className="row-action">
+                  <td colSpan={columns.length}>{action(r)}</td>
+                </tr>
+              ) : null}
+            </Fragment>
           );
         })}
       </tbody>

@@ -196,7 +196,7 @@
   "chart.col.act_dep": "Departure, actual",
   "alert.open_row": "Open its row in the table",
   "alert.show3d": "Show in 3D",
-  "alert.show3d.label": "Show in 3D: {alert} (new tab)",
+  "alert.show3d.label": "Show in 3D: {name} (new tab)",
   "alerts.past": "History before the clock changed",
   "control.retry": "Try again",
   "control.dismiss": "Close message",

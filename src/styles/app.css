@@ -1454,6 +1454,12 @@ a.btn {
   outline-offset: -2px;
 }
 
+/* Belongs to the marked row above it. */
+.data-table .row-action td {
+  padding: 0 var(--space-2) var(--space-2);
+  background: var(--accent-soft);
+}
+
 .table-note {
   margin: var(--space-2) 0 0;
   color: var(--text-muted);

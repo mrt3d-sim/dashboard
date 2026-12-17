@@ -36,3 +36,10 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
     mockRate: parseMockRate(search),
   };
 }
+
+/** Opens the viewer on one facility or train: the public contract is `<viewerUrl>/?focus=<id>` (viewer README "Deep link"). */
+export function focusUrl(viewerUrl: string, id: string): string {
+  const url = new URL(viewerUrl, location.href);
+  url.searchParams.set('focus', id);
+  return url.href;
+}

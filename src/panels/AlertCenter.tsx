@@ -1,6 +1,7 @@
-import { CircleCheck, ExternalLink, Info, OctagonAlert, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { CircleCheck, Info, OctagonAlert, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useAppContext } from '../AppContext';
+import { Show3D } from '../components/Show3D';
 import { StatusBadge } from '../components/StatusBadge';
 import { Tabs } from '../components/Tabs';
 import type { Alert, Severity } from '../contracts/types';
@@ -27,7 +28,7 @@ function AlertRow({ entry: { alert, cleared, past }, list, onNavigate }: {
   onNavigate?: (() => void) | undefined;
 }) {
   const { t, lang } = useI18n();
-  const { config, client } = useAppContext();
+  const { client } = useAppContext();
   const off = useControlsOff() !== null;
   const { run, pending } = useControl('clear');
   const Icon = SEVERITY_ICON[alert.severity];
@@ -35,6 +36,9 @@ function AlertRow({ entry: { alert, cleared, past }, list, onNavigate }: {
   const from = formatHm(alert.raised_at, lang, true);
   const time = alert.cleared_at ? `${from}–${formatHm(alert.cleared_at, lang, true)}` : from;
   const incident = alert.incident_id;
+  const { kind, id } = alert.subject;
+  /** The viewer can focus a facility, or a train that is there; a platform has no focus id. */
+  const in3D = useStation((s) => kind === 'facility' || (kind === 'train' && (s.station?.snapshot.trains.some((x) => x.id === id) ?? false)));
   /** The row goes with the incident: the keyboard then stays in the list. */
   const keepFocus = useCallback(
     (el: HTMLElement | null) => () => {
@@ -56,12 +60,9 @@ function AlertRow({ entry: { alert, cleared, past }, list, onNavigate }: {
           )}
         </p>
         <p className="alert-meta">{t('alert.meta', { severity: t(`severity.${alert.severity}`), t: time })}</p>
-        {cleared ? null : (
+        {cleared || !(in3D || incident) ? null : (
           <div className="alert-actions">
-            <a className="btn" href={config.viewerUrl} target="_blank" rel="noopener noreferrer" aria-label={t('alert.show3d.label', { alert: text })}>
-              {t('alert.show3d')}
-              <ExternalLink size={14} aria-hidden="true" />
-            </a>
+            {in3D && kind !== 'platform' ? <Show3D kind={kind} id={id} /> : null}
             {incident ? (
               <button
                 ref={keepFocus}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readConfig } from './config';
+import { focusUrl, readConfig } from './config';
 
 describe('readConfig', () => {
   it('returns defaults for empty env', () => {
@@ -41,5 +41,16 @@ describe('readConfig', () => {
     expect(readConfig({}, '?mockRate=-1').mockRate).toBe(1);
     expect(readConfig({}, '?mockRate=abc').mockRate).toBe(1);
     expect(readConfig({}, '?mockRate=0').mockRate).toBe(1);
+  });
+});
+
+describe('focusUrl', () => {
+  it.each([
+    ['http://localhost:5174', 'ESC-P2', 'http://localhost:5174/?focus=ESC-P2'],
+    ['http://h/viewer/', 'TS-11', 'http://h/viewer/?focus=TS-11'],
+    ['http://h/v?mockRate=10&focus=LFT-1#x', 'TS-11', 'http://h/v?mockRate=10&focus=TS-11#x'],
+    ['http://h/', 'A&b=1 #', 'http://h/?focus=A%26b%3D1+%23'],
+  ])('%s with %s', (viewer, id, want) => {
+    expect(focusUrl(viewer, id)).toBe(want);
   });
 });
