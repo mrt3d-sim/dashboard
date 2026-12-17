@@ -236,5 +236,8 @@
   "help.key.pause": "Pause or resume the simulation",
   "help.key.views": "Open Station through Controls",
   "keys.single": "Single-key shortcuts",
-  "keys.single.hint": "Letters, digits and punctuation. Esc, Tab, arrows and Enter always work."
+  "keys.single.hint": "Letters, digits and punctuation. Esc, Tab, arrows and Enter always work.",
+  "control.confirm": "Press again",
+  "control.confirm.effect": "{action} will clear active incidents.",
+  "control.confirm.cancel": "Esc to cancel."
 }

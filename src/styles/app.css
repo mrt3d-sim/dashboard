@@ -1455,6 +1455,10 @@ a.btn {
 }
 
 /* Belongs to the marked row above it. */
+.data-table tr:has(+ .row-action) > * {
+  border-bottom: 0;
+}
+
 .data-table .row-action td {
   padding: 0 var(--space-2) var(--space-2);
   background: var(--accent-soft);
@@ -1798,6 +1802,80 @@ p.control-hint {
 @media (pointer: fine) and (width >= 600px) {
   .key {
     display: inline-block;
+  }
+}
+
+/* One more press clears incidents: the button says so, in the space it already had. */
+:is(.btn, .pill)[data-armed] {
+  background: var(--warn-tint);
+  color: var(--warn-text);
+}
+
+.btn[data-armed] {
+  border-color: var(--warn-signal);
+}
+
+.pill[data-armed] {
+  box-shadow: inset 0 0 0 1px var(--warn-signal);
+}
+
+/* The token pair keeps its contrast: the hover shows on the edge only. */
+.btn[data-armed]:hover:not(:disabled, [aria-disabled='true']),
+.pill[data-armed]:hover:not(:disabled, [aria-checked='true']) {
+  background: var(--warn-tint);
+  border-color: var(--warn-text);
+}
+
+.pill[data-armed]:hover {
+  box-shadow: inset 0 0 0 1px var(--warn-text);
+}
+
+/* Both states share one cell, so switching between them moves nothing. */
+.confirm-label {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.confirm-slot {
+  display: grid;
+  flex-basis: 100%;
+}
+
+:is(.confirm-label, .confirm-slot) > * {
+  grid-area: 1 / 1;
+}
+
+:is(.confirm-label, .confirm-slot) > [aria-hidden] {
+  visibility: hidden;
+}
+
+.confirm-note {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  color: var(--warn-text);
+  font-size: var(--text-sm);
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.confirm-note > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.confirm-note > span {
+  text-wrap: balance;
+}
+
+.confirm-esc {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+@media not ((pointer: fine) and (width >= 600px)) {
+  .confirm-esc {
+    display: none;
   }
 }
 

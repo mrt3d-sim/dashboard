@@ -236,5 +236,8 @@
   "help.key.pause": "Jeda atau lanjutkan simulasi",
   "help.key.views": "Buka Stasiun sampai Kontrol",
   "keys.single": "Pintasan satu tombol",
-  "keys.single.hint": "Huruf, angka, dan tanda baca. Esc, Tab, panah, dan Enter selalu berfungsi."
+  "keys.single.hint": "Huruf, angka, dan tanda baca. Esc, Tab, panah, dan Enter selalu berfungsi.",
+  "control.confirm": "Tekan lagi",
+  "control.confirm.effect": "{action} akan menghapus insiden aktif.",
+  "control.confirm.cancel": "Esc untuk batal."
 }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import type { ControlOutcome } from '../api/client';
 import { useControlsOff } from '../header/mode';
 import { useI18n, type Translate } from '../i18n/I18nProvider';
+import { useStation } from '../state/StoreProvider';
 import { useControl, type ControlGroup } from './useControl';
 
 const LOOK: Record<ControlOutcome['kind'], { tone: string; icon: LucideIcon }> = {
@@ -33,8 +34,10 @@ export function ControlResult({ group }: { group: ControlGroup }) {
   const outcome = entry?.outcome ?? null;
   const look = outcome ? LOOK[outcome.kind] : null;
   const failed = outcome !== null && outcome.kind !== 'ack';
-  // A refusal for a reason (already active, out of range) would only be refused again.
-  const again = pending ? entry!.retried : failed && (outcome.kind !== 'reject' || outcome.reason === 'internal_error');
+  const incident = useStation((s) => (s.station?.snapshot.incidents.length ?? 0) > 0);
+  // A refusal for a reason (already active, out of range) would only be refused again. While an incident is active a
+  // command that clears it goes through its own button, which asks first (decision 115).
+  const again = pending ? entry!.retried : failed && !(entry!.rebuilds && incident) && (outcome.kind !== 'reject' || outcome.reason === 'internal_error');
   const from = useRef<Element | null>(null);
   useEffect(() => {
     if (entry) from.current = entry.from;

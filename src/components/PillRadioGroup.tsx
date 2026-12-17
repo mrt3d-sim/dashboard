@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import type { KeyboardEvent } from 'react';
+import { ConfirmLabel } from '../controls/Confirm';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 
 export interface PillOption<T extends string | number> {
@@ -13,12 +14,15 @@ export function PillRadioGroup<T extends string | number>({
   value,
   onChange,
   disabled = false,
+  confirm,
 }: {
   labelKey: MessageKey;
   options: PillOption<T>[];
   value: T | undefined;
-  onChange: (v: T) => void;
+  onChange: (v: T, pressed: HTMLElement) => void;
   disabled?: boolean;
+  /** For a choice that can take a second press: the option waiting for it, or null. */
+  confirm?: T | null;
 }) {
   const { t } = useI18n();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -48,10 +52,12 @@ export function PillRadioGroup<T extends string | number>({
           aria-checked={i === selectedIndex}
           tabIndex={i === tabbable ? 0 : -1}
           disabled={disabled}
-          onClick={() => onChange(o.value)}
+          onClick={(e) => onChange(o.value, e.currentTarget)}
           className="pill"
+          data-armed={o.value === confirm || undefined}
+          aria-label={o.value === confirm ? `${t('control.confirm')}: ${o.label}` : undefined}
         >
-          {o.label}
+          {confirm === undefined ? o.label : <ConfirmLabel armed={o.value === confirm}>{o.label}</ConfirmLabel>}
         </button>
       ))}
     </div>

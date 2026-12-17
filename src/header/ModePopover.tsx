@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useAppContext } from '../AppContext';
+import { ConfirmLabel, ConfirmNote, useConfirm } from '../controls/Confirm';
 import { ControlResult } from '../controls/ControlResult';
 import { PauseButton } from '../controls/Pause';
 import { useControl } from '../controls/useControl';
@@ -60,20 +61,35 @@ function ReturnAction({ done }: { done: boolean }) {
   const { t } = useI18n();
   const { client } = useAppContext();
   const { keepFocus } = useModePopover();
-  const { run, pending } = useControl('realtime');
+  const { rebuild, pending } = useControl('realtime');
+  const { armed, press } = useConfirm();
+  const confirming = armed !== null && !done;
   return (
     <div className="mode-return">
       <PauseButton group="realtime" />
       {done ? null : (
-        <button ref={keepFocus} type="button" className="btn" aria-describedby="return-effect" aria-disabled={pending || undefined} onClick={() => run((tr) => tr('control.realtime'), () => client.returnToRealtime())}>
-          {t('control.realtime')}
+        <button
+          ref={keepFocus}
+          type="button"
+          className="btn"
+          aria-describedby="return-effect"
+          aria-disabled={pending || undefined}
+          data-armed={confirming || undefined}
+          aria-label={confirming ? `${t('control.confirm')}: ${t('control.realtime')}` : undefined}
+          onClick={(e) => {
+            if (!pending) press('realtime', e.currentTarget, () => rebuild((tr) => tr('control.realtime'), () => client.returnToRealtime()));
+          }}
+        >
+          <ConfirmLabel armed={confirming}>{t('control.realtime')}</ConfirmLabel>
         </button>
       )}
       <ControlResult group="realtime" />
       {done ? null : (
-        <span id="return-effect" className="control-hint">
-          {t('control.realtime.effect')}
-        </span>
+        <ConfirmNote action={confirming ? t('control.realtime') : null}>
+          <span id="return-effect" className="control-hint">
+            {t('control.realtime.effect')}
+          </span>
+        </ConfirmNote>
       )}
     </div>
   );

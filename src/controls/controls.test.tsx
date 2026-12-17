@@ -10,6 +10,7 @@ import type { Clock, FacilityId, Incident, Train } from '../contracts/types';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
+import { CONFIRM_GAP_MS } from './Confirm';
 import { ControlsPanel } from './ControlsPanel';
 import { delayTarget } from './delayTarget';
 import { IncidentControls } from './IncidentControls';
@@ -147,7 +148,7 @@ describe('TimeControls', () => {
   it('keyboard: tab reaches speed group, arrows move focus, Enter sends the choice once', async () => {
     const { client, user } = setup();
     const checked = screen.getByRole('radio', { name: '10×' });
-    for (let i = 0; i < 3; i++) await user.tab();
+    for (let i = 0; i < 2; i++) await user.tab();
     expect(document.activeElement).toBe(checked);
     await user.keyboard('{ArrowRight}{ArrowRight}');
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: '60×' }));
@@ -415,6 +416,179 @@ describe('return to real time', () => {
     await user.click(screen.getByRole('button', { name: id['control.resume'] }));
     expect(client.resume).toHaveBeenCalledTimes(1);
     expect(client.returnToRealtime).not.toHaveBeenCalled();
+  });
+});
+
+describe('second press while an incident is active (decision 115)', () => {
+  const outage: Incident = { id: 'i1', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '07:00:00' };
+  const other: Incident = { id: 'i2', type: 'facility_out_of_service', facility_id: 'LFT-1', started_at: '07:00:01' };
+  const confirm = id['control.confirm'];
+  const btn = (name: string) => screen.getByRole('button', { name });
+  const note = () => Array.from(document.querySelectorAll('.confirm-note')).map((n) => n.textContent).join('');
+  const later = () => vi.advanceTimersByTime(CONFIRM_GAP_MS);
+
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['performance'] }));
+
+  const CASES = [
+    ['jump', id['control.jump.apply'], 'button', 'Lompat ke waktu 07.00', ['07:00:00']],
+    ['returnToRealtime', id['control.realtime'], 'button', 'Kembali ke waktu nyata', []],
+    ['setDayType', id['daytype.weekend_holiday'], 'radio', 'Jenis hari Akhir pekan/libur', ['weekend_holiday']],
+  ] as const;
+
+  it.each(CASES)('%s: the first press asks in the same button, the second sends once', async (method, label, role, action, args) => {
+    const { client, user } = setup({ mode: 'simulated', incidents: [outage] });
+    const control = screen.getByRole(role, { name: label });
+    await user.click(control);
+    expect(client[method]).not.toHaveBeenCalled();
+    expect(control).toHaveAccessibleName(`${confirm}: ${label}`);
+    expect(note()).toBe(`${confirm}: ${action} akan menghapus insiden aktif. Esc untuk batal.`);
+    expect(screen.getAllByRole('status').some((s) => s.textContent === note())).toBe(true);
+    later();
+    await user.click(control);
+    expect(client[method].mock.calls).toEqual([args]);
+    expect(control).toHaveAccessibleName(label);
+    expect(note()).toBe('');
+  });
+
+  it.each(CASES)('%s: acts at once without an incident, also beside a crowded platform', async (method, label, role) => {
+    const { client, user, store } = setup({ mode: 'simulated' });
+    act(() => void store.receive(makeDelta(101, { alerts: [{ id: 'a1', key: 'alert.platform_crowded', params: { track: '1' }, severity: 'warning', raised_at: '07:00:00', subject: { kind: 'platform', id: '1' } }] })));
+    await user.click(screen.getByRole(role, { name: label }));
+    expect(client[method]).toHaveBeenCalledTimes(1);
+  });
+
+  it('pause and speed never ask', async () => {
+    const { client, user } = setup({ incidents: [outage] });
+    await user.click(btn(id['control.pause']));
+    await user.click(screen.getByRole('radio', { name: '60×' }));
+    expect(client.pause).toHaveBeenCalledTimes(1);
+    expect(client.setSpeed).toHaveBeenCalledTimes(1);
+  });
+
+  it('a double click, however often repeated, does not confirm', async () => {
+    const { client, user } = setup({ incidents: [outage] });
+    await user.dblClick(btn(id['control.jump.apply']));
+    vi.advanceTimersByTime(CONFIRM_GAP_MS - 1);
+    await user.click(btn(`${confirm}: ${id['control.jump.apply']}`));
+    expect(client.jump).not.toHaveBeenCalled();
+    later();
+    await user.click(btn(`${confirm}: ${id['control.jump.apply']}`));
+    expect(client.jump).toHaveBeenCalledTimes(1);
+  });
+
+  it('keyboard: Enter asks and confirms, held down it does not; Esc calls it off and keeps the focus', async () => {
+    const { client, user } = setup({ mode: 'simulated', incidents: [outage] });
+    const back = btn(id['control.realtime']);
+    back.focus();
+    await user.keyboard('{Enter}');
+    later();
+    // Held: the browser presses the button again unless the key event is cancelled.
+    expect(fireEvent.keyDown(back, { key: 'Enter', repeat: true })).toBe(false);
+    await user.keyboard('{Escape}');
+    expect(back).toHaveAccessibleName(id['control.realtime']);
+    expect(back).toHaveFocus();
+    expect(note()).toBe('');
+    later();
+    await user.keyboard('{Enter}');
+    expect(client.returnToRealtime).not.toHaveBeenCalled();
+    later();
+    await user.keyboard('{Enter}');
+    expect(client.returnToRealtime).toHaveBeenCalledTimes(1);
+  });
+
+  it('keyboard: Enter in the time field asks and confirms too', async () => {
+    const { client, user } = setup({ incidents: [outage] });
+    const field = screen.getByLabelText(id['control.jump']);
+    field.focus();
+    await user.keyboard('{Enter}');
+    expect(client.jump).not.toHaveBeenCalled();
+    later();
+    await user.keyboard('{Enter}');
+    expect(client.jump).toHaveBeenCalledTimes(1);
+  });
+
+  it('another control, pressed or focused, calls it off', async () => {
+    const { client, user } = setup({ mode: 'simulated', incidents: [outage] });
+    await user.click(btn(id['control.realtime']));
+    later();
+    await user.click(btn(id['control.jump.apply']));
+    expect(btn(id['control.realtime'])).toBeTruthy();
+    expect(note()).toContain('Lompat ke waktu');
+    await user.tab();
+    expect(note()).toBe('');
+    later();
+    await user.click(btn(id['control.jump.apply']));
+    expect(client.jump).not.toHaveBeenCalled();
+    expect(client.returnToRealtime).not.toHaveBeenCalled();
+  });
+
+  it('a changed time calls it off; the running clock does not change the time it named', async () => {
+    const { client, user, store } = setup({ incidents: [outage] });
+    const field = screen.getByLabelText(id['control.jump']);
+    await user.click(btn(id['control.jump.apply']));
+    act(() => void store.receive(makeDelta(101, { sim_time: '07:03:00' })));
+    expect(field).toHaveValue('07:00');
+    expect(note()).toContain('07.00');
+    fireEvent.change(field, { target: { value: '08:15' } });
+    expect(note()).toBe('');
+    later();
+    await user.click(btn(id['control.jump.apply']));
+    expect(client.jump).not.toHaveBeenCalled();
+    expect(note()).toContain('08.15');
+    later();
+    await user.click(btn(`${confirm}: ${id['control.jump.apply']}`));
+    expect(client.jump.mock.calls).toEqual([['08:15:00']]);
+  });
+
+  it('the incident ending between the presses: the next press acts at once', async () => {
+    const { client, user, store } = setup({ incidents: [outage] });
+    await user.click(btn(id['control.jump.apply']));
+    act(() => void store.receive(makeDelta(101, { incidents: [{ ...outage, cleared_at: '07:00:01' }] })));
+    expect(note()).toBe('');
+    await user.click(btn(id['control.jump.apply']));
+    expect(client.jump).toHaveBeenCalledTimes(1);
+  });
+
+  it('a new incident between the presses asks again; one of two ending does not', async () => {
+    const { client, user, store } = setup({ incidents: [outage] });
+    await user.click(btn(id['control.jump.apply']));
+    later();
+    act(() => void store.receive(makeDelta(101, { incidents: [other] })));
+    expect(note()).toBe('');
+    await user.click(btn(id['control.jump.apply']));
+    expect(client.jump).not.toHaveBeenCalled();
+    later();
+    act(() => void store.receive(makeDelta(102, { incidents: [{ ...outage, cleared_at: '07:00:02' }] })));
+    await user.click(btn(`${confirm}: ${id['control.jump.apply']}`));
+    expect(client.jump).toHaveBeenCalledTimes(1);
+  });
+
+  it('a lost connection calls it off for good', async () => {
+    const { client, user, store } = setup({ incidents: [outage] });
+    await user.click(btn(id['control.jump.apply']));
+    later();
+    act(() => store.setConnection('disconnected'));
+    expect(btn(id['control.jump.apply'])).toBeDisabled();
+    expect(note()).toBe('');
+    act(() => store.setConnection('connected'));
+    await user.click(btn(id['control.jump.apply']));
+    expect(client.jump).not.toHaveBeenCalled();
+    expect(note()).not.toBe('');
+  });
+
+  it('"Coba lagi" does not skip it: gone for a failed jump while an incident is active, still there for a failed speed', async () => {
+    const { client, user, store } = setup({ client: fakeClient({ kind: 'timeout' }) });
+    const retry = () => screen.queryByRole('button', { name: id['control.retry'] });
+    await user.click(btn(id['control.jump.apply']));
+    await screen.findByText(id['control.timeout']);
+    expect(retry()).not.toBeNull();
+    act(() => void store.receive(makeDelta(101, { incidents: [outage] })));
+    expect(retry()).toBeNull();
+    expect(screen.getByText(id['control.timeout'])).toBeTruthy();
+    expect(client.jump).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('radio', { name: '60×' }));
+    await screen.findByText(id['control.timeout']);
+    expect(retry()).not.toBeNull();
   });
 });
 

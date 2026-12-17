@@ -18,11 +18,13 @@ interface Entry {
   /** What had the focus when it was sent; the focus goes back there when "Coba lagi" or the close button goes. */
   from: Element | null;
   retried: boolean;
+  /** Builds the day anew and so clears incidents (decision 115). */
+  rebuilds: boolean;
 }
 
 interface ControlsState {
   entries: Partial<Record<ControlGroup, Entry>>;
-  run(group: ControlGroup, what: What, send: Send, retryOf?: Entry): Promise<void>;
+  run(group: ControlGroup, what: What, send: Send, rebuilds: boolean, retryOf?: Entry): Promise<void>;
   dismiss(group: ControlGroup): void;
 }
 
@@ -46,11 +48,11 @@ export function ControlsProvider({ children }: { children: ReactNode }) {
   const dismiss = useCallback((group: ControlGroup) => setEntries((e) => ({ ...e, [group]: undefined })), []);
 
   const run = useCallback(
-    async (group: ControlGroup, what: What, send: Send, retryOf?: Entry) => {
+    async (group: ControlGroup, what: What, send: Send, rebuilds: boolean, retryOf?: Entry) => {
       if (busy.current.has(group)) return;
       busy.current.add(group);
       clearTimeout(timers.current.get(group));
-      const entry = { what, send, from: retryOf ? retryOf.from : document.activeElement, retried: retryOf !== undefined };
+      const entry = { what, send, from: retryOf ? retryOf.from : document.activeElement, retried: retryOf !== undefined, rebuilds };
       setEntries((e) => ({ ...without(e, what), [group]: { ...entry, outcome: null } }));
       let outcome: ControlOutcome;
       try {
@@ -77,8 +79,9 @@ export function useControl(group: ControlGroup) {
   return {
     entry,
     pending: entry?.outcome === null,
-    run: (what: What, send: Send) => void run(group, what, send),
-    retry: () => void (entry && run(group, entry.what, entry.send, entry)),
+    run: (what: What, send: Send) => void run(group, what, send, false),
+    rebuild: (what: What, send: Send) => void run(group, what, send, true),
+    retry: () => void (entry && run(group, entry.what, entry.send, entry.rebuilds, entry)),
     dismiss: () => dismiss(group),
   };
 }

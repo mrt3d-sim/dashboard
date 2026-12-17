@@ -104,6 +104,38 @@ describe('App header', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('the popover asks for a second press while an incident is active; Esc calls that off before it closes the popover', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    try {
+      const user = userEvent.setup();
+      const returnToRealtime = vi.fn(() => Promise.resolve({ kind: 'ack', result: {} as never }));
+      const store = setup({ client: { ...client, returnToRealtime } as unknown as ApiClient });
+      act(() =>
+        store.receive(
+          makeDelta(firstSnapshot.seq + 1, {
+            clock: { ...firstSnapshot.clock, mode: 'simulated' },
+            incidents: [{ id: 'i1', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '06:55:00' }],
+          }),
+        ),
+      );
+      await user.click(clockButton());
+      const pop = screen.getByRole('dialog', { name: 'Simulasi 1×' });
+      const press = () => user.click(within(pop).getByRole('button', { name: new RegExp(`${id['control.realtime']}$`) }));
+      await press();
+      expect(pop).toHaveTextContent('Kembali ke waktu nyata akan menghapus insiden aktif.');
+      await user.keyboard('{Escape}');
+      expect(pop).toBeInTheDocument();
+      expect(pop).not.toHaveTextContent('akan menghapus');
+      await press();
+      expect(returnToRealtime).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(600);
+      await press();
+      expect(returnToRealtime).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a closed station says so and disconnected data says how old it is', () => {
     const store = setup();
     act(() =>
