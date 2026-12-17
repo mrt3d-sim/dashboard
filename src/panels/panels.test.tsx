@@ -110,11 +110,15 @@ describe('TrainTable', () => {
 });
 
 describe('HeadwayPanel', () => {
-  it('shows scheduled 5′00″ and current headway', () => {
+  const figures = () => Array.from(document.querySelectorAll('.stat-block')).map((b) => b.textContent);
+  it('shows the actual and the timetabled gap of the same two trains', () => {
     setup();
-    expect(screen.getByText(id['headway.scheduled'])).toBeTruthy();
-    expect(screen.getByText('5′00″')).toBeTruthy();
-    expect(screen.getByText('0′56″')).toBeTruthy();
+    // TS-05 (07:59:00, left 07:59:04) and TS-06 (08:00:00).
+    expect(figures()).toEqual([`0′56″${id['headway.current']}`, `1′00″${id['headway.scheduled']}`]);
+  });
+  it('shows neither figure after one departure', () => {
+    setup('id', makeSnapshot(1, { recent_departures: snapshot.recent_departures.slice(-1) }));
+    expect(figures()).toEqual([`—${id['headway.current']}`, `—${id['headway.scheduled']}`]);
   });
   it('lists the last departures newest first with delay', () => {
     setup();

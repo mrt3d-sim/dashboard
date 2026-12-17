@@ -28,7 +28,6 @@ function fakeClient(outcome: ControlOutcome | Promise<ControlOutcome> = ACK) {
     returnToRealtime: vi.fn(() => Promise.resolve(outcome)),
     injectIncident: vi.fn(() => Promise.resolve(outcome)),
     clearIncident: vi.fn(() => Promise.resolve(outcome)),
-    getTimetable: vi.fn(),
   } satisfies ApiClient;
 }
 

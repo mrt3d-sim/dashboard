@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FACILITY_IDS, facilityMeta } from './facilities';
-import { currentHeadwaySeconds, scheduledHeadwaySeconds } from './headway';
-import timetable from './timetable.json';
+import type { Departure } from '../contracts/types';
+import { headway } from './headway';
 
 describe('facilityMeta', () => {
   it('maps ids', () => {
@@ -18,27 +18,25 @@ describe('facilityMeta', () => {
   });
 });
 
-describe('timetable.json', () => {
-  it('has bundled data', () => {
-    expect(timetable.weekday).toHaveLength(142);
-    expect(timetable.weekend_holiday).toHaveLength(109);
-    expect(timetable.weekday[0]).toBe('05:06:30');
-    expect(timetable.weekday.at(-1)).toBe('23:31:30');
-    expect(timetable.source).toMatch(/^https:\/\/www\.jakartamrt\.co\.id/);
-  });
-});
-
+/** BHI weekday timetable: 07:08:10, 07:14:10, 07:19:10, 07:24:10 (jakartamrt.co.id). */
 describe('headway', () => {
-  it('scheduled', () => {
-    expect(scheduledHeadwaySeconds(timetable.weekday, '08:00:00')).toBe(300);
-    expect(scheduledHeadwaySeconds(timetable.weekday, '04:00:00')).toBeNull();
-    expect(scheduledHeadwaySeconds(timetable.weekday, '23:59:00')).toBeNull();
+  const dep = (train_id: string, scheduled: string, actual = scheduled): Departure => ({ train_id, track: 1, scheduled, actual });
+
+  it('compares the last two departures, not the timetable around the clock', () => {
+    // At 07:20 the timetable around the clock says 5 min; the pair on show is 07:08:10 to 07:14:10.
+    expect(headway([dep('TS-11', '07:01:10'), dep('TS-12', '07:08:10'), dep('TS-13', '07:14:10')])).toEqual({ actual: 360, scheduled: 360 });
   });
-  it('current', () => {
-    const d = (actual: string) => ({ train_id: 'T1', track: 'A', scheduled: actual, actual }) as never;
-    expect(currentHeadwaySeconds([d('07:00:00'), d('07:08:10'), d('07:14:10')])).toBe(360);
-    expect(currentHeadwaySeconds([d('07:00:00')])).toBeNull();
-    expect(currentHeadwaySeconds([])).toBeNull();
-    expect(currentHeadwaySeconds([d('23:00:00'), d('01:00:00')])).toBeNull();
+  it('a late train widens the actual gap only, then narrows the next one', () => {
+    const late = dep('TS-13', '07:14:10', '07:17:10');
+    expect(headway([dep('TS-12', '07:08:10'), late])).toEqual({ actual: 540, scheduled: 360 });
+    expect(headway([late, dep('TS-14', '07:19:10')])).toEqual({ actual: 120, scheduled: 300 });
+  });
+  it('a train late enough to leave behind the next one keeps the gap of that pair', () => {
+    expect(headway([dep('TS-14', '07:19:10'), dep('TS-13', '07:14:10', '07:20:10')])).toEqual({ actual: 60, scheduled: 300 });
+  });
+  it('has neither figure without a pair, or with midnight between the two', () => {
+    expect(headway([])).toBeNull();
+    expect(headway([dep('TS-13', '07:14:10')])).toBeNull();
+    expect(headway([dep('TS-16', '23:31:30'), dep('TS-01', '05:06:30')])).toBeNull();
   });
 });

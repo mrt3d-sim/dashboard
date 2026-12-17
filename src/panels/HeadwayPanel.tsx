@@ -1,33 +1,25 @@
-import { useAppContext } from '../AppContext';
 import { TrackName } from '../components/TrackName';
 import { useI18n } from '../i18n/I18nProvider';
-import { currentHeadwaySeconds, scheduledHeadwaySeconds, toSeconds } from '../reference/headway';
-import { useTimetable } from '../reference/useTimetable';
+import { headway, toSeconds } from '../reference/headway';
 import { useStation } from '../state/StoreProvider';
 import { formatDuration, formatHm } from './format';
 import { LateChip } from './tables';
 
 export function HeadwayPanel() {
   const { t, lang } = useI18n();
-  const { config, client } = useAppContext();
-  const recent = useStation((s) => s.station?.snapshot.recent_departures);
-  const simTime = useStation((s) => s.station?.snapshot.sim_time);
-  const dayType = useStation((s) => s.station?.snapshot.clock.day_type);
-  const timetable = useTimetable(config, client, dayType ?? 'weekday');
-  const departures = recent ?? [];
-  const current = currentHeadwaySeconds(departures);
-  const scheduled = simTime ? scheduledHeadwaySeconds(timetable, simTime) : null;
+  const departures = useStation((s) => s.station?.snapshot.recent_departures) ?? [];
+  const gap = headway(departures);
   const latest = departures.slice(-8).reverse();
 
   return (
     <div className="headway">
       <div className="stat-row">
         <div className="stat-block">
-          <span className="stat">{formatDuration(current)}</span>
+          <span className="stat">{formatDuration(gap?.actual ?? null)}</span>
           <span className="stat-label">{t('headway.current')}</span>
         </div>
         <div className="stat-block">
-          <span className="stat">{formatDuration(scheduled)}</span>
+          <span className="stat">{formatDuration(gap?.scheduled ?? null)}</span>
           <span className="stat-label">{t('headway.scheduled')}</span>
         </div>
       </div>

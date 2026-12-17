@@ -131,13 +131,4 @@ describe('api client requests', () => {
     expect(call(b.fetchMock).init.method).toBe('DELETE');
     expect(call(b.fetchMock).init.body).toBeUndefined();
   });
-  it('getTimetable returns times; throws on non-2xx and network error', async () => {
-    const a = setup(() =>
-      json(200, { station_id: 'BHI', day_type: 'weekday', direction: 'lebak_bulus', source: 's', departures: [{ time: '05:00:00' }, { time: '05:10:00' }] }),
-    );
-    expect(await a.client.getTimetable('weekday')).toEqual(['05:00:00', '05:10:00']);
-    expect(call(a.fetchMock).url).toBe(`${BASE}/api/v1/stations/BHI/timetable?day_type=weekday`);
-    await expect(setup(() => json(404, {})).client.getTimetable('weekday')).rejects.toThrow();
-    await expect(setup(() => Promise.reject(new TypeError('x'))).client.getTimetable('weekday')).rejects.toThrow();
-  });
 });

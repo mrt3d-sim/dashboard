@@ -22,7 +22,7 @@ const firstSnapshot = JSON.parse(
   readFileSync(resolve(__dirname, '../public/mock/bhi-weekday-am-peak.ndjson'), 'utf8').split('\n')[0] ?? '',
 ) as Snapshot;
 
-const client = { getTimetable: () => new Promise<string[]>(() => {}) } as unknown as ApiClient;
+const client = {} as ApiClient;
 const baseConfig = readConfig(
   { VITE_VIEWER_URL: 'http://viewer.test/', VITE_WEB_URL: 'http://web.test/' },
   '',

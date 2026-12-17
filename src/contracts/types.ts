@@ -24,6 +24,5 @@ export type DayType = Schemas['DayType'];
 export type ControlResult = Schemas['ControlResult'];
 export type ErrorBody = Schemas['ErrorBody'];
 export type ReasonKey = Schemas['ReasonKey'];
-export type Timetable = Schemas['Timetable'];
 
 export type StreamMessage = Snapshot | Delta;

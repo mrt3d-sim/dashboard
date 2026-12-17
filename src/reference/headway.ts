@@ -5,21 +5,15 @@ export function toSeconds(time: string): number {
   return h * 3600 + m * 60 + s;
 }
 
-export function currentHeadwaySeconds(recent: Departure[]): number | null {
-  if (recent.length < 2) return null;
-  const last = recent[recent.length - 1];
-  const prev = recent[recent.length - 2];
-  if (!last || !prev) return null;
-  const diff = toSeconds(last.actual) - toSeconds(prev.actual);
-  return diff < 0 ? null : diff;
-}
-
-export function scheduledHeadwaySeconds(timetable: string[], simTime: string): number | null {
-  const now = toSeconds(simTime);
-  const nextIdx = timetable.findIndex((t) => toSeconds(t) >= now);
-  if (nextIdx < 1) return null;
-  const next = timetable[nextIdx];
-  const prev = timetable[nextIdx - 1];
-  if (next === undefined || prev === undefined) return null;
-  return toSeconds(next) - toSeconds(prev);
+/**
+ * The gap between the last two departures, as run and by the timetable: one pair for both figures (decision 116).
+ * A late train can leave after the one timetabled behind it, so the timetable gap has no sign. Null without a pair;
+ * one across midnight is two service days, not a headway.
+ */
+export function headway(recent: readonly Departure[]): { actual: number; scheduled: number } | null {
+  const [prev, last] = recent.slice(-2);
+  if (!prev || !last) return null;
+  const actual = toSeconds(last.actual) - toSeconds(prev.actual);
+  if (actual < 0) return null;
+  return { actual, scheduled: Math.abs(toSeconds(last.scheduled) - toSeconds(prev.scheduled)) };
 }

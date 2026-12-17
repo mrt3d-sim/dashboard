@@ -1,4 +1,4 @@
-import type { ControlResult, DayType, ErrorBody, IncidentSpec, ReasonKey, Timetable } from '../contracts/types';
+import type { ControlResult, DayType, ErrorBody, IncidentSpec, ReasonKey } from '../contracts/types';
 
 export type ControlOutcome =
   | { kind: 'ack'; result: ControlResult }
@@ -16,7 +16,6 @@ export interface ApiClient {
   setDayType(d: DayType): Promise<ControlOutcome>;
   injectIncident(spec: IncidentSpec): Promise<ControlOutcome>;
   clearIncident(id: string): Promise<ControlOutcome>;
-  getTimetable(d: DayType): Promise<string[]>;
 }
 
 const DEFAULT_TIMEOUT_MS = 5000;
@@ -72,11 +71,5 @@ export function createApiClient(
     setDayType: (day_type) => control('POST', '/api/v1/control/day-type', { day_type }),
     injectIncident: (spec) => control('POST', '/api/v1/control/incidents', spec),
     clearIncident: (id) => control('DELETE', `/api/v1/control/incidents/${encodeURIComponent(id)}`),
-    async getTimetable(d) {
-      const res = await fetchImpl(`${base}/api/v1/stations/BHI/timetable?day_type=${encodeURIComponent(d)}`);
-      if (!res.ok) throw new Error(`timetable request failed: ${res.status}`);
-      const body = (await res.json()) as Timetable;
-      return body.departures.map((x) => x.time);
-    },
   };
 }
