@@ -50,7 +50,7 @@ later phases.
 - Against the api: `pnpm dev` with the stack up (`make up` in `../platform`, the private companion repo `platform`, members only).
 - In the compose stack: `docker compose --profile simulator --profile api --profile dashboard up -d --build --wait`
   from `../platform`, then `make demo-reset`; dashboard on http://localhost:5173 (built by `Dockerfile`).
-- Shortcut: `P` pauses and resumes the simulation on every view, except while typing in a field.
+- Shortcuts on every view, except while typing: `P` pauses and resumes, `1` to `5` open the views (also under Bantuan).
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`; live:
   `LIVE_API=1 pnpm exec playwright test --project live-api` (stack must be up).
 
