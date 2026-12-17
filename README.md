@@ -1,7 +1,8 @@
 # dashboard
 
 2D operations panel for the MRT Jakarta 3D station simulation: headway, platform load, facility
-status, alert feed, trains, plus demo time and incident controls.
+status, alert feed, trains, plus demo time and incident controls. Views: Stasiun (overview), Kereta,
+Fasilitas, Insiden and Kontrol, each with its own address (`/#trains`, `/#controls`, ...).
 
 > Concept/demo — not an official MRT Jakarta product; data simulated.
 > Konsep/demo — bukan produk resmi MRT Jakarta; data disimulasikan.
@@ -34,7 +35,9 @@ DASH-01 to DASH-16 (see `CLAUDE.md` for the list and applicable NFRs).
 
 Phase 1 (M1.4) complete: all panels, controls, i18n (ID/EN), splash, mock mode and reconnect work,
 and the milestone was accepted live against the real `api` and simulator
-(see `docs/acceptance/2026-11-21-m1.4.md`). Station selector (DASH-13) and line panel (DASH-14) are
+(see `docs/acceptance/2026-11-21-m1.4.md`). The
+direction B redesign (light and dark theme, navigation rail, KPI cards, track-occupancy chart, one clock
+with its mode) is in since 2026-12-17. Station selector (DASH-13) and line panel (DASH-14) are
 later phases.
 
 ## Run
@@ -42,7 +45,7 @@ later phases.
 - Standalone: `pnpm install && pnpm dev:mock`, open http://localhost:5173.
 - Demo fallback: the fixture plays at 1x (55 min, first alert after ~10 min). Open
   http://localhost:5173/?mockRate=10 for 10x playback (first alert after ~1 min, full loop ~5.5 min);
-  the banner shows the playback rate when it is not 1.
+  the Controls panel shows the playback rate when it is not 1.
 - Against the api: `pnpm dev` with the stack up (`make up` in `../platform`, the private companion repo `platform`, members only).
 - In the compose stack: `docker compose --profile simulator --profile api --profile dashboard up -d --build --wait`
   from `../platform`, then `make demo-reset`; dashboard on http://localhost:5173 (built by `Dockerfile`).

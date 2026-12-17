@@ -14,7 +14,8 @@ Every view carries: "Concept/demo — not an official MRT Jakarta product; data 
 - Types generated from `../platform/contracts` (private companion repo `platform`, members only)
   with openapi-typescript, committed; CI fails on drift.
 - i18n via message catalogs, Bahasa Indonesia default with English toggle (ADR 0009).
-- Dark theme per `../platform/docs/DESIGN.md`. Dev port 5173 (ARCHITECTURE port map).
+- Light and dark theme per `../platform/docs/DESIGN.md` (direction B); tokens, logo and splash come
+  from `pnpm sync:upstream`, never hand-edited. Dev port 5173 (ARCHITECTURE port map).
 - No Go in this repo.
 
 ## Commands
