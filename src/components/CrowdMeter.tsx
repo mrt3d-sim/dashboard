@@ -2,16 +2,19 @@ import { User, Users, UsersRound, type LucideIcon } from 'lucide-react';
 import type { CrowdLevel } from '../contracts/types';
 import { useI18n } from '../i18n/I18nProvider';
 import { formatPercent } from '../panels/format';
+import type { Tone } from './StatusBadge';
 
-const ICONS: Record<CrowdLevel, LucideIcon> = {
+export const CROWD_ICON: Record<CrowdLevel, LucideIcon> = {
   normal: User,
   busy: Users,
   crowded: UsersRound,
 };
 
+export const CROWD_TONE: Record<CrowdLevel, Tone> = { normal: 'plain', busy: 'warn', crowded: 'bad' };
+
 export function CrowdMeter({ occupancy, level }: { occupancy: number; level: CrowdLevel }) {
-  const { t } = useI18n();
-  const Icon = ICONS[level];
+  const { t, lang } = useI18n();
+  const Icon = CROWD_ICON[level];
   const pct = Math.min(100, Math.max(0, Math.round(occupancy * 100)));
   return (
     <div className="crowd-meter" data-level={level}>
@@ -29,7 +32,7 @@ export function CrowdMeter({ occupancy, level }: { occupancy: number; level: Cro
       </div>
       <span className="crowd-meter-read">
         <Icon size={16} aria-hidden="true" />
-        <span className="num">{formatPercent(occupancy)}</span>
+        <span className="num">{formatPercent(occupancy, lang)}</span>
         <span aria-hidden="true">·</span>
         <span>{t(`crowd.${level}`)}</span>
       </span>

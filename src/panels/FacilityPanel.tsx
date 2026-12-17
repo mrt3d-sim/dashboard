@@ -21,7 +21,9 @@ export function FacilityPanel() {
         const sorted = [...ids.filter((i) => out.has(i)), ...ids.filter((i) => !out.has(i))];
         return (
           <div key={level} role="group" aria-labelledby={`facility-level-${level}`} className="facility-group">
-            <h3 id={`facility-level-${level}`}>{t(`level.${level}`)}</h3>
+            <h3 id={`facility-level-${level}`}>
+              {t(`level.${level}`)} <span className="num">{`${ids.filter((i) => !out.has(i)).length}/${ids.length}`}</span>
+            </h3>
             <ul className="facility-list">
               {sorted.map((id) => (
                 <li key={id} className="facility-row">
@@ -29,7 +31,7 @@ export function FacilityPanel() {
                   {out.has(id) ? (
                     <StatusBadge tone="bad" icon={OctagonX} label={t('facility.out_of_service')} />
                   ) : (
-                    <StatusBadge tone="ok" icon={CircleCheck} label={t('facility.in_service')} />
+                    <StatusBadge tone="plain" icon={CircleCheck} label={t('facility.in_service')} />
                   )}
                 </li>
               ))}

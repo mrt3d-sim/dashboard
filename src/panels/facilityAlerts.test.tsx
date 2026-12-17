@@ -103,7 +103,7 @@ describe('AlertFeed', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain('Eskalator 2, peron tidak beroperasi');
     expect(rows[0]!.textContent).toContain(id['severity.critical']);
-    expect(rows[0]!.textContent).toContain('07:20:00');
+    expect(rows[0]!.textContent).toContain('07.20.00');
     expect(rows[1]!.textContent).toContain('Peron jalur 1 padat');
     expect(rows[1]!.textContent).toContain(id['severity.warning']);
     expect(rows[1]!.querySelector('svg')).not.toBeNull();
@@ -128,7 +128,7 @@ describe('AlertFeed', () => {
     });
     const row = screen.getByText('Peron jalur 1 padat').closest('.alert-row') as HTMLElement;
     expect(within(row).getByText(id['alert.cleared'])).toBeTruthy();
-    expect(row.textContent).toContain('07:30:00');
+    expect(row.textContent).toContain('07.10.00–07.30.00');
     expect(row.className).toContain('is-cleared');
   });
 

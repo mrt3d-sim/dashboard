@@ -10,6 +10,8 @@ export interface ApiClient {
   setSpeed(multiplier: number): Promise<ControlOutcome>;
   pause(): Promise<ControlOutcome>;
   resume(): Promise<ControlOutcome>;
+  /** Leaves every demo mode (decision 111); already in real time it is an ack. */
+  returnToRealtime(): Promise<ControlOutcome>;
   jump(time: string): Promise<ControlOutcome>;
   setDayType(d: DayType): Promise<ControlOutcome>;
   injectIncident(spec: IncidentSpec): Promise<ControlOutcome>;
@@ -65,6 +67,7 @@ export function createApiClient(
     setSpeed: (multiplier) => control('POST', '/api/v1/control/speed', { multiplier }),
     pause: () => control('POST', '/api/v1/control/pause'),
     resume: () => control('POST', '/api/v1/control/resume'),
+    returnToRealtime: () => control('POST', '/api/v1/control/realtime'),
     jump: (time) => control('POST', '/api/v1/control/jump', { time }),
     setDayType: (day_type) => control('POST', '/api/v1/control/day-type', { day_type }),
     injectIncident: (spec) => control('POST', '/api/v1/control/incidents', spec),

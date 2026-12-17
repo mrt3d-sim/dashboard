@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { rootOptions } from './errors/ErrorBoundary';
@@ -27,15 +28,16 @@ const baseConfig = readConfig(
   '',
 );
 
-function setup(opts: { seeded?: boolean; lang?: Lang; config?: Partial<AppConfig> } = {}) {
+function setup(opts: { seeded?: boolean; lang?: Lang; config?: Partial<AppConfig>; client?: ApiClient } = {}) {
   const { seeded = true, lang = 'id', config = {} } = opts;
+  const api = opts.client ?? client;
   const store = createStationStore();
   if (seeded) store.receive(firstSnapshot);
   if (seeded) store.setConnection('connected');
   render(
     <I18nProvider initialLang={lang}>
       <StoreProvider store={store}>
-        <App config={{ ...baseConfig, ...config }} store={store} client={client} />
+        <App config={{ ...baseConfig, ...config }} store={store} client={api} />
       </StoreProvider>
     </I18nProvider>,
   );
@@ -45,33 +47,90 @@ function setup(opts: { seeded?: boolean; lang?: Lang; config?: Partial<AppConfig
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.setItem('splashSeen', '1');
+  location.hash = '';
+});
+
+const go = (hash: string) =>
+  act(() => {
+    location.hash = hash;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+const areas = () => Array.from(document.querySelectorAll('[data-area]')).map((e) => e.getAttribute('data-area'));
+const clockButton = () => document.querySelector('.clock') as HTMLButtonElement;
+const chip = () => document.querySelector('.mode-chip');
+
+describe('App header', () => {
+  it('shows one clock in WIB, named once a minute, and the day type under the view name', () => {
+    setup();
+    expect(clockButton()).toHaveTextContent('06.55.00 WIB');
+    expect(clockButton()).toHaveAccessibleName('Jam 06.55 WIB, Rekaman');
+    expect(screen.getByRole('heading', { level: 1, name: id['nav.station'] })).toBeTruthy();
+    expect(screen.getByText(id['daytype.weekday'], { selector: '.page-daytype' })).toBeTruthy();
+  });
+
+  it.each([
+    ['realtime', { mode: 'realtime' as const }, 'connected' as const, null],
+    ['simulated', { mode: 'simulated' as const, multiplier: 60 as const }, 'connected' as const, 'Simulasi 60×'],
+    ['paused', { mode: 'simulated' as const, paused: true }, 'connected' as const, 'Dijeda'],
+    ['a recording, even paused', { mode: 'recording' as const, paused: true }, 'connected' as const, 'Rekaman'],
+    ['disconnected beats every mode', { mode: 'recording' as const }, 'disconnected' as const, 'Terputus· mencoba lagi'],
+    ['connecting', { mode: 'realtime' as const }, 'connecting' as const, 'Menghubungkan'],
+  ])('mode chip: %s', (_name, clock, connection, text) => {
+    const store = setup();
+    act(() => {
+      store.receive(makeDelta(firstSnapshot.seq + 1, { clock: { ...firstSnapshot.clock, ...clock } }));
+      store.setConnection(connection);
+    });
+    if (text === null) expect(chip()).toBeNull();
+    else expect(chip()).toHaveTextContent(text);
+  });
+
+  it('clock and chip open one popover with mode, day type and the return to real time', async () => {
+    const user = userEvent.setup();
+    const returnToRealtime = vi.fn(() => Promise.resolve({ kind: 'ack', result: {} as never }));
+    const store = setup({ client: { ...client, returnToRealtime } as unknown as ApiClient });
+    act(() => store.receive(makeDelta(firstSnapshot.seq + 1, { clock: { ...firstSnapshot.clock, mode: 'simulated' } })));
+    await user.click(clockButton());
+    const pop = screen.getByRole('dialog', { name: 'Simulasi 1×' });
+    expect(pop).toHaveTextContent(id['daytype.weekday']);
+    expect(pop).toHaveTextContent(id['mode.note']);
+    await user.click(within(pop).getByRole('button', { name: id['control.realtime'] }));
+    expect(returnToRealtime).toHaveBeenCalledTimes(1);
+    // The button goes once the clock is back: focus moves to the clock, never to the page.
+    act(() => store.receive(makeDelta(firstSnapshot.seq + 2, { clock: { ...firstSnapshot.clock, mode: 'realtime' } })));
+    expect(clockButton()).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a closed station says so and disconnected data says how old it is', () => {
+    const store = setup();
+    act(() =>
+      store.receive({ ...firstSnapshot, sim_time: '01:30:00', trains: [], platforms: [{ track: 1, waiting: 0, occupancy: 0, crowd_level: 'normal' }] }),
+    );
+    expect(document.querySelector('.page-head')).toHaveTextContent(id['closed.title']);
+    act(() => store.setConnection('disconnected'));
+    expect(screen.getByText('Data berhenti pada 01.30.00. Dasbor mencoba menyambung lagi.')).toBeTruthy();
+  });
+
+  it('the bell counts active alerts and lists them', async () => {
+    const user = userEvent.setup();
+    const store = setup();
+    expect(screen.getByRole('button', { name: 'Pusat peringatan, 0 aktif' })).toBeTruthy();
+    const alert = { id: 'a1', key: 'alert.platform_crowded', params: { track: '1' }, severity: 'warning', raised_at: '06:56:00', subject: { kind: 'platform', id: '1' } };
+    act(() => store.receive(makeDelta(firstSnapshot.seq + 1, { alerts: [alert as never] })));
+    await user.click(screen.getByRole('button', { name: 'Pusat peringatan, 1 aktif' }));
+    const pop = screen.getByRole('dialog', { name: id['panel.alerts'] });
+    expect(pop).toHaveFocus();
+    expect(pop).toHaveTextContent('Peron jalur 1 padat');
+    act(() => store.receive(makeDelta(firstSnapshot.seq + 2, { alerts: [{ ...alert, cleared_at: '06:57:00' } as never] })));
+    expect(pop).toHaveTextContent(id['alert.empty.active']);
+    await user.click(within(pop).getByRole('tab', { name: /Semua/ }));
+    expect(pop).toHaveTextContent(id['alert.cleared']);
+  });
 });
 
 describe('App shell', () => {
-  it('shows clock, day type, speed and connection word', () => {
-    setup();
-    const header = screen.getByRole('banner');
-    expect(within(header).getByText('06:55:00')).toBeTruthy();
-    expect(within(header).getByText('Hari kerja')).toBeTruthy();
-    expect(within(header).getByText('1×')).toBeTruthy();
-    const badge = within(header).getByText('Terhubung').closest('[data-tone]');
-    expect(badge?.querySelector('svg')).not.toBeNull();
-  });
-
-  it('shows 60x and paused label after a clock delta', () => {
-    const store = setup();
-    act(() => {
-      store.receive(
-        makeDelta(firstSnapshot.seq + 1, {
-          clock: { ...firstSnapshot.clock, multiplier: 60, paused: true },
-        }),
-      );
-    });
-    const header = screen.getByRole('banner');
-    expect(within(header).getByText('60×')).toBeTruthy();
-    expect(within(header).getByText(id['header.paused'])).toBeTruthy();
-  });
-
   it('ID mode shows both disclaimer lines inside the header', () => {
     setup();
     const header = screen.getByRole('banner');
@@ -91,7 +150,7 @@ describe('App shell', () => {
   it('links point at configured URLs', () => {
     setup();
     const viewer = screen.getByRole('link', { name: id['link.viewer'] });
-    const web = screen.getByRole('link', { name: id['link.web'] });
+    const web = screen.getByRole('link', { name: /MRT3D Sim/, description: id['link.web'] });
     expect(viewer.getAttribute('href')).toBe('http://viewer.test/');
     expect(viewer.getAttribute('target')).toBe('_blank');
     expect(viewer.getAttribute('rel')).toContain('noopener');
@@ -99,50 +158,49 @@ describe('App shell', () => {
     expect(web.getAttribute('target')).toBeNull();
   });
 
-  it('mock config shows banner and mock connection word', () => {
-    const store = setup({ config: { mockMode: true } });
-    act(() => store.setConnection('mock'));
-    expect(screen.getByText(id['mock.notice'])).toBeTruthy();
-    expect(within(screen.getByRole('banner')).getByText(id['conn.mock'])).toBeTruthy();
-  });
-
-  it('mock banner shows playback rate only when it is not 1', () => {
-    setup({ config: { mockMode: true, mockRate: 10 } });
-    expect(screen.getByText(id['mock.rate'].replace('{rate}', '10'))).toBeTruthy();
-  });
-
-  it('mock banner omits playback rate at the default rate', () => {
-    setup({ config: { mockMode: true, mockRate: 1 } });
-    expect(screen.getByText(id['mock.notice'])).toBeTruthy();
-    expect(screen.queryByText(/Kecepatan putar ulang/)).toBeNull();
-  });
-
-  it('no banner outside mock mode', () => {
-    setup();
-    expect(screen.queryByText(id['mock.notice'])).toBeNull();
-  });
-
-  it('renders waiting state before first snapshot', () => {
+  it('renders the waiting state before the first snapshot', () => {
     setup({ seeded: false });
-    expect(screen.getAllByText(id['panel.waiting'])).toHaveLength(6);
-    expect(within(screen.getByRole('banner')).getByText('--:--:--')).toBeTruthy();
-    expect(screen.queryByText('1×')).toBeNull();
+    expect(screen.getAllByText(id['panel.waiting']).length).toBeGreaterThan(4);
+    expect(clockButton()).toHaveTextContent('--:--:-- WIB');
   });
 
-  it('renders six panels with stable areas and no waiting text once seeded', () => {
+  it('Stasiun is the overview; no waiting text once seeded', () => {
     setup();
-    const areas = Array.from(document.querySelectorAll('[data-area]')).map((e) => e.getAttribute('data-area'));
-    expect(areas).toEqual(['headway', 'platforms', 'trains', 'facilities', 'alerts', 'controls']);
+    expect(areas()).toEqual(['occupancy', 'alerts', 'platforms', 'headway', 'controls']);
+    expect(screen.getByRole('region', { name: id['kpi.title'] })).toBeTruthy();
     expect(screen.queryByText(id['panel.waiting'])).toBeNull();
   });
 
-  it('each scrolling panel body is a keyboard-focusable region named by its title', () => {
+  it('the rail switches views through the URL hash and marks the current one', () => {
     setup();
-    for (const key of ['panel.headway', 'panel.platform_load', 'panel.trains', 'panel.facilities', 'panel.alerts', 'panel.controls'] as const) {
-      const region = screen.getByRole('region', { name: id[key] });
-      expect(region).toHaveClass('panel-body');
-      expect(region.tabIndex).toBe(0);
+    const rail = screen.getByRole('navigation', { name: id['nav.label'] });
+    const links = within(rail).getAllByRole('link');
+    expect(links.map((l) => l.getAttribute('aria-label'))).toEqual(['Stasiun', 'Kereta', 'Fasilitas', 'Insiden', 'Kontrol']);
+    expect(links[0]).toHaveAttribute('aria-current', 'page');
+    for (const [hash, want] of [
+      ['#trains', ['occupancy', 'trains', 'headway', 'alerts']],
+      ['#facilities', ['facilities', 'alerts']],
+      ['#incidents', ['alerts', 'incidents']],
+      ['#controls', ['controls', 'occupancy', 'alerts', 'facilities']],
+    ] as const) {
+      go(hash);
+      expect(areas()).toEqual(want);
+      expect(within(rail).getByRole('link', { current: 'page' })).toHaveAttribute('href', hash);
+      expect(screen.getByText(id['disclaimer.id'])).toBeTruthy();
     }
+    go('#unknown');
+    expect(areas()[0]).toBe('occupancy');
+    expect(links[0]).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('the rail counts active incidents', () => {
+    const store = setup();
+    act(() =>
+      store.receive(
+        makeDelta(firstSnapshot.seq + 1, { incidents: [{ id: 'i1', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '06:55:00' }] }),
+      ),
+    );
+    expect(screen.getByRole('link', { name: 'Insiden, 1 aktif' })).toBeTruthy();
   });
 });
 
@@ -166,6 +224,7 @@ describe('App splash gate', () => {
 describe('App panel error boundary', () => {
   it('a panel that throws shows its fallback while header and other panels render', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    location.hash = '#trains';
     try {
       const store = createStationStore();
       const train = firstSnapshot.trains[0]!;
@@ -186,9 +245,9 @@ describe('App panel error boundary', () => {
       const header = screen.getByRole('banner');
       expect(within(header).getByText(id['disclaimer.id'])).toBeVisible();
       expect(within(header).getByText(id['disclaimer.en'])).toBeVisible();
-      const facilities = screen.getByRole('region', { name: id['panel.facilities'] });
-      expect(within(facilities).queryByRole('alert')).toBeNull();
-      expect(within(facilities).getAllByRole('listitem').length).toBeGreaterThan(0);
+      const headway = screen.getByRole('region', { name: id['panel.headway'] });
+      expect(within(headway).queryByRole('alert')).toBeNull();
+      expect(within(headway).getByRole('table')).toBeTruthy();
       const hits = consoleError.mock.calls.filter((args) => args.some((a) => a instanceof Error));
       expect(hits).toHaveLength(1);
     } finally {

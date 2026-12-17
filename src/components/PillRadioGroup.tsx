@@ -30,11 +30,9 @@ export function PillRadioGroup<T extends string | number>({
       e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
     if (dir === 0 || disabled) return;
     e.preventDefault();
-    const from = selectedIndex >= 0 ? selectedIndex : 0;
-    const next = options[(from + dir + options.length) % options.length];
-    if (!next) return;
-    onChange(next.value);
-    refs.current[options.indexOf(next)]?.focus();
+    // Focus only: a choice can be a command to the simulator, so Enter or Space sends it, not every step on the way.
+    const from = Math.max(0, refs.current.indexOf(document.activeElement as HTMLButtonElement));
+    refs.current[(from + dir + options.length) % options.length]?.focus();
   };
 
   return (

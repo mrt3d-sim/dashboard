@@ -2,6 +2,7 @@ import { act, fireEvent, render, renderHook, screen } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import id from '../i18n/id.json';
 import { I18nProvider } from '../i18n/I18nProvider';
+import { setTheme } from '../theme/theme';
 import { Splash } from './Splash';
 import { useSplashGate } from './useSplashGate';
 
@@ -82,7 +83,7 @@ describe('Splash', () => {
     expect(lastProps().autoplay).toBe(true);
     expect(lastProps().loop).toBe(false);
     expect(lastProps().segment).toEqual([0, 72]);
-    expect(String(lastProps().src)).toContain('splash.lottie');
+    expect(String(lastProps().src)).toContain('splash-light.lottie');
     act(() => fake().emit('load'));
     act(() => fake().emit('complete'));
     expect(fake().setSegment).toHaveBeenCalledWith(120, 135);
@@ -90,6 +91,16 @@ describe('Splash', () => {
     expect(onDone).not.toHaveBeenCalled();
     act(() => fake().emit('complete'));
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays the dark splash in the dark theme', () => {
+    act(() => setTheme('dark'));
+    try {
+      mount();
+      expect(String(lastProps().src)).toContain('splash-dark.lottie');
+    } finally {
+      act(() => setTheme('system'));
+    }
   });
 
   it('a re-render mid-outro does not reset the segment to intro', () => {

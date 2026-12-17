@@ -67,8 +67,12 @@ describe('PlatformPanel', () => {
     expect(within(group).getByText(id['crowd.busy'])).toBeTruthy();
     expect(group.querySelector('svg')).not.toBeNull();
     expect(screen.getByText('136')).toBeTruthy();
-    expect(screen.getByText('08:04:10')).toBeTruthy();
+    expect(screen.getByText('08.04.10')).toBeTruthy();
     expect(screen.getByText('—', { selector: '.platform-next-value' })).toBeTruthy();
+  });
+  it('says the station is closed instead of a next departure outside operating hours', () => {
+    setup('id', makeSnapshot(1, { sim_time: '01:30:00', platforms: [{ track: 1, waiting: 0, occupancy: 0, crowd_level: 'normal' }] }));
+    expect(screen.getByText(id['closed.title'], { selector: '.platform-next-value' })).toBeTruthy();
   });
   it('orders track 1 before 2', () => {
     setup();
@@ -84,7 +88,7 @@ describe('TrainPanel', () => {
     expect(within(rows[0]!).getByText('TS-07')).toBeTruthy();
     expect(within(rows[0]!).getByText(id['train.state.doors_closed'])).toBeTruthy();
     expect(within(rows[0]!).getByText('62 %')).toBeTruthy();
-    expect(within(rows[0]!).getByText('1:05')).toBeTruthy();
+    expect(within(rows[0]!).getByText('+1′05″')).toBeTruthy();
     expect(within(rows[1]!).getByText('—', { selector: 'td.num:last-child' })).toBeTruthy();
   });
   it('EN toggles state words', () => {
@@ -98,20 +102,20 @@ describe('TrainPanel', () => {
 });
 
 describe('HeadwayPanel', () => {
-  it('shows scheduled 5:00 and current headway', () => {
+  it('shows scheduled 5′00″ and current headway', () => {
     setup();
     expect(screen.getByText(id['headway.scheduled'])).toBeTruthy();
-    expect(screen.getByText('5:00')).toBeTruthy();
-    expect(screen.getByText('0:56')).toBeTruthy();
+    expect(screen.getByText('5′00″')).toBeTruthy();
+    expect(screen.getByText('0′56″')).toBeTruthy();
   });
-  it('lists last 5 departures newest first with delay', () => {
+  it('lists the last departures newest first with delay', () => {
     setup();
     const table = screen.getAllByRole('table')[0]!;
     const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(6);
     expect(within(rows[0]!).getByText('TS-06')).toBeTruthy();
-    expect(within(rows[1]!).getByText('+0:04')).toBeTruthy();
-    expect(within(table).queryByText('TS-01')).toBeNull();
+    expect(within(rows[1]!).getByText('+0′04″')).toBeTruthy();
+    expect(within(rows[5]!).getByText('TS-01')).toBeTruthy();
   });
   it('labels departure columns and associates times with their headers', () => {
     setup();
@@ -127,8 +131,8 @@ describe('HeadwayPanel', () => {
     for (const h of headers) expect(h.getAttribute('scope')).toBe('col');
     const row = within(table).getByText('TS-05').closest('tr')!;
     const cells = within(row).getAllByRole('cell');
-    expect(cells[headers.findIndex((h) => h.textContent === 'Jadwal')]!.textContent).toBe('07:59:00');
-    expect(cells[headers.findIndex((h) => h.textContent === 'Aktual')]!.textContent).toBe('07:59:04');
+    expect(cells[headers.findIndex((h) => h.textContent === 'Jadwal')]!.textContent).toBe('07.59.00');
+    expect(cells[headers.findIndex((h) => h.textContent === 'Aktual')]!.textContent).toBe('07.59.04');
   });
   it('uses English column labels in EN mode', () => {
     setup('en');

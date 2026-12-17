@@ -102,6 +102,13 @@ describe('api client requests', () => {
     expect(call(b.fetchMock).url).toBe(`${BASE}/api/v1/control/resume`);
     expect(call(b.fetchMock).init.body).toBeUndefined();
   });
+  it('returnToRealtime', async () => {
+    const { client, fetchMock } = setup(() => json(200, ack));
+    expect(await client.returnToRealtime()).toEqual({ kind: 'ack', result: ack });
+    expect(call(fetchMock).url).toBe(`${BASE}/api/v1/control/realtime`);
+    expect(call(fetchMock).init.method).toBe('POST');
+    expect(call(fetchMock).init.body).toBeUndefined();
+  });
   it('jump, day-type', async () => {
     const a = setup(() => json(200, ack));
     await a.client.jump('07:00:00');

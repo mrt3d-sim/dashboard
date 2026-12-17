@@ -1,12 +1,13 @@
 import { useAppContext } from '../AppContext';
+import { TrackName } from '../components/TrackName';
 import { useI18n } from '../i18n/I18nProvider';
 import { currentHeadwaySeconds, scheduledHeadwaySeconds } from '../reference/headway';
 import { useTimetable } from '../reference/useTimetable';
 import { useStation } from '../state/StoreProvider';
-import { delayLabel, formatDuration } from './format';
+import { EMPTY, delayLabel, formatDuration, formatHm } from './format';
 
 export function HeadwayPanel() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { config, client } = useAppContext();
   const recent = useStation((s) => s.station?.snapshot.recent_departures);
   const simTime = useStation((s) => s.station?.snapshot.sim_time);
@@ -15,7 +16,7 @@ export function HeadwayPanel() {
   const departures = recent ?? [];
   const current = currentHeadwaySeconds(departures);
   const scheduled = simTime ? scheduledHeadwaySeconds(timetable, simTime) : null;
-  const latest = departures.slice(-5).reverse();
+  const latest = departures.slice(-8).reverse();
 
   return (
     <div className="headway">
@@ -29,28 +30,32 @@ export function HeadwayPanel() {
           <span className="stat-label">{t('headway.scheduled')}</span>
         </div>
       </div>
-      <table className="departure-table">
-        <thead>
-          <tr>
-            <th scope="col">{t('headway.col.train')}</th>
-            <th scope="col">{t('headway.col.track')}</th>
-            <th scope="col">{t('headway.col.scheduled')}</th>
-            <th scope="col">{t('headway.col.actual')}</th>
-            <th scope="col">{t('headway.col.delay')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {latest.map((d) => (
-            <tr key={`${d.train_id}-${d.actual}`}>
-              <td className="departure-id">{d.train_id}</td>
-              <td>{t('track.label', { track: d.track })}</td>
-              <td className="num">{d.scheduled}</td>
-              <td className="num">{d.actual}</td>
-              <td className="num">{delayLabel(d.scheduled, d.actual)}</td>
+      {latest.length > 0 ? (
+        <table className="data-table departure-table">
+          <thead>
+            <tr>
+              <th scope="col">{t('headway.col.train')}</th>
+              <th scope="col">{t('headway.col.track')}</th>
+              <th scope="col" className="num">{t('headway.col.scheduled')}</th>
+              <th scope="col" className="num">{t('headway.col.actual')}</th>
+              <th scope="col" className="num">{t('headway.col.delay')}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {latest.map((d) => (
+              <tr key={`${d.train_id}-${d.actual}`}>
+                <td className="departure-id">{d.train_id}</td>
+                <td>
+                  <TrackName track={d.track} />
+                </td>
+                <td className="num">{formatHm(d.scheduled, lang, true)}</td>
+                <td className="num">{formatHm(d.actual, lang, true)}</td>
+                <td className="num" data-late={delayLabel(d.scheduled, d.actual) !== EMPTY}>{delayLabel(d.scheduled, d.actual)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
     </div>
   );
 }

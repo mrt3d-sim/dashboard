@@ -2,15 +2,20 @@ import { DotLottieReact, type DotLottie } from '@lottiefiles/dotlottie-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DisclaimerBar } from '../components/DisclaimerBar';
 import { useI18n } from '../i18n/I18nProvider';
+import { useTheme } from '../theme/theme';
 import './wasm';
 import { INTRO, OUTRO, REDUCED_MOTION_FRAME, SPLASH_HARD_CAP_MS, SPLASH_REDUCED_MS } from './markers';
 
-const SRC = `${import.meta.env.BASE_URL}splash.lottie`;
+const SRC = {
+  light: `${import.meta.env.BASE_URL}splash-light.lottie`,
+  dark: `${import.meta.env.BASE_URL}splash-dark.lottie`,
+} as const;
 const INTRO_SEGMENT: [number, number] = [INTRO[0], INTRO[1]];
 const SKIP_KEYS = new Set(['Escape', 'Enter', ' ']);
 
 export function Splash({ onDone, reducedMotion }: { onDone(): void; reducedMotion: boolean }) {
   const { t } = useI18n();
+  const { resolved } = useTheme();
   const [player, setPlayer] = useState<DotLottie | null>(null);
   const onDoneRef = useRef(onDone);
   const finished = useRef(false);
@@ -86,7 +91,7 @@ export function Splash({ onDone, reducedMotion }: { onDone(): void; reducedMotio
       <div className="splash-stage">
         <div className="splash-player" aria-hidden="true">
           <DotLottieReact
-            src={SRC}
+            src={SRC[resolved]}
             autoplay={!reducedMotion}
             loop={false}
             segment={reducedMotion ? undefined : INTRO_SEGMENT}

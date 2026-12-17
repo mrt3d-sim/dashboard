@@ -6,9 +6,11 @@ import { AppContextProvider } from '../AppContext';
 import { readConfig } from '../config';
 import id from '../i18n/id.json';
 import { I18nProvider } from '../i18n/I18nProvider';
+import type { Clock } from '../contracts/types';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
+import { ControlsPanel } from './ControlsPanel';
 import { IncidentControls } from './IncidentControls';
 import { TimeControls } from './TimeControls';
 
@@ -21,18 +23,19 @@ function fakeClient(outcome: ControlOutcome | Promise<ControlOutcome> = ACK) {
     resume: vi.fn(() => Promise.resolve(outcome)),
     jump: vi.fn(() => Promise.resolve(outcome)),
     setDayType: vi.fn(() => Promise.resolve(outcome)),
+    returnToRealtime: vi.fn(() => Promise.resolve(outcome)),
     injectIncident: vi.fn(() => Promise.resolve(outcome)),
     clearIncident: vi.fn(() => Promise.resolve(outcome)),
     getTimetable: vi.fn(),
   } satisfies ApiClient;
 }
 
-function setup(opts: { client?: ReturnType<typeof fakeClient>; mock?: boolean; paused?: boolean } = {}) {
+function setup(opts: { client?: ReturnType<typeof fakeClient>; mock?: boolean; paused?: boolean; mode?: Clock['mode'] } = {}) {
   const client = opts.client ?? fakeClient();
   const store = createStationStore();
   store.receive(
     makeSnapshot(100, {
-      clock: { day_type: 'weekday', multiplier: 10, paused: opts.paused ?? false, seed: 1 },
+      clock: { day_type: 'weekday', multiplier: 10, paused: opts.paused ?? false, seed: 1, ...(opts.mode ? { mode: opts.mode } : {}) },
       incidents: [{ id: 'inc-0001', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '07:00:00' }],
     }),
   );
@@ -111,14 +114,16 @@ describe('TimeControls', () => {
     expect(client.setDayType).toHaveBeenCalledWith('weekend_holiday');
   });
 
-  it('keyboard: tab reaches speed group, arrows change selection', async () => {
+  it('keyboard: tab reaches speed group, arrows move focus, Enter sends the choice once', async () => {
     const { client, user } = setup();
     await user.tab();
     const checked = screen.getByRole('radio', { name: '10×' });
     expect(document.activeElement).toBe(checked);
-    await user.keyboard('{ArrowRight}');
-    expect(client.setSpeed).toHaveBeenCalledWith(30);
-    expect(document.activeElement).toBe(screen.getByRole('radio', { name: '30×' }));
+    await user.keyboard('{ArrowRight}{ArrowRight}');
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: '60×' }));
+    expect(client.setSpeed).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
+    expect(client.setSpeed.mock.calls).toEqual([[60]]);
   });
 });
 
@@ -278,5 +283,86 @@ describe('mock mode', () => {
     ];
     expect(all.length).toBeGreaterThan(8);
     for (const el of all) expect((el as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('return to real time', () => {
+  const button = () => screen.getByRole('button', { name: id['control.realtime'] });
+
+  it('calls the api outside real time, also while paused, and shows the result beside the button', async () => {
+    const { client, user } = setup({ mode: 'simulated', paused: true });
+    expect(button()).not.toHaveAttribute('aria-disabled');
+    expect(button()).toHaveAccessibleDescription(id['control.realtime.effect']);
+    await user.click(button());
+    expect(client.returnToRealtime).toHaveBeenCalledTimes(1);
+    expect(button().closest('.control-row')).toHaveTextContent(id['control.ack']);
+  });
+
+  it.each([
+    [{ kind: 'reject', reason: 'internal_error', status: 500 }, id['reason.internal_error']],
+    [{ kind: 'timeout' }, id['control.timeout']],
+  ] as [ControlOutcome, string][])('shows %o in words', async (outcome, words) => {
+    const { user } = setup({ mode: 'simulated', client: fakeClient(outcome) });
+    await user.click(button());
+    expect(button().closest('.control-row')).toHaveTextContent(words);
+  });
+
+  it('is off in real time with the reason, but keeps the focus', async () => {
+    const { client, user, store } = setup({ mode: 'simulated' });
+    await user.click(button());
+    act(() => store.receive(makeDelta(101, { clock: { day_type: 'weekday', multiplier: 1, paused: false, seed: 1, mode: 'realtime' } })));
+    expect(button()).toHaveFocus();
+    expect(button()).toHaveAttribute('aria-disabled', 'true');
+    await user.click(button());
+    expect(client.returnToRealtime).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the reason in real time', () => {
+    setup({ mode: 'realtime' });
+    expect(button()).toHaveAccessibleDescription(id['control.realtime.already']);
+  });
+
+  it('resuming a paused demo run stays simulated: only resume is sent', async () => {
+    const { client, user } = setup({ mode: 'simulated', paused: true });
+    await user.click(screen.getByRole('button', { name: id['control.resume'] }));
+    expect(client.resume).toHaveBeenCalledTimes(1);
+    expect(client.returnToRealtime).not.toHaveBeenCalled();
+  });
+});
+
+describe('a recording the api replays', () => {
+  it('turns every control off, like mock mode', () => {
+    setup({ mode: 'recording' });
+    for (const el of [...screen.getAllByRole('button'), ...screen.getAllByRole('radio')]) expect(el).toBeDisabled();
+  });
+});
+
+describe('recording note', () => {
+  const panel = (mockRate: number, mockMode = true) => {
+    const store = createStationStore();
+    store.receive(makeSnapshot(1));
+    render(
+      <I18nProvider initialLang="id">
+        <StoreProvider store={store}>
+          <AppContextProvider value={{ config: { ...readConfig({}, ''), mockMode, mockRate }, client: fakeClient() }}>
+            <ControlsPanel />
+          </AppContextProvider>
+        </StoreProvider>
+      </I18nProvider>,
+    );
+  };
+  const rate = (n: number) => new RegExp(id['mock.rate'].replace('{rate}', String(n)));
+
+  it('says why the controls are off, with the playback rate only when it is not 1', () => {
+    panel(10);
+    expect(screen.getByText(new RegExp(id['mock.notice']))).toHaveTextContent(rate(10));
+  });
+  it('omits the default rate', () => {
+    panel(1);
+    expect(screen.getByText(new RegExp(id['mock.notice']))).not.toHaveTextContent(rate(1));
+  });
+  it('is absent in a live stream', () => {
+    panel(1, false);
+    expect(screen.queryByText(new RegExp(id['mock.notice']))).toBeNull();
   });
 });

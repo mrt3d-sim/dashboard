@@ -1,8 +1,9 @@
 import { RotateCw, TriangleAlert } from 'lucide-react';
-import logo from '../assets/brand/logo-white.png';
 import { DisclaimerBar } from '../components/DisclaimerBar';
 import { StatusBadge } from '../components/StatusBadge';
-import { LanguageToggle } from '../i18n/LanguageToggle';
+import { BrandMark } from '../header/BrandMark';
+import { ThemeMenu } from '../header/ThemeMenu';
+import { LanguageMenu } from '../i18n/LanguageMenu';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 
 function ErrorNotice({ messageKey }: { messageKey: MessageKey }) {
@@ -25,21 +26,17 @@ export function PanelCrash() {
 
 /** Store-free on purpose: the full Header needs the store and app context, either of which may be what failed. */
 export function CrashScreen() {
-  const { t } = useI18n();
   return (
     <>
-      <header className="app-header">
-        <div className="sign-band">
-          <div className="sign-brand">
-            <img src={logo} alt={t('brand.logo_alt')} height={20} />
-            <span className="sign-divider" aria-hidden="true" />
-            <span className="sign-title">{t('app.title')}</span>
-          </div>
-          <div className="sign-status">
-            <LanguageToggle />
-          </div>
+      <header className="head">
+        <div className="header">
+          <span className="brand">
+            <BrandMark />
+          </span>
+          <span className="header-spacer" />
+          <LanguageMenu />
+          <ThemeMenu />
         </div>
-        <div className="queue-rule" />
         <DisclaimerBar />
       </header>
       <main className="crash-main">

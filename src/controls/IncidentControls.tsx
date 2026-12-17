@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAppContext } from '../AppContext';
 import { ControlResult } from '../components/ControlResult';
 import type { FacilityId, Incident } from '../contracts/types';
+import { useRecording } from '../header/mode';
 import { useI18n } from '../i18n/I18nProvider';
 import { FACILITY_IDS } from '../reference/facilities';
 import { useFacilityName } from '../reference/facilityName';
@@ -13,13 +14,13 @@ const DELAY_MAX = 60;
 
 export function IncidentControls() {
   const { t } = useI18n();
-  const { client, config } = useAppContext();
+  const { client } = useAppContext();
   const name = useFacilityName();
   const incidents = useStation((s) => s.station?.snapshot.incidents);
   const { run, pending, outcome } = useControl();
   const [facility, setFacility] = useState<FacilityId>('ESC-P2');
   const [minutes, setMinutes] = useState('3');
-  const off = config.mockMode;
+  const off = useRecording();
 
   const injectDelay = () => {
     const n = minutes.trim() === '' ? NaN : Number(minutes);
@@ -38,7 +39,6 @@ export function IncidentControls() {
 
   return (
     <div className="control-group incident-form">
-      <h3 className="control-subhead">{t('control.incidents')}</h3>
       <div className="control-row">
         <label className="control-label" htmlFor="incident-facility">
           {t('control.facility.select')}

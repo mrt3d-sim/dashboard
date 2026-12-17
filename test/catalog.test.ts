@@ -28,7 +28,7 @@ function readEnum(name: string): string[] {
   return [...line.matchAll(/"([^"]+)"/g)].map((m) => m[1] as string);
 }
 
-const DYNAMIC_PREFIXES = ['reason.', 'train.state.', 'crowd.', 'severity.', 'facility.type.', 'level.', 'daytype.'];
+const DYNAMIC_PREFIXES = ['reason.', 'train.state.', 'crowd.', 'severity.', 'facility.type.', 'level.', 'daytype.', 'lang.', 'mode.', 'nav.', 'kpi.change.'];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -84,6 +84,12 @@ describe('catalogs', () => {
       (k) => !DYNAMIC_PREFIXES.some((p) => k.startsWith(p)) && !new RegExp(`['"\`]${k.replace(/\./g, '\\.')}['"\`]`).test(code),
     );
     expect(unused).toEqual([]);
+  });
+
+  it('never put a space before punctuation', () => {
+    for (const [lang, cat] of Object.entries(catalogs)) {
+      for (const [k, v] of Object.entries(cat)) expect(v, `${lang}:${k}`).not.toMatch(/ [.,:;!?)…]/);
+    }
   });
 
   it('carry the disclaimers verbatim', () => {
