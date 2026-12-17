@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { expect, setLang, skipSplash, test } from './helpers';
+
+type FixtureAlert = { id: string; key: string; subject: { id: string } };
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -6,6 +9,16 @@ const toSeconds = (t: string) => {
   const [h, m, s] = t.split(':').map(Number);
   return h! * 3600 + m! * 60 + s!;
 };
+
+const fixtureAlerts = new Map(
+  readFileSync('public/mock/bhi-weekday-am-peak.ndjson', 'utf8')
+    .split('\n')
+    .filter((l) => l.trim() !== '')
+    .flatMap((l) => (JSON.parse(l) as { alerts?: FixtureAlert[] }).alerts ?? [])
+    .map((a) => [a.id, a]),
+);
+const countAlerts = (key: string, subjectId: string) =>
+  [...fixtureAlerts.values()].filter((a) => a.key === key && a.subject.id === subjectId).length;
 
 test('mock mode replays fixture, controls disabled, cleared alerts stay', async ({ page }) => {
   test.setTimeout(75_000);
@@ -34,10 +47,13 @@ test('mock mode replays fixture, controls disabled, cleared alerts stay', async 
     )
     .toBe(true);
 
-  await expect(alerts.getByText('Eskalator 2, peron tidak beroperasi')).toHaveCount(1);
-  await expect(alerts.getByText('Peron jalur 1 padat')).toHaveCount(2);
-  await expect(alerts.getByText('Peron jalur 2 padat')).toHaveCount(1);
-  await expect(alerts.getByText('Selesai', { exact: true })).toHaveCount(4);
+  await expect(alerts.getByText('Eskalator 2, peron tidak beroperasi')).toHaveCount(
+    countAlerts('alert.facility_out_of_service', 'ESC-P2'),
+  );
+  for (const track of ['1', '2']) {
+    await expect(alerts.getByText(`Peron jalur ${track} padat`)).toHaveCount(countAlerts('alert.platform_crowded', track));
+  }
+  await expect(alerts.getByText('Selesai', { exact: true })).toHaveCount(fixtureAlerts.size);
 
   const last = toSeconds((await clock.textContent())!);
   expect(last).not.toBe(first);

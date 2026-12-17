@@ -275,9 +275,12 @@ describe('applyMessage', () => {
     const file = resolve(process.cwd(), 'public/mock/bhi-weekday-am-peak.ndjson');
     const lines = readFileSync(file, 'utf8').split('\n').filter((l) => l.trim() !== '');
     expect(lines).toHaveLength(3963);
+    const messages = lines.map((l) => JSON.parse(l) as StreamMessage);
+    const fixtureIds = new Set(messages.flatMap((m) => m.alerts ?? []).map((a) => a.id));
+    expect(fixtureIds.size).toBeGreaterThan(0);
     let state: StationState | null = null;
-    for (const line of lines) {
-      const r = applyMessage(state, JSON.parse(line) as StreamMessage);
+    for (const message of messages) {
+      const r = applyMessage(state, message);
       expect(r.kind).not.toBe('gap');
       if (r.kind === 'applied') state = r.state;
     }
@@ -285,8 +288,7 @@ describe('applyMessage', () => {
     const final = state as unknown as StationState;
     expect(final.snapshot.sim_time).toBe('07:50:00');
     expect(final.snapshot.seq).toBe(3302);
-    const ids = final.alertLog.map((l) => l.alert.id);
-    for (const id of ['alr-0004', 'alr-0005', 'alr-0006', 'alr-0007']) expect(ids).toContain(id);
+    expect(final.alertLog.map((l) => l.alert.id).sort()).toEqual([...fixtureIds].sort());
     expect(final.alertLog.every((l) => l.cleared)).toBe(true);
     expect(final.snapshot.alerts).toEqual([]);
     expect(final.snapshot.facilities.find((f) => f.id === 'ESC-P2')?.status).toBe('in_service');
