@@ -1,4 +1,4 @@
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import type { StationStore, StoreState } from './store';
 
 const StoreContext = createContext<StationStore | null>(null);
@@ -11,4 +11,37 @@ export function useStation<T>(select: (s: StoreState) => T): T {
   const store = useContext(StoreContext);
   if (!store) throw new Error('useStation requires StoreProvider');
   return useSyncExternalStore(store.subscribe, () => select(store.getState()));
+}
+
+/**
+ * useStation, notified at most once per `ms`: for the chart and the KPI cards, which need not follow every delta
+ * at high replay rates. A render for any other reason still reads the current state.
+ */
+export function useStationThrottled<T>(select: (s: StoreState) => T, ms: number): T {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error('useStationThrottled requires StoreProvider');
+  const subscribe = useMemo(
+    () => (notify: () => void) => {
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const unsubscribe = store.subscribe(() => {
+        timer ??= setTimeout(() => {
+          timer = null;
+          notify();
+        }, ms);
+      });
+      return () => {
+        unsubscribe();
+        if (timer !== null) clearTimeout(timer);
+      };
+    },
+    [store, ms],
+  );
+  return useSyncExternalStore(subscribe, () => select(store.getState()));
+}
+
+/** The store instance, for the client-side history buffers kept per store. */
+export function useStationStore(): StationStore {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error('useStationStore requires StoreProvider');
+  return store;
 }

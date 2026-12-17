@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Alert, Delta, Departure, Snapshot, StreamMessage, Train } from '../contracts/types';
 import { applyMessage, type StationState } from './reducer';
+import { makeDelta, makeSnapshot } from './testMessages';
 
 const clock = { day_type: 'weekday', multiplier: 1, paused: false, seed: 42 } as const;
 
@@ -292,5 +293,26 @@ describe('applyMessage', () => {
     expect(final.alertLog.every((l) => l.cleared)).toBe(true);
     expect(final.snapshot.alerts).toEqual([]);
     expect(final.snapshot.facilities.find((f) => f.id === 'ESC-P2')?.status).toBe('in_service');
+  });
+});
+
+describe('a rebuilt clock', () => {
+  const past = [{ train_id: 'TS-01', track: 1 as const, scheduled: '06:50:00', actual: '06:50:00' }];
+  const after = (sim_time: string, over = {}) => {
+    const first = applyMessage(null, makeSnapshot(1, { sim_time: '07:00:00', recent_departures: past }));
+    if (first.kind !== 'applied') throw new Error('snapshot not applied');
+    const next = applyMessage(first.state, makeDelta(2, { sim_time, ...over }));
+    if (next.kind !== 'applied') throw new Error('delta not applied');
+    return next.state.snapshot.recent_departures;
+  };
+
+  it('drops the departures of the run it left: a jump either way, or the return to real time', () => {
+    expect(after('14:30:00')).toEqual([]);
+    expect(after('05:00:00')).toEqual([]);
+    expect(after('07:00:05', { clock: { day_type: 'weekday', multiplier: 1, paused: false, seed: 1, mode: 'realtime' } })).toEqual([]);
+  });
+
+  it('keeps them while the clock runs on', () => {
+    expect(after('07:00:01')).toEqual(past);
   });
 });

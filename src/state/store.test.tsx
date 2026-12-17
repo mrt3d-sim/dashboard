@@ -4,6 +4,20 @@ import { StoreProvider, useStation } from './StoreProvider';
 import { createStationStore } from './store';
 import { makeDelta, makeSnapshot } from './testMessages';
 
+it('a failing listener does not keep the others from the new state', () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const store = createStationStore();
+  const after = vi.fn();
+  store.subscribe(() => {
+    throw new Error('bad data');
+  });
+  store.subscribe(after);
+  store.setConnection('connected');
+  expect(after).toHaveBeenCalledTimes(1);
+  expect(log).toHaveBeenCalledTimes(1);
+  log.mockRestore();
+});
+
 describe('station store', () => {
   it('starts empty and connecting', () => {
     expect(createStationStore().getState()).toEqual({ station: null, connection: 'connecting' });

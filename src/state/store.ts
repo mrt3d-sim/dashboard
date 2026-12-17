@@ -21,7 +21,14 @@ export function createStationStore(): StationStore {
 
   const set = (next: StoreState): void => {
     state = next;
-    for (const fn of [...listeners]) fn();
+    for (const fn of [...listeners]) {
+      // One listener failing on bad data (a chart recorder) must not keep the others from this state.
+      try {
+        fn();
+      } catch (e) {
+        console.error(e);
+      }
+    }
   };
 
   return {
