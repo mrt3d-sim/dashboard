@@ -140,6 +140,7 @@ export function AlertAnnouncer({ view }: { view: ViewId }) {
   const news = top && !top.cleared ? alertKey(top.alert) : null;
   const [seen, setSeen] = useState<string | null | undefined>(undefined);
   const [shown, setShown] = useState<Alert | null>(null);
+  const over = useStation((s) => shown !== null && !s.station?.alertLog.some((l) => !l.cleared && alertKey(l.alert) === alertKey(shown)));
   const box = useRef<HTMLDivElement>(null);
   if (ready && news !== seen) {
     if (seen !== undefined && news !== null) setShown(top!.alert);
@@ -165,6 +166,7 @@ export function AlertAnnouncer({ view }: { view: ViewId }) {
             <p className="alert-text">{alertText(t, shown)}</p>
             <p className="alert-meta">{t('alert.meta', { severity: t(`severity.${shown.severity}`), t: formatHm(shown.raised_at, lang, true) })}</p>
           </div>
+          {over ? <StatusBadge tone="muted" icon={CircleCheck} label={t('alert.cleared')} /> : null}
           <a className="btn" href={rowHash(shown.subject)} aria-label={`${t('alert.see')}: ${alertText(t, shown)}`} onClick={() => setShown(null)}>
             {t('alert.see')}
           </a>

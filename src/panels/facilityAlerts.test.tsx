@@ -167,6 +167,8 @@ it('shows a new alert for six seconds with a link to its cause, but not what was
   act(() => store.receive(makeDelta(101, { sim_time: '07:20:00', alerts: [outage()] })));
   expect(toast()).toHaveTextContent('Eskalator 2, peron tidak beroperasi');
   expect(within(toast() as HTMLElement).getByRole('link')).toHaveAttribute('href', '#facilities/ESC-P2');
+  act(() => store.receive(makeDelta(102, { sim_time: '07:21:00', alerts: [outage({ cleared_at: '07:21:00' })] })));
+  expect(toast()).toHaveTextContent(id['alert.cleared']);
   act(() => void vi.advanceTimersByTime(6000));
   expect(toast()).toBeNull();
   vi.useRealTimers();

@@ -117,9 +117,11 @@ export function TimeControls() {
           disabled={off}
         />
       </div>
-      <p id="rebuild-note" className="control-hint">
-        {t('control.rebuild.effect')} {incidents > 0 ? <b>{t('control.rebuild.active', { n: incidents })}</b> : null}
-      </p>
+      {off ? null : (
+        <p id="rebuild-note" className="control-hint">
+          {t('control.rebuild.effect')} {incidents > 0 ? <b>{t('control.rebuild.active', { n: incidents })}</b> : null}
+        </p>
+      )}
       <ControlResult group="realtime" />
       <ControlResult group="time" />
     </div>

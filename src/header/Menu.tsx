@@ -5,7 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, ty
 const layers: object[] = [];
 
 /**
- * Closes on Escape (focus back to the trigger), on a pointer press outside `root` and `trigger` and when focus leaves them. Escape is
+ * Closes on Escape (focus back to the trigger), on a pointer press outside `root` and `trigger`, when focus leaves them and when another view opens. Escape is
  * consumed, so only the innermost open layer closes.
  */
 export function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElement | null>, trigger: RefObject<HTMLElement | null>): void {
@@ -22,11 +22,17 @@ export function useDismiss(open: boolean, close: () => void, root: RefObject<HTM
     const outside = (e: Event) => {
       if (![root, trigger].some((r) => r.current?.contains(e.target as Node))) close();
     };
+    const onNavigate = () => {
+      if (root.current?.contains(document.activeElement)) trigger.current?.focus();
+      close();
+    };
+    window.addEventListener('hashchange', onNavigate);
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', outside);
     document.addEventListener('focusin', outside);
     return () => {
       layers.splice(layers.indexOf(layer), 1);
+      window.removeEventListener('hashchange', onNavigate);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('focusin', outside);

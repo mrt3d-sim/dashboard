@@ -39,6 +39,13 @@ export function ControlResult({ group }: { group: ControlGroup }) {
   useEffect(() => {
     if (entry) from.current = entry.from;
   }, [entry]);
+  const box = useRef<HTMLDivElement>(null);
+  const waited = useRef(false);
+  useEffect(() => {
+    // A failure that arrives out of sight (under the phone's bottom bar) comes into view where it was sent from.
+    if (failed && waited.current && box.current?.parentElement?.contains(entry!.from)) box.current.scrollIntoView({ block: 'nearest' });
+    waited.current = pending;
+  }, [failed, pending, entry]);
   const keepFocus = useCallback(
     (el: HTMLElement | null) => () => {
       if (!el?.contains(document.activeElement)) return;
@@ -48,7 +55,7 @@ export function ControlResult({ group }: { group: ControlGroup }) {
     [],
   );
   return (
-    <div className="control-result" data-tone={look?.tone} data-failed={failed || undefined}>
+    <div ref={box} className="control-result" data-tone={look?.tone} data-failed={failed || undefined}>
       <p role="status">
         {entry ? (
           <>

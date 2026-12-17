@@ -1922,8 +1922,8 @@ select.field {
 
 /* ---------- responsive ---------- */
 @media (width >= 1200px) {
-  /* The overview shows the alerts panel in the first screen. */
-  .toast[data-view='station'] {
+  /* These views show the alerts panel in the first screen. */
+  .toast:is([data-view='station'], [data-view='controls']) {
     display: none;
   }
 

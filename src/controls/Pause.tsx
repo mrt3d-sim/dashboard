@@ -50,7 +50,8 @@ export function Shortcuts() {
   const { enabled, toggle } = usePause('shortcut');
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
-    const view = VIEWS[Number(e.key) - 1];
+    // On the speed control a digit reads as a speed, not as a view.
+    const view = (e.target as Element).closest?.('[role=radiogroup]') ? undefined : VIEWS[Number(e.key) - 1];
     if (view) location.hash = view;
     else if (e.key.toUpperCase() === PAUSE_KEY && enabled) toggle();
   });
