@@ -1053,7 +1053,7 @@ export interface operations {
                      *           "level": "concourse",
                      *           "label": {
                      *             "id": "Gerbang tiket 1, concourse",
-                     *             "en": "Gate array 1, concourse"
+                     *             "en": "Ticket gates 1, concourse"
                      *           },
                      *           "source": "assumption"
                      *         },
