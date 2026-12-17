@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { expect, skipSplash, test } from './helpers';
 
@@ -7,6 +8,12 @@ test.use({ viewport: { width: 1280, height: 800 } });
 const snapshot = readFileSync('public/mock/bhi-weekday-am-peak.ndjson', 'utf8')
   .split('\n')
   .find((l) => l.trim() !== '')!;
+
+/** Known exception: the clock's name has no seconds (src/header/Clock.tsx), so it is not the visible text verbatim. */
+async function wcagViolations(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  return violations.filter((v) => !(v.id === 'label-content-name-mismatch' && v.nodes.every((n) => n.html.includes('header-control clock'))));
+}
 
 test.beforeEach(async ({ page }) => {
   await skipSplash(page);
@@ -17,18 +24,34 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('[data-area=controls] button').first()).toBeVisible();
 });
 
-test('axe finds no critical violations', async ({ page }) => {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  const critical = violations.filter((v) => v.impact === 'critical');
-  expect(critical, JSON.stringify(critical, null, 2)).toEqual([]);
+for (const scheme of ['light', 'dark'] as const) {
+  for (const view of ['', '#trains', '#facilities', '#incidents', '#controls']) {
+    test(`axe finds no WCAG A/AA violations: ${scheme} ${view || '#station'}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(`/${view}`);
+      await expect(page.locator('main [data-area]').first()).toBeVisible();
+      const violations = await wcagViolations(page);
+      expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
+    });
+  }
+}
+
+test('axe finds no violations with the mode popover and the alerts center open', async ({ page }) => {
+  for (const trigger of ['.clock', '.bell', '.theme-button']) {
+    await page.locator(trigger).click();
+    await page.locator('.menu').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const violations = await wcagViolations(page);
+    expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
+    await page.keyboard.press('Escape');
+  }
 });
 
 test('every header and control stop is reached by Tab with a visible focus outline', async ({ page }) => {
   const SELECTOR =
-    'header a[href], header button, [data-area=controls] :is(button, input, select, a[href]), [data-area=controls] [role=radio]';
+    'header a[href], header button, .rail a, [data-area=controls] :is(button, input, select, a[href]), [data-area=controls] [role=radio]';
   const expected = await page.evaluate((sel) => {
     const stops = Array.from(document.querySelectorAll<HTMLElement>(sel)).filter(
-      (el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled,
+      (el) => el.checkVisibility() && el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled,
     );
     stops.forEach((el, i) => el.setAttribute('data-e2e-stop', String(i)));
     return stops.map((el, i) => ({ i, name: `${el.tagName} ${el.getAttribute('aria-label') ?? el.id ?? ''}` }));

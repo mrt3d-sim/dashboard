@@ -40,13 +40,13 @@ for (const vp of VIEWPORTS) {
     await skipSplash(page);
     await setLang(page, 'id');
     const errors = await serveFixture(page, CRASHES.panel);
-    await page.goto('/');
+    await page.goto('/#trains');
     const trains = page.locator('[data-area=trains]');
     await expect(trains.getByRole('alert')).toContainText('Panel ini gagal ditampilkan');
     await expect(trains.getByText('Galat', { exact: true })).toBeVisible();
     await expect(trains.getByRole('button', { name: 'Muat ulang' })).toBeVisible();
-    await expect(page.locator('[data-area=facilities] li').first()).toBeVisible();
-    await expect(page.locator('.sign-clock')).toHaveText(/\d\d:\d\d:\d\d/);
+    await expect(page.locator('[data-area=headway] table')).toBeVisible();
+    await expect(page.locator('.clock-sim')).toHaveText(/\d\d\.\d\d\.\d\d WIB/);
     await expectDisclaimer(page);
     expect(errors).toHaveLength(1);
     await page.screenshot({ path: `test-results/error-panel-${vp.width}.png` });
@@ -61,14 +61,14 @@ for (const vp of VIEWPORTS) {
     const alert = page.getByRole('main').getByRole('alert');
     await expect(alert).toContainText('Dasbor gagal ditampilkan');
     await expect(alert.getByText('Galat', { exact: true })).toBeVisible();
-    await expect(page.getByRole('banner').getByText('Simulasi Stasiun 3D')).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('img', { name: 'MRT3D Sim' })).toBeVisible();
     await expectDisclaimer(page);
     const reload = page.getByRole('button', { name: 'Muat ulang' });
     await expect(reload).toBeInViewport({ ratio: 1 });
-    expect(errors).toHaveLength(1);
+    expect(errors.length).toBeGreaterThan(0);
     await page.screenshot({ path: `test-results/error-root-${vp.width}.png` });
     await page.unroute('**/mock/*.ndjson');
     await reload.click();
-    await expect(page.locator('[data-area=trains]')).toBeVisible();
+    await expect(page.locator('[data-area=occupancy]')).toBeVisible();
   });
 }

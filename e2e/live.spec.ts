@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { expect, setLang, skipSplash, test } from './helpers';
+import { clockTime, expect, setLang, skipSplash, test, waitPopulated } from './helpers';
 import type { Page } from '@playwright/test';
 
 const API = 'http://localhost:8080/api/v1';
@@ -8,6 +8,9 @@ const step = process.env['LIVE_STEP'] ?? '';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
+const chip = (page: Page) => page.locator('.mode-chip');
+const dayType = (page: Page) => page.locator('.page-daytype');
+
 const toSeconds = (t: string) => {
   const [h, m, s] = t.split(':').map(Number);
   return h! * 3600 + m! * 60 + s!;
@@ -15,7 +18,7 @@ const toSeconds = (t: string) => {
 
 interface State {
   sim_time: string;
-  clock: { day_type: string; multiplier: number; paused: boolean };
+  clock: { day_type: string; multiplier: number; paused: boolean; mode?: string };
 }
 
 async function getState(): Promise<State> {
@@ -35,13 +38,13 @@ async function resetDemo(): Promise<void> {
 async function open(page: Page): Promise<void> {
   await skipSplash(page);
   await setLang(page, 'id');
-  await page.goto('/');
-  await expect(page.getByText('Terhubung', { exact: true })).toBeVisible();
-  await expect(page.locator('.sign-clock')).toHaveText(/\d\d:\d\d:\d\d/);
+  await page.goto('/#controls');
+  await waitPopulated(page);
+  await expect(chip(page)).not.toHaveText(/Terputus|Menghubungkan/);
 }
 
 const ack = (page: Page) => page.locator('[data-area=controls]').getByText('Diterima', { exact: true }).first();
-const clock = (page: Page) => page.locator('.sign-clock');
+
 
 test.describe('live api', () => {
   test.skip(step !== '', 'LIVE_STEP selects a single step');
@@ -53,11 +56,22 @@ test.describe('live api', () => {
   test('header matches /state', async ({ page }) => {
     await open(page);
     const s = await getState();
-    const shown = toSeconds((await clock(page).textContent())!);
+    const shown = toSeconds(await clockTime(page));
     expect(Math.abs(shown - toSeconds(s.sim_time))).toBeLessThanOrEqual(2);
-    const header = page.locator('.sign-status');
-    await expect(header).toContainText('Hari kerja');
-    await expect(header).toContainText(`${s.clock.multiplier}×`);
+    await expect(dayType(page)).toHaveText('Hari kerja');
+    await expect(chip(page)).toHaveText(`Simulasi ${s.clock.multiplier}×`);
+  });
+
+  test('return to real time, then a demo run again', async ({ page }) => {
+    await open(page);
+    const back = page.locator('[data-area=controls]').getByRole('button', { name: 'Kembali ke waktu nyata' });
+    await back.click();
+    await expect(ack(page)).toBeVisible();
+    await expect(chip(page)).toHaveCount(0);
+    await expect(back).toHaveAttribute('aria-disabled', 'true');
+    expect((await getState()).clock.mode).toBe('realtime');
+    await resetDemo();
+    await expect(chip(page)).toHaveText('Simulasi 1×');
   });
 
   test('speed 60x and back to 1x', async ({ page }) => {
@@ -65,20 +79,20 @@ test.describe('live api', () => {
     const controls = page.locator('[data-area=controls]');
     await controls.getByRole('radio', { name: '60×' }).click();
     await expect(ack(page)).toBeVisible();
-    await expect(page.locator('.sign-status .sign-num')).toHaveText('60×');
+    await expect(chip(page)).toHaveText('Simulasi 60×');
     await controls.getByRole('radio', { name: '1×' }).click();
-    await expect(page.locator('.sign-status .sign-num')).toHaveText('1×');
+    await expect(chip(page)).toHaveText('Simulasi 1×');
   });
 
   test('pause, no header overflow at 1280x800, resume', async ({ page }) => {
     await open(page);
     const controls = page.locator('[data-area=controls]');
     await controls.getByRole('button', { name: 'Jeda', exact: true }).click();
-    await expect(page.locator('.sign-paused')).toHaveText('Dijeda');
+    await expect(chip(page)).toHaveText('Dijeda');
     await expect(ack(page)).toBeVisible();
     const overflow = await page.evaluate(() => {
-      const band = document.querySelector('.sign-band') as HTMLElement;
-      const status = document.querySelector('.sign-status') as HTMLElement;
+      const band = document.querySelector('.header') as HTMLElement;
+      const status = document.querySelector('.header-tools') as HTMLElement;
       return {
         bandScroll: band.scrollWidth,
         bandClient: band.clientWidth,
@@ -92,7 +106,7 @@ test.describe('live api', () => {
     expect(overflow.statusRight).toBeLessThanOrEqual(overflow.win);
     expect(overflow.docScroll).toBeLessThanOrEqual(overflow.win);
     await controls.getByRole('button', { name: 'Lanjutkan', exact: true }).click();
-    await expect(page.locator('.sign-paused')).toHaveCount(0);
+    await expect(chip(page)).toHaveText(/^Simulasi/);
   });
 
   test('jump 07:00, day type weekend then weekday', async ({ page }) => {
@@ -100,11 +114,11 @@ test.describe('live api', () => {
     const controls = page.locator('[data-area=controls]');
     await controls.getByLabel('Lompat ke waktu').fill('07:00');
     await controls.getByRole('button', { name: 'Lompat', exact: true }).click();
-    await expect(clock(page)).toHaveText(/^07:00:/);
+    await expect(page.locator('.clock-sim')).toHaveText(/^07\.00\./);
     await controls.getByRole('radio', { name: 'Akhir pekan/libur' }).click();
-    await expect(page.locator('.sign-status')).toContainText('Akhir pekan/libur');
+    await expect(dayType(page)).toHaveText('Akhir pekan/libur');
     await controls.getByRole('radio', { name: 'Hari kerja' }).click();
-    await expect(page.locator('.sign-status')).toContainText('Hari kerja');
+    await expect(dayType(page)).toHaveText('Hari kerja');
   });
 
   test('inject ESC-P2 within 2 s (NFR-07) x5, clear marks alert Selesai', async ({ page }) => {
@@ -144,9 +158,10 @@ test.describe('live api', () => {
     const controls = page.locator('[data-area=controls]');
     await controls.getByLabel('Lompat ke waktu').fill('08:00');
     await controls.getByRole('button', { name: 'Lompat', exact: true }).click();
-    await expect(clock(page)).toHaveText(/^08:0/);
-    const block = page.locator('[data-area=headway] .stat-block', { hasText: 'Headway terjadwal' });
-    await expect(block.locator('.stat')).toHaveText('5:00');
+    await expect(page.locator('.clock-sim')).toHaveText(/^08\.0/);
+    await page.getByRole('link', { name: 'Kereta' }).click();
+    const block = page.locator('[data-area=headway] .stat-block', { hasText: 'Selang terjadwal' });
+    await expect(block.locator('.stat')).toHaveText('5′00″');
   });
 
   test('720 px window: speed, inject and clear from the pinned controls (decision 26)', async ({ page }) => {
@@ -154,9 +169,9 @@ test.describe('live api', () => {
     await open(page);
     const controls = page.locator('[data-area=controls]');
     await controls.getByRole('radio', { name: '60×' }).click();
-    await expect(page.locator('.sign-status .sign-num')).toHaveText('60×');
+    await expect(chip(page)).toHaveText('Simulasi 60×');
     await controls.getByRole('radio', { name: '1×' }).click();
-    await expect(page.locator('.sign-status .sign-num')).toHaveText('1×');
+    await expect(chip(page)).toHaveText('Simulasi 1×');
     const row = page.locator('[data-area=facilities] .facility-row', { hasText: 'Eskalator 2, peron' });
     await row.scrollIntoViewIfNeeded();
     await controls.getByRole('button', { name: 'Matikan fasilitas', exact: true }).click();
@@ -193,14 +208,14 @@ test('reconnect after api restart (DASH-12)', async ({ page }) => {
       exec('docker compose restart api', { cwd: PLATFORM_DIR }, (e) => (e ? reject(e) : resolve())),
     );
   });
-  await expect(page.getByText('Terputus', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(chip(page)).toContainText('Terputus', { timeout: 30_000 });
   const tDown = Date.now() - t0;
-  await expect(page.getByText('Terhubung', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(chip(page)).not.toContainText('Terputus', { timeout: 30_000 });
   const tUp = Date.now() - t0;
   await restart;
   const s = await getState();
   await expect
-    .poll(async () => Math.abs(toSeconds((await clock(page).textContent())!) - toSeconds((await getState()).sim_time)), {
+    .poll(async () => Math.abs(toSeconds(await clockTime(page)) - toSeconds((await getState()).sim_time)), {
       timeout: 10_000,
     })
     .toBeLessThanOrEqual(2);
@@ -208,9 +223,11 @@ test('reconnect after api restart (DASH-12)', async ({ page }) => {
   expect(tUp - tDown).toBeLessThanOrEqual(10_000);
 });
 
-test('replay mode rejects controls', async ({ page }) => {
+test('replay mode: every control is off, with the reason', async ({ page }) => {
   test.skip(step !== 'replay');
   await open(page);
-  await page.locator('[data-area=controls]').getByRole('button', { name: 'Jeda', exact: true }).click();
-  await expect(page.locator('[data-area=controls]').getByText('Kontrol nonaktif pada mode rekaman')).toBeVisible();
+  await expect(chip(page)).toHaveText('Rekaman');
+  const controls = page.locator('[data-area=controls]');
+  await expect(controls.getByText(/Mode rekaman/)).toBeVisible();
+  for (const el of await controls.locator('button, input, select').all()) await expect(el).toBeDisabled();
 });

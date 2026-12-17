@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, setLang, skipSplash, test } from './helpers';
+import { clockTime, expect, setLang, skipSplash, test, waitPopulated } from './helpers';
 
 type FixtureAlert = { id: string; key: string; subject: { id: string } };
 
@@ -25,11 +25,11 @@ test('mock mode replays fixture, controls disabled, cleared alerts stay', async 
   await skipSplash(page);
   await setLang(page, 'id');
   await page.goto('/?mockRate=600');
-  const clock = page.locator('.sign-clock');
-  await expect(clock).toHaveText(/\d\d:\d\d:\d\d/);
-  const first = toSeconds((await clock.textContent())!);
+  await waitPopulated(page);
+  await expect(page.locator('.mode-chip')).toHaveText('Rekaman');
+  const first = toSeconds(await clockTime(page));
 
-  await expect(page.getByText('Mode rekaman: data diputar ulang dari berkas, kontrol nonaktif')).toBeVisible();
+  await expect(page.getByText('Mode rekaman: data diputar ulang dari berkas, kontrol nonaktif').first()).toBeVisible();
 
   const controls = page.locator('[data-area=controls]');
   const fields = controls.locator('button, input, select');
@@ -40,7 +40,7 @@ test('mock mode replays fixture, controls disabled, cleared alerts stay', async 
   await expect
     .poll(
       async () => {
-        const t = toSeconds((await clock.textContent())!);
+        const t = toSeconds(await clockTime(page));
         return t >= toSeconds('07:47:00') || t < first;
       },
       { timeout: 45_000, intervals: [100] },
@@ -55,6 +55,6 @@ test('mock mode replays fixture, controls disabled, cleared alerts stay', async 
   }
   await expect(alerts.getByText('Selesai', { exact: true })).toHaveCount(fixtureAlerts.size);
 
-  const last = toSeconds((await clock.textContent())!);
+  const last = toSeconds(await clockTime(page));
   expect(last).not.toBe(first);
 });

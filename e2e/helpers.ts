@@ -8,6 +8,16 @@ export async function setLang(page: Page, lang: 'id' | 'en'): Promise<void> {
   await page.addInitScript((l) => localStorage.setItem('lang', l), lang);
 }
 
+/** The clock as `HH:MM:SS`, whatever the language's separator. */
+export async function clockTime(page: Page): Promise<string> {
+  return (await page.locator('.clock-sim').textContent())!.replace(' WIB', '').replaceAll('.', ':');
+}
+
+export async function waitPopulated(page: Page): Promise<void> {
+  await expect(page.locator('.clock-sim')).toHaveText(/^\d\d([.:]\d\d){2} WIB$/);
+  await expect(page.locator('main [data-area]').first()).toBeVisible();
+}
+
 export const DISCLAIMER_EN = 'Concept/demo — not an official MRT Jakarta product; data simulated.';
 export const DISCLAIMER_ID = 'Konsep/demo — bukan produk resmi MRT Jakarta; data disimulasikan.';
 
