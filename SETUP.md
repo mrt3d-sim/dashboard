@@ -13,6 +13,7 @@ Recommended sibling folder is `~/code/mrt3d-sim/`; any folder works as long as
 2. Install Node and pnpm: `brew install node@24 pnpm`. node@24 is keg-only, so add
    `export PATH="/opt/homebrew/opt/node@24/bin:$PATH"` to `~/.zshrc` (see the platform setup doc).
    Do not install global npm packages; tools are pinned project devDependencies.
+   `.nvmrc` pins Node 26 — `nvm use`.
 3. Copy env: `cp .env.example .env` and fill values (all local).
 4. Install and run:
    - `pnpm install`
