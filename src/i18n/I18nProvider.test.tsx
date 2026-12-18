@@ -62,17 +62,24 @@ describe('I18nProvider', () => {
     setup();
     const button = screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' });
     expect(button.querySelector('svg.flag')).not.toBeNull();
+    // Decision 143: flag only; the name is the accessible name and the tooltip, the menu keeps flag + endonym.
+    expect(button.querySelector('.tip')).toHaveTextContent('Bahasa: Bahasa Indonesia');
+    expect(button.querySelector('.tool-label')).toHaveAttribute('aria-hidden', 'true');
     button.focus();
     await userEvent.keyboard('{Enter}');
     const idItem = screen.getByRole('menuitemradio', { name: 'Bahasa Indonesia' });
     expect(idItem).toHaveAttribute('aria-checked', 'true');
     expect(idItem).toHaveFocus();
+    expect(idItem).toHaveAttribute('lang', 'id');
+    expect(idItem.querySelector('svg.flag')).not.toBeNull();
+    expect(screen.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('lang', 'en');
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(button).toHaveFocus();
     await userEvent.keyboard('{Enter}{ArrowDown}{Enter}');
     expect(screen.getByTestId('busy')).toHaveTextContent('Busy');
     expect(screen.getByRole('button', { name: 'Language: English' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Language: English' }).querySelector('.tip')).toHaveTextContent('Language: English');
   });
 });
 

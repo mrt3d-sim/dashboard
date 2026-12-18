@@ -86,6 +86,30 @@ test('header fits at 1280x800 in ID', async ({ page }) => {
   for (const t of targets) await expect(t).toBeInViewport({ ratio: 1 });
 });
 
+for (const [lang, name] of [['id', 'Bahasa: Bahasa Indonesia'], ['en', 'Language: English']] as const) {
+  test(`language button: flag only, named in a tooltip on keyboard focus (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await skipSplash(page);
+    await setLang(page, lang);
+    await page.goto('/');
+    await waitPopulated(page);
+    const button = page.getByRole('button', { name, exact: true });
+    await expect(button.locator('svg.flag')).toBeVisible();
+    await expect(button.locator('.tool-label')).toBeHidden();
+    const tip = button.locator('.tip');
+    await expect(tip).toBeHidden();
+    await page.getByRole('button', { name: /^Stasiun:|^Station:/ }).focus();
+    for (let i = 0; i < 20 && !(await button.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await expect(tip).toHaveText(name);
+    await expect(tip).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Enter');
+    await expect(tip).toBeHidden();
+    await expect(page.getByRole('menuitemradio', { name: 'Bahasa Indonesia' })).toHaveAttribute('lang', 'id');
+    await expect(page.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('lang', 'en');
+  });
+}
+
 const PHONE = { width: 390, height: 844 };
 for (const vp of [{ width: 1280, height: 800 }, { width: 720, height: 780 }, PHONE]) {
   test(`menus open just below the header and clear of the disclaimer ${vp.width}x${vp.height}`, async ({ page }) => {
