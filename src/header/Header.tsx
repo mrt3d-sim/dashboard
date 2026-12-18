@@ -1,11 +1,12 @@
 import { ExternalLink, Menu as MenuIcon, X } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { useAppContext } from '../AppContext';
-import { VIEWER_TAB } from '../config';
+import { appUrl, VIEWER_TAB } from '../config';
 import { LanguageMenu } from '../i18n/LanguageMenu';
 import { useI18n } from '../i18n/I18nProvider';
 import { activeAlertCount } from '../state/store';
 import { useStation } from '../state/StoreProvider';
+import { useTheme } from '../theme/theme';
 import { AlertsBell } from './AlertsBell';
 import { BrandMark } from './BrandMark';
 import { Clock } from './Clock';
@@ -18,7 +19,8 @@ import { ThemeMenu } from './ThemeMenu';
 
 /** Header block (DESIGN "Header"): mark, station, clock, mode chip, bell, language, theme, help, 3D link. The disclaimer is at the bottom of the viewport (decision 131). */
 export function Header() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const { pref } = useTheme();
   const { config } = useAppContext();
   const ref = useRef<HTMLElement>(null);
   useHeightVar(ref, '--head-h');
@@ -33,7 +35,7 @@ export function Header() {
   return (
     <header className="head" ref={ref}>
       <div className="header">
-        <a className="brand" href={config.webUrl} title={t('link.web')}>
+        <a className="brand" href={appUrl(config.webUrl, pref, lang)} title={t('link.web')}>
           <BrandMark />
         </a>
         <StationMenu />
@@ -63,7 +65,7 @@ export function Header() {
             <HelpButton />
             <a
               className="header-control viewer-link"
-              href={config.viewerUrl}
+              href={appUrl(config.viewerUrl, pref, lang)}
               target={VIEWER_TAB}
               aria-label={t('link.viewer')}
               title={t('link.viewer.tab')}

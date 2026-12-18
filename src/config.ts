@@ -1,3 +1,6 @@
+import type { Lang } from './i18n/I18nProvider';
+import type { ThemePref } from './theme/theme';
+
 export interface AppConfig {
   apiBaseUrl: string;
   wsUrl: string;
@@ -40,9 +43,14 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
 /** Decision 133: every link to the viewer opens or reuses this one tab. Without noopener, so the browser can find it again. */
 export const VIEWER_TAB = 'mrt3d-viewer';
 
-/** Opens the viewer on one facility or train: the public contract is `<viewerUrl>/?focus=<id>` (viewer README "Deep link"). */
-export function focusUrl(viewerUrl: string, id: string): string {
-  const url = new URL(viewerUrl, location.href);
-  url.searchParams.set('focus', id);
+/**
+ * A link to another app (viewer, web). Decision 144: it carries the current `theme` and `lang`, which the other app stores and
+ * strips. `focus` opens the viewer on one facility or train: `<viewerUrl>/?focus=<id>` (viewer README "Deep link").
+ */
+export function appUrl(base: string, theme: ThemePref, lang: Lang, focus?: string): string {
+  const url = new URL(base, location.href);
+  if (focus !== undefined) url.searchParams.set('focus', focus);
+  url.searchParams.set('theme', theme);
+  url.searchParams.set('lang', lang);
   return url.href;
 }

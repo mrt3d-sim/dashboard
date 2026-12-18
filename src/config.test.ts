@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { focusUrl, readConfig } from './config';
+import { appUrl, readConfig } from './config';
 
 describe('readConfig', () => {
   it('returns defaults for empty env', () => {
@@ -44,13 +44,17 @@ describe('readConfig', () => {
   });
 });
 
-describe('focusUrl', () => {
+describe('appUrl', () => {
   it.each([
-    ['http://localhost:5174', 'ESC-P2', 'http://localhost:5174/?focus=ESC-P2'],
-    ['http://h/viewer/', 'TS-11', 'http://h/viewer/?focus=TS-11'],
-    ['http://h/v?mockRate=10&focus=LFT-1#x', 'TS-11', 'http://h/v?mockRate=10&focus=TS-11#x'],
-    ['http://h/', 'A&b=1 #', 'http://h/?focus=A%26b%3D1+%23'],
-  ])('%s with %s', (viewer, id, want) => {
-    expect(focusUrl(viewer, id)).toBe(want);
+    ['http://localhost:5174', 'ESC-P2', 'http://localhost:5174/?focus=ESC-P2&theme=dark&lang=en'],
+    ['http://h/viewer/', 'TS-11', 'http://h/viewer/?focus=TS-11&theme=dark&lang=en'],
+    ['http://h/v?mockRate=10&focus=LFT-1&theme=light#x', 'TS-11', 'http://h/v?mockRate=10&focus=TS-11&theme=dark&lang=en#x'],
+    ['http://h/', 'A&b=1 #', 'http://h/?focus=A%26b%3D1+%23&theme=dark&lang=en'],
+  ])('%s focused on %s carries theme and lang (decision 144)', (viewer, id, want) => {
+    expect(appUrl(viewer, 'dark', 'en', id)).toBe(want);
+  });
+
+  it('without a focus, only theme and lang', () => {
+    expect(appUrl('http://localhost:4321', 'system', 'id')).toBe('http://localhost:4321/?theme=system&lang=id');
   });
 });

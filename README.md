@@ -50,13 +50,16 @@ later phases.
 - Against the api: `pnpm dev` with the stack up (`make up` in `../platform`, the private companion repo `platform`, members only).
 - In the compose stack: `docker compose --profile simulator --profile api --profile dashboard up -d --build --wait`
   from `../platform`, then `make demo-reset`; dashboard on http://localhost:5173 (built by `Dockerfile`).
-- Shortcuts on every view, except while typing: `P` pauses and resumes, `1` to `5` open the views (also under Bantuan).
+- Shortcuts on every view, except while typing: `P` pauses and resumes, `1` to `6` open the views in rail order, `1` = Semua stasiun (also under Bantuan).
   "Pintasan satu tombol" / "Single-key shortcuts" there turns them off (WCAG 2.1.4); stored in `localStorage` as
   `shortcuts` = `on` | `off`, like the viewer's.
 - While an incident is active, jump, day type and return to real time take a second press in the same button ("Tekan
   lagi" / "Press again"), because each rebuilds the day and clears incidents. Esc or any other control calls it off.
-- "Lihat di 3D" on an alert, and on the row it leads to, opens `<VITE_VIEWER_URL>/?focus=<facility id | train id>` in a
-  new tab. A crowded platform has no focus id, so its alert has no such link.
+- "Lihat di 3D" on an alert, and on the row it leads to, opens `<VITE_VIEWER_URL>/?focus=<facility id | train id>` in the
+  one 3D tab `mrt3d-viewer`. A crowded platform has no focus id, so its alert has no such link.
+- Theme and language: default theme follows the system. Links to the viewer and the landing page add
+  `theme=<light|dark|system>&lang=<id|en>`; arriving with those parameters, the dashboard stores them in
+  `localStorage` before first paint and removes them from the address bar (other parameters stay).
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`; live:
   `LIVE_API=1 pnpm exec playwright test --project live-api` (stack must be up).
 

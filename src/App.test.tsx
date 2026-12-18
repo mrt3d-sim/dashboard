@@ -15,6 +15,7 @@ import { I18nProvider, type Lang } from './i18n/I18nProvider';
 import { StoreProvider } from './state/StoreProvider';
 import { makeDelta } from './state/testMessages';
 import { createStationStore } from './state/store';
+import { setTheme } from './theme/theme';
 
 vi.mock('./source/useDataSource', () => ({ useDataSource: vi.fn() }));
 vi.mock('@lottiefiles/dotlottie-react', () => ({ DotLottieReact: () => null, setWasmUrl: () => {} }));
@@ -183,13 +184,25 @@ describe('App shell', () => {
     setup();
     const viewer = screen.getByRole('link', { name: id['link.viewer'] });
     const web = screen.getByRole('link', { name: /MRT3D Sim/, description: id['link.web'] });
-    expect(viewer.getAttribute('href')).toBe('http://viewer.test/');
+    expect(viewer.getAttribute('href')).toBe('http://viewer.test/?theme=system&lang=id');
     // Decision 133: one named tab, reused; noopener would stop the browser from finding it again.
     expect(viewer.getAttribute('target')).toBe('mrt3d-viewer');
     expect(viewer.getAttribute('rel')).toBeNull();
     expect(viewer).toHaveAttribute('title', id['link.viewer.tab']);
-    expect(web.getAttribute('href')).toBe('http://web.test/');
+    expect(web.getAttribute('href')).toBe('http://web.test/?theme=system&lang=id');
     expect(web.getAttribute('target')).toBeNull();
+  });
+
+  it('cross-app links follow a theme or language change (decision 144)', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole('button', { name: /^Tema/ }));
+    await user.click(screen.getByRole('menuitemradio', { name: id['theme.dark'] }));
+    await user.click(screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'English' }));
+    expect(screen.getByRole('link', { name: en['link.viewer'] })).toHaveAttribute('href', 'http://viewer.test/?theme=dark&lang=en');
+    expect(screen.getByRole('link', { name: /MRT3D Sim/, description: en['link.web'] })).toHaveAttribute('href', 'http://web.test/?theme=dark&lang=en');
+    act(() => setTheme('system'));
   });
 
   it('renders the waiting state before the first snapshot', () => {

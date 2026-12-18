@@ -108,11 +108,11 @@ describe('AlertCenter', () => {
     const late = mk({ id: 'alr-0006', key: 'alert.train_delayed', params: { train_id: 'TS-07', delay_minutes: '3' }, subject: { kind: 'train', id: 'TS-07' }, incident_id: 'inc-0002' });
     act(() => store.receive(makeDelta(101, { alerts: [outage(), late] })));
     const links = () => screen.queryAllByRole('link', { name: /^Lihat di 3D/ }).map((a) => [a.getAttribute('aria-label'), a.getAttribute('href'), a.getAttribute('target')]);
-    const facility = ['Lihat di 3D: Eskalator 2, peron (tab 3D)', 'http://viewer.test/?focus=ESC-P2', 'mrt3d-viewer'];
+    const facility = ['Lihat di 3D: Eskalator 2, peron (tab 3D)', 'http://viewer.test/?focus=ESC-P2&theme=system&lang=id', 'mrt3d-viewer'];
     expect(links()).toEqual([facility]);
     const train: Train = { id: 'TS-07', state: 'boarding', track: 1, load: 0.4, delay_s: 180, position_m: 0, scheduled_departure: '07:14:10' };
     act(() => store.receive(makeDelta(102, { trains: [train] })));
-    expect(links()).toEqual([['Lihat di 3D: TS-07 (tab 3D)', 'http://viewer.test/?focus=TS-07', 'mrt3d-viewer'], facility]);
+    expect(links()).toEqual([['Lihat di 3D: TS-07 (tab 3D)', 'http://viewer.test/?focus=TS-07&theme=system&lang=id', 'mrt3d-viewer'], facility]);
     act(() => store.receive(makeDelta(103, { trains_removed: ['TS-07'] })));
     expect(links()).toEqual([facility]);
   });
@@ -124,7 +124,7 @@ describe('AlertCenter', () => {
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
     const link = screen.getByRole('link', { name: 'Lihat di 3D: Eskalator 2, peron (tab 3D)' });
-    expect(link).toHaveAttribute('href', 'http://viewer.test/?focus=ESC-P2');
+    expect(link).toHaveAttribute('href', 'http://viewer.test/?focus=ESC-P2&theme=system&lang=id');
     expect(link.closest('tr')!.previousElementSibling).toHaveAttribute('aria-current', 'true');
     act(() => {
       location.hash = '';

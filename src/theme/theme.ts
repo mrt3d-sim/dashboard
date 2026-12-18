@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 
 export type ThemePref = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
@@ -36,8 +37,14 @@ export function setTheme(next: ThemePref): void {
   } catch {
     // storage unavailable
   }
-  applyTheme(next);
-  for (const fn of [...listeners]) fn();
+  const swap = () => {
+    applyTheme(next);
+    for (const fn of [...listeners]) fn();
+  };
+  // Decision 144: a choice cross-fades (200 ms, app.css); at once under reduced motion. The first paint never comes through here.
+  const still = typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still || typeof document.startViewTransition !== 'function') swap();
+  else document.startViewTransition(() => flushSync(swap));
 }
 
 function subscribe(fn: () => void): () => void {
