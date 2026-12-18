@@ -49,7 +49,7 @@ export function PauseButton({ group, primary = false }: { group: ControlGroup; p
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || el.closest('input, select, textarea, [role=menu]') !== null);
 
-/** `P` pauses and resumes, `1` to `5` open a view; never with single-key shortcuts off (WCAG 2.1.4), while typing or in a menu, held down, or as part of a browser shortcut. */
+/** `P` pauses and resumes, `1` to `6` open a view; never with single-key shortcuts off (WCAG 2.1.4), while typing or in a menu, held down, or as part of a browser shortcut. */
 export function Shortcuts() {
   const { enabled, toggle } = usePause('shortcut');
   const onKey = useEffectEvent((e: KeyboardEvent) => {

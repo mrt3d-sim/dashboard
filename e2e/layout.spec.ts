@@ -168,7 +168,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     await page.reload();
     await waitPopulated(page);
     await expect(page.locator('[aria-keyshortcuts]')).toHaveCount(0);
-    for (const key of ['p', '2']) await page.keyboard.press(key);
+    for (const key of ['p', '3']) await page.keyboard.press(key);
     await expect(page.getByRole('heading', { level: 1, name: 'Stasiun' })).toBeVisible();
     expect(sent).toEqual([]);
     await openHelp();
@@ -176,7 +176,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     await expect(toggle).toBeFocused();
     await page.keyboard.press('Space');
     await expect(toggle).toBeChecked();
-    await page.keyboard.press('2');
+    await page.keyboard.press('3');
     await expect(page.getByRole('heading', { level: 1, name: 'Kereta' })).toBeVisible();
   });
 }
@@ -214,15 +214,24 @@ test('a lost connection turns the controls off and says why', async ({ page }) =
   for (const el of await fields.all()) await expect(el).toBeDisabled();
 });
 
-test('1 to 5 open the views and close an open popover, but not from the speed control', async ({ page }) => {
+test('1 to 6 open the views in rail order and close an open popover, but not from the speed control', async ({ page }) => {
   await open(page, 'id', '#controls');
   await page.getByRole('radio', { name: '10×' }).focus();
   await page.keyboard.press('1');
   await expect(page.getByRole('heading', { level: 1, name: 'Kontrol' })).toBeVisible();
   await page.getByRole('button', { name: 'Bantuan' }).click();
-  await page.keyboard.press('2');
+  await expect(page.getByRole('dialog', { name: 'Bantuan' }).locator('kbd', { hasText: '1–6' })).toBeVisible();
+  await page.keyboard.press('3');
   await expect(page.getByRole('heading', { level: 1, name: 'Kereta' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Decision 139: 1 is Semua stasiun, 2 to 6 Stasiun to Kontrol.
+  const want = ['Semua stasiun', 'Stasiun', 'Kereta', 'Fasilitas', 'Insiden', 'Kontrol'];
+  for (const [i, name] of want.entries()) {
+    await page.locator('h1').click();
+    await page.keyboard.press(String(i + 1));
+    await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole('link', { name: 'Semua stasiun' })).toHaveAttribute('title', 'Semua stasiun (1)');
 });
 
 test.describe('phone', () => {

@@ -211,8 +211,10 @@ describe('App shell', () => {
     setup();
     const rail = screen.getByRole('navigation', { name: id['nav.label'] });
     const links = within(rail).getAllByRole('link');
-    expect(links.map((l) => l.getAttribute('aria-label'))).toEqual(['Stasiun', 'Kereta', 'Fasilitas', 'Insiden', 'Kontrol', 'Semua stasiun']);
-    expect(links[0]).toHaveAttribute('aria-current', 'page');
+    expect(links.map((l) => l.getAttribute('aria-label'))).toEqual(['Semua stasiun', 'Stasiun', 'Kereta', 'Fasilitas', 'Insiden', 'Kontrol']);
+    expect(links.map((l) => l.getAttribute('aria-keyshortcuts'))).toEqual(['1', '2', '3', '4', '5', '6']);
+    // Decision 139 moves Semua stasiun to the top; the landing view without a hash stays Stasiun.
+    expect(links[1]).toHaveAttribute('aria-current', 'page');
     for (const [hash, want] of [
       ['#trains', ['occupancy', 'trains', 'headway', 'alerts']],
       ['#facilities', ['facilities', 'alerts']],
@@ -227,7 +229,7 @@ describe('App shell', () => {
     }
     go('#unknown');
     expect(areas()[0]).toBe('occupancy');
-    expect(links[0]).toHaveAttribute('aria-current', 'page');
+    expect(links[1]).toHaveAttribute('aria-current', 'page');
   });
 
   it('Semua stasiun: the line schematic in line order, Bundaran HI with its KPIs and alerts (decision 134)', () => {
