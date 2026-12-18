@@ -50,6 +50,11 @@ for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(vp.width);
     const live = page.getByRole('region', { name: 'Bundaran HI Bank Jakarta station' });
     await expect(live.getByRole('region', { name: 'Key figures' })).toBeVisible();
+    // On a phone Bundaran HI comes first, its KPIs in the first screen; the 13-stop list follows.
+    if (vp.width < 600) {
+      await expect(live.getByRole('region', { name: 'Key figures' })).toBeInViewport();
+      expect((await live.boundingBox())!.y).toBeLessThan((await map.boundingBox())!.y);
+    }
     await expect(page.getByRole('region', { name: 'Alerts' })).toBeVisible();
     await page.screenshot({ path: `test-results/network-${vp.width}.png`, fullPage: true });
     await map.getByRole('link', { name: /Bundaran HI/ }).click();

@@ -247,6 +247,19 @@ describe('App shell', () => {
     expect(screen.getByRole('region', { name: id['panel.alerts'] })).toBeTruthy();
   });
 
+  it('Semua stasiun on a phone: Bundaran HI first, then the line, in the DOM too', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(width < 600px)', addEventListener() {}, removeEventListener() {} }));
+    try {
+      setup();
+      go('#network');
+      expect(areas()).toEqual(['live', 'line', 'alerts']);
+      go('#station');
+      expect(areas()[0]).toBe('occupancy');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('the station menu lists the line; only Bundaran HI and Semua stasiun can be chosen', async () => {
     const user = userEvent.setup();
     setup({ lang: 'en' });

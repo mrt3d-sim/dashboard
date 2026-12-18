@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
 import type { ApiClient } from './api/client';
 import { AppContextProvider } from './AppContext';
 import { DisclaimerBar } from './components/DisclaimerBar';
@@ -59,6 +59,22 @@ const LAYOUT: Record<ViewId, [Area, Span][]> = {
   network: [['line', 12], ['live', 8], ['alerts', 4]],
 };
 
+/** Phones: Bundaran HI's KPIs come before the 13-stop list, in the DOM too, so reading and tab order match the screen. */
+const PHONE_NETWORK: [Area, Span][] = [['live', 8], ['line', 12], ['alerts', 4]];
+
+const phoneQuery = () => (typeof matchMedia === 'function' ? matchMedia('(width < 600px)') : null);
+
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    (fn) => {
+      const mq = phoneQuery();
+      mq?.addEventListener('change', fn);
+      return () => mq?.removeEventListener('change', fn);
+    },
+    () => phoneQuery()?.matches === true,
+  );
+}
+
 function Section({ area, span, view }: { area: Area; span: Span; view: ViewId }) {
   const { t, lang } = useI18n();
   const waiting = useStation((s) => s.station === null) && area !== 'line';
@@ -91,6 +107,7 @@ export function App({ config, store, client }: { config: AppConfig; store: Stati
   }, [store]);
   const gate = useSplashGate();
   const view = useView();
+  const phone = usePhone();
   const value = useMemo(() => ({ config, client }), [config, client]);
   const { t } = useI18n();
   const main = useRef<HTMLElement>(null);
@@ -119,7 +136,7 @@ export function App({ config, store, client }: { config: AppConfig; store: Stati
             <main className="page" ref={main} tabIndex={-1}>
               <PageHead view={view} />
               <div className="grid" data-view={view}>
-                {LAYOUT[view].map(([area, span]) => (
+                {(view === 'network' && phone ? PHONE_NETWORK : LAYOUT[view]).map(([area, span]) => (
                   <PanelErrorBoundary key={area}>
                     <Section area={area} span={span} view={view} />
                   </PanelErrorBoundary>
