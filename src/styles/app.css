@@ -755,10 +755,12 @@ input {
 }
 
 .rail-label {
-  max-width: 100%;
-  padding-inline: 2px;
+  /* The whole cell, clear of the 3 px current-page bar: two-word labels wrap centred inside it. */
+  width: 100%;
+  padding-inline: 4px;
   box-sizing: border-box;
   text-align: center;
+  overflow-wrap: break-word;
 }
 
 .rail-icon {

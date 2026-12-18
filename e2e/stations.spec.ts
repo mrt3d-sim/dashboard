@@ -72,3 +72,27 @@ test('Open 3D reuses one named tab (decision 133)', async ({ page, context }) =>
   await Promise.all([viewer.waitForEvent('framenavigated'), link.click()]);
   expect(context.pages()).toHaveLength(2);
 });
+
+for (const lang of ['id', 'en'] as const) {
+  test(`${lang}: every rail label fits its cell, clear of the current-page bar`, async ({ page }) => {
+    await skipSplash(page);
+    await setLang(page, lang);
+    for (const width of [1280, 700, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/#network');
+      await waitPopulated(page);
+      const out = await page.locator('.rail-item').evaluateAll((els) =>
+        els.flatMap((el) => {
+          const cell = el.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(el.querySelector('.rail-label')!);
+          return Array.from(range.getClientRects())
+            .filter((r) => r.left < cell.left + 3 || r.right > cell.right)
+            .map(() => `${width}: ${el.textContent}`);
+        }),
+      );
+      expect(out).toEqual([]);
+    }
+    await expect(page.getByRole('link', { name: lang === 'id' ? 'Semua stasiun' : 'All stations' })).toHaveAttribute('aria-current', 'page');
+  });
+}
