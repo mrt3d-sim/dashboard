@@ -9,9 +9,9 @@ for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
     await setLang(page, 'id');
     await page.goto('/#trains');
     await waitPopulated(page);
-    const trigger = page.getByRole('button', { name: 'Stasiun: BHI Bundaran HI Bank Jakarta' });
+    const trigger = page.getByRole('button', { name: 'Stasiun: BHI Bundaran HI' });
     await trigger.click();
-    const menu = page.getByRole('menu', { name: 'Stasiun: BHI Bundaran HI Bank Jakarta' });
+    const menu = page.getByRole('menu', { name: 'Stasiun: BHI Bundaran HI' });
     await expect(menu).toBeInViewport();
     const items = menu.getByRole('menuitemradio');
     await expect(items).toHaveCount(14);
@@ -34,7 +34,7 @@ for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
     await items.first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Semua stasiun' })).toBeVisible();
     await page.getByRole('button', { name: 'Stasiun: Semua stasiun' }).click();
-    await page.getByRole('menuitemradio', { name: 'Bundaran HI Bank Jakarta' }).click();
+    await page.getByRole('menuitemradio', { name: 'Bundaran HI' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Stasiun' })).toBeVisible();
   });
 
@@ -44,17 +44,17 @@ for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
     await setLang(page, 'en');
     await page.goto('/#network');
     await waitPopulated(page);
-    const map = page.getByRole('list', { name: /^North–South line: 13 stations from Lebak Bulus to Bundaran HI Bank Jakarta$/ });
+    const map = page.getByRole('list', { name: /^North–South line: 13 stations from Lebak Bulus to Bundaran HI$/ });
     const stops = map.getByRole('listitem');
     await expect(stops).toHaveCount(13);
     await expect(stops.first()).toHaveText('Lebak Bulus, not simulated yet');
-    await expect(stops.last()).toHaveText('Bundaran HI Bank Jakarta, Simulated');
+    await expect(stops.last()).toHaveText('Bundaran HI, Simulated');
     const boxes = await stops.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y })));
     // Across the page on a wide screen, down it on a phone; south to north either way.
     if (vp.width < 600) expect(new Set(boxes.map((b) => Math.round(b.x))).size).toBe(1);
     else expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(vp.width);
-    const live = page.getByRole('region', { name: 'Bundaran HI Bank Jakarta station' });
+    const live = page.getByRole('region', { name: 'Bundaran HI station' });
     await expect(live.getByRole('region', { name: 'Key figures' })).toBeVisible();
     // On a phone Bundaran HI comes first, its KPIs in the first screen; the 13-stop list follows.
     if (vp.width < 600) {

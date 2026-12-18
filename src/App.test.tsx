@@ -248,13 +248,13 @@ describe('App shell', () => {
     go('#network');
     expect(areas()).toEqual(['line', 'live', 'alerts']);
     expect(screen.getByRole('heading', { level: 1, name: id['nav.network'] })).toBeTruthy();
-    const map = screen.getByRole('list', { name: 'Lin Utara–Selatan: 13 stasiun dari Lebak Bulus sampai Bundaran HI Bank Jakarta' });
+    const map = screen.getByRole('list', { name: 'Lin Utara–Selatan: 13 stasiun dari Lebak Bulus sampai Bundaran HI' });
     const stops = within(map).getAllByRole('listitem');
     expect(stops).toHaveLength(13);
     expect(stops[0]).toHaveTextContent('Lebak Bulus, belum disimulasikan');
-    expect(stops[12]).toHaveTextContent('Bundaran HI Bank Jakarta, Disimulasikan');
+    expect(stops[12]).toHaveTextContent('Bundaran HI, Disimulasikan');
     expect(within(map).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#station']);
-    const live = screen.getByRole('region', { name: 'Stasiun Bundaran HI Bank Jakarta' });
+    const live = screen.getByRole('region', { name: 'Stasiun Bundaran HI' });
     expect(within(live).getByRole('region', { name: id['kpi.title'] })).toBeTruthy();
     expect(within(live).getByRole('link', { name: id['station.open'] })).toHaveAttribute('href', '#station');
     expect(screen.getByRole('region', { name: id['panel.alerts'] })).toBeTruthy();
@@ -276,15 +276,15 @@ describe('App shell', () => {
   it('the station menu lists the line; only Bundaran HI and Semua stasiun can be chosen', async () => {
     const user = userEvent.setup();
     setup({ lang: 'en' });
-    await user.click(screen.getByRole('button', { name: 'Station: BHI Bundaran HI Bank Jakarta' }));
-    const menu = screen.getByRole('menu', { name: 'Station: BHI Bundaran HI Bank Jakarta' });
+    await user.click(screen.getByRole('button', { name: 'Station: BHI Bundaran HI' }));
+    const menu = screen.getByRole('menu', { name: 'Station: BHI Bundaran HI' });
     const items = within(menu).getAllByRole('menuitemradio');
     expect(items.map((i) => i.textContent)).toEqual([
       'All stations',
       ...['Lebak Bulus', 'Fatmawati', 'Cipete Raya', 'Haji Nawi', 'Blok A', 'Blok M', 'ASEAN', 'Senayan', 'Istora', 'Bendungan Hilir', 'Setiabudi', 'Dukuh Atas'].map(
         (n) => n,
       ),
-      'Bundaran HI Bank Jakarta',
+      'Bundaran HI',
     ]);
     // Said once over the 12, and still read with each of them.
     const off = within(menu).getByRole('group', { name: 'Not simulated yet' });
