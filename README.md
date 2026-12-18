@@ -11,7 +11,7 @@ Simulation recording
 
 ## What it is
 
-MRT3D Sim simulates a day at Bundaran HI Bank Jakarta station: trains, passengers, lifts and
+MRT3D Sim simulates a day at Bundaran HI station: trains, passengers, lifts and
 escalators. This dashboard is the control room view of that simulation. It shows headway, platform
 load, facility status, alerts and trains, and lets a presenter change the clock, pause, and inject or
 clear incidents while the 3D viewer shows the same state. It reads everything from the `api` and
