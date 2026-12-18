@@ -33,10 +33,9 @@ export function StationMenu() {
       }
       items={[
         { id: ALL, label: t('nav.network'), icon: <Route size={16} aria-hidden="true" /> },
-        ...LINE.stations.map((s) =>
-          s.status === 'live' ? { id: s.id, label: s.name } : { id: s.id, label: s.name, disabled: true, hint: t('station.not_simulated') },
-        ),
+        ...LINE.stations.map((s) => ({ id: s.id, label: s.name, disabled: s.status !== 'live' })),
       ]}
+      disabledLabel={t('station.not_simulated.group')}
       value={all ? ALL : LIVE_STATION.id}
       onSelect={(id) => {
         location.hash = id === ALL ? '#network' : '#station';

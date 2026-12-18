@@ -126,6 +126,7 @@
   "nav.network": "All stations",
   "station.menu": "Station: {name}",
   "station.not_simulated": "not simulated yet",
+  "station.not_simulated.group": "Not simulated yet",
   "station.live": "Simulated",
   "station.open": "Open station",
   "panel.line": "{line}, south to north",

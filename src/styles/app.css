@@ -2108,12 +2108,12 @@ select.field {
   white-space: nowrap;
 }
 
-.menu-item-hint {
-  margin-left: auto;
-  padding-left: var(--space-4);
+.menu-group-label {
+  padding: var(--space-1) 10px;
   color: var(--text-muted);
   font-size: var(--text-xs);
-  font-weight: 400;
+  line-height: 16px;
+  font-weight: 600;
 }
 
 /* ---------- network overview: line schematic, across on wide screens, down on narrow ones ---------- */

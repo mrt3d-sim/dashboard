@@ -269,11 +269,21 @@ describe('App shell', () => {
     expect(items.map((i) => i.textContent)).toEqual([
       'All stations',
       ...['Lebak Bulus', 'Fatmawati', 'Cipete Raya', 'Haji Nawi', 'Blok A', 'Blok M', 'ASEAN', 'Senayan', 'Istora', 'Bendungan Hilir', 'Setiabudi', 'Dukuh Atas'].map(
-        (n) => `${n}not simulated yet`,
+        (n) => n,
       ),
       'Bundaran HI Bank Jakarta',
     ]);
-    expect(items.filter((i) => i.getAttribute('aria-disabled') === 'true')).toHaveLength(12);
+    // Said once over the 12, and still read with each of them.
+    const off = within(menu).getByRole('group', { name: 'Not simulated yet' });
+    expect(within(menu).getAllByText(/not simulated/i)).toHaveLength(1);
+    const disabled = items.filter((i) => i.getAttribute('aria-disabled') === 'true');
+    expect(disabled).toHaveLength(12);
+    for (const item of disabled) {
+      expect(off).toContainElement(item);
+      expect(item).toHaveAccessibleDescription('Not simulated yet');
+    }
+    expect(off).not.toContainElement(items[0]!);
+    expect(off).not.toContainElement(items[13]!);
     expect(items[13]).toHaveAttribute('aria-checked', 'true');
     expect(items[13]).toHaveFocus();
     await user.click(items[1]!);

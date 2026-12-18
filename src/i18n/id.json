@@ -126,6 +126,7 @@
   "nav.network": "Semua stasiun",
   "station.menu": "Stasiun: {name}",
   "station.not_simulated": "belum disimulasikan",
+  "station.not_simulated.group": "Belum disimulasikan",
   "station.live": "Disimulasikan",
   "station.open": "Buka stasiun",
   "panel.line": "{line}, selatan ke utara",

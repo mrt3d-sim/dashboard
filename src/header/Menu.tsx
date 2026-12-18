@@ -45,9 +45,8 @@ export interface MenuItem<T extends string> {
   label: string;
   icon?: ReactNode;
   lang?: string;
-  /** Shown, reachable with the arrows, but not selectable; `hint` says why. */
+  /** Shown, reachable with the arrows, but not selectable; the menu's `disabledLabel` says why. */
   disabled?: boolean;
-  hint?: string;
 }
 
 interface MenuProps<T extends string> {
@@ -63,10 +62,12 @@ interface MenuProps<T extends string> {
   footer?: ReactNode;
   /** Extra class on the root, e.g. to open the menu from the left edge. */
   className?: string;
+  /** Says once, over the disabled items, why they cannot be chosen; each of them is described by it. */
+  disabledLabel?: string;
 }
 
 /** Menu button with `menuitemradio` items (WAI-ARIA menu button): Enter/Space/↓ open, arrows move, Enter selects, Esc closes. */
-export function Menu<T extends string>({ label, trigger, triggerClass, items, value, onSelect, footer, className }: MenuProps<T>) {
+export function Menu<T extends string>({ label, trigger, triggerClass, items, value, onSelect, footer, className, disabledLabel }: MenuProps<T>) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -103,6 +104,36 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
     } else if (e.key === 'Tab') setOpen(false);
   };
 
+  const row = (it: MenuItem<T>, i: number) => (
+    <div
+      key={it.id}
+      ref={(el) => {
+        refs.current[i] = el;
+      }}
+      role="menuitemradio"
+      aria-checked={it.id === value}
+      aria-disabled={it.disabled || undefined}
+      aria-describedby={it.disabled && disabledLabel ? `${id}-off` : undefined}
+      tabIndex={-1}
+      lang={it.lang}
+      className="menu-item"
+      onClick={() => choose(it.id)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          choose(it.id);
+        }
+      }}
+    >
+      {it.icon}
+      <span>{it.label}</span>
+      {it.id === value ? <Check className="menu-check" size={16} aria-hidden="true" /> : null}
+    </div>
+  );
+  // shortcut: one group from the first to the last disabled item, right while they are contiguous (the station menu); split into runs if not.
+  const first = disabledLabel ? items.findIndex((it) => it.disabled) : -1;
+  const last = items.findLastIndex((it) => it.disabled);
+
   return (
     <div className={className ? `menu-root ${className}` : 'menu-root'} ref={root}>
       <button
@@ -127,32 +158,20 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
       </button>
       {open ? (
         <div className="menu" role="menu" id={id} aria-label={label} onKeyDown={onMenuKey}>
-          {items.map((it, i) => (
-            <div
-              key={it.id}
-              ref={(el) => {
-                refs.current[i] = el;
-              }}
-              role="menuitemradio"
-              aria-checked={it.id === value}
-              aria-disabled={it.disabled || undefined}
-              tabIndex={-1}
-              lang={it.lang}
-              className="menu-item"
-              onClick={() => choose(it.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  choose(it.id);
-                }
-              }}
-            >
-              {it.icon}
-              <span>{it.label}</span>
-              {it.hint ? <span className="menu-item-hint">{it.hint}</span> : null}
-              {it.id === value ? <Check className="menu-check" size={16} aria-hidden="true" /> : null}
-            </div>
-          ))}
+          {first < 0 ? (
+            items.map(row)
+          ) : (
+            <>
+              {items.slice(0, first).map(row)}
+              <div role="group" aria-labelledby={`${id}-off`}>
+                <div id={`${id}-off`} className="menu-group-label">
+                  {disabledLabel}
+                </div>
+                {items.slice(first, last + 1).map((it, i) => row(it, first + i))}
+              </div>
+              {items.slice(last + 1).map((it, i) => row(it, last + 1 + i))}
+            </>
+          )}
           {footer}
         </div>
       ) : null}

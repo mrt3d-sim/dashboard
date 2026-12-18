@@ -15,10 +15,16 @@ for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
     await expect(menu).toBeInViewport();
     const items = menu.getByRole('menuitemradio');
     await expect(items).toHaveCount(14);
+    // "belum disimulasikan" is said once, over the 12, and read with each of them.
+    const off = menu.getByRole('group', { name: 'Belum disimulasikan' });
+    await expect(off).toBeVisible();
+    await expect(menu.getByText(/belum disimulasikan/i)).toHaveCount(1);
     for (const [i, name] of OTHERS.entries()) {
-      await expect(items.nth(i + 1)).toHaveText(`${name}belum disimulasikan`);
+      await expect(items.nth(i + 1)).toHaveText(name);
       await expect(items.nth(i + 1)).toHaveAttribute('aria-disabled', 'true');
+      await expect(items.nth(i + 1)).toHaveAccessibleDescription('Belum disimulasikan');
     }
+    await expect(off.getByRole('menuitemradio')).toHaveCount(12);
     await expect(items.last()).toHaveAttribute('aria-checked', 'true');
     await page.screenshot({ path: `test-results/station-menu-${vp.width}.png` });
     // Disabled: force the press past Playwright's actionability wait; nothing may happen.
