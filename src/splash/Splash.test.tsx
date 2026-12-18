@@ -72,7 +72,7 @@ describe('Splash', () => {
   it('renders the disclaimer, loading label and busy state; animation hidden', () => {
     mount();
     expect(screen.getByText(id['disclaimer.id'])).toBeTruthy();
-    expect(screen.getByText(id['disclaimer.en'])).toBeTruthy();
+    expect(screen.queryByText(id['disclaimer.en'])).toBeNull();
     const region = screen.getByLabelText(id['splash.loading']);
     expect(region.getAttribute('aria-busy')).toBe('true');
     expect(screen.getByTestId('lottie').closest('[aria-hidden="true"]')).not.toBeNull();

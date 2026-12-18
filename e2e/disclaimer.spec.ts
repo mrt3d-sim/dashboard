@@ -1,10 +1,11 @@
-import { DISCLAIMER_EN, DISCLAIMER_ID, expect, setLang, skipSplash, test, waitPopulated } from './helpers';
+import { DISCLAIMER_EN, DISCLAIMER_ID, expect, expectDisclaimer, setLang, skipSplash, test, waitPopulated } from './helpers';
 
 const VIEWPORTS = [
   { width: 1280, height: 800 },
   { width: 1440, height: 900 },
   { width: 720, height: 780 },
   { width: 390, height: 844 },
+  { width: 360, height: 740 },
 ];
 
 for (const vp of VIEWPORTS) {
@@ -16,12 +17,9 @@ for (const vp of VIEWPORTS) {
       await page.goto('/');
       await waitPopulated(page);
       const footer = page.getByRole('contentinfo');
-      const en = footer.getByText(DISCLAIMER_EN, { exact: true });
-      await expect(en).toBeInViewport({ ratio: 1 });
-      if (lang === 'id') await expect(footer.getByText(DISCLAIMER_ID, { exact: true })).toBeInViewport({ ratio: 1 });
-      else await expect(page.getByText(DISCLAIMER_ID)).toHaveCount(0);
+      await expectDisclaimer(footer, lang);
       // Decision 131: the bar is the bottom edge of the viewport, never between header and content.
-      await expect(page.getByRole('banner').getByText(DISCLAIMER_EN)).toHaveCount(0);
+      await expect(page.getByRole('banner').getByText(lang === 'id' ? DISCLAIMER_ID : DISCLAIMER_EN)).toHaveCount(0);
       const atBottom = async () => {
         const bar = (await footer.boundingBox())!;
         expect(bar.y + bar.height).toBeCloseTo(vp.height, 0);
@@ -31,7 +29,7 @@ for (const vp of VIEWPORTS) {
       // The page scrolls; the disclaimer never leaves the screen, and the end of the page clears it.
       await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
       expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
-      await expect(en).toBeInViewport({ ratio: 1 });
+      await expectDisclaimer(footer, lang);
       await atBottom();
       const last = (await page.locator('main [data-area]').last().boundingBox())!;
       const bottomBar = vp.width < 600 ? (await page.getByRole('navigation').boundingBox())! : (await footer.boundingBox())!;
@@ -51,9 +49,22 @@ for (const view of ['trains', 'facilities', 'incidents', 'controls', 'network'])
     await skipSplash(page);
     await page.goto(`/#${view}`);
     await waitPopulated(page);
-    for (const text of [DISCLAIMER_ID, DISCLAIMER_EN]) await expect(page.getByText(text, { exact: true })).toBeInViewport({ ratio: 1 });
+    await expectDisclaimer(page.getByRole('contentinfo'), 'id');
   });
 }
+
+test('switching the language swaps the disclaimer line in place', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await skipSplash(page);
+  await page.goto('/');
+  await waitPopulated(page);
+  const footer = page.getByRole('contentinfo');
+  await expectDisclaimer(footer, 'id');
+  await page.getByRole('button', { name: /^Menu/ }).click();
+  await page.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }).click();
+  await page.getByRole('menuitemradio', { name: 'English' }).click();
+  await expectDisclaimer(footer, 'en');
+});
 
 test('header fits at 1280x800 in ID', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

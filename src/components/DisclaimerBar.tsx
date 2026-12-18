@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { useHeightVar } from '../header/heightVar';
 import { useI18n } from '../i18n/I18nProvider';
 
-/** NFR-10. `fixed`: the app's bar at the bottom of the viewport (decision 131); its height is `--disc-h`, room the page keeps free. */
+/** NFR-10, decision 142: one line in the active language only. `fixed`: the app's bar at the bottom of the viewport (decision 131); its height is `--disc-h`, room the page keeps free. */
 export function DisclaimerBar({ fixed = false }: { fixed?: boolean }) {
   const { lang, t } = useI18n();
   const ref = useRef<HTMLElement>(null);
@@ -11,12 +11,7 @@ export function DisclaimerBar({ fixed = false }: { fixed?: boolean }) {
   const body = (
     <>
       <Info size={16} aria-hidden="true" />
-      <div>
-        {lang === 'id' ? <p lang="id">{t('disclaimer.id')}</p> : null}
-        <p lang="en" className={lang === 'id' ? 'disclaimer-sub' : undefined}>
-          {t('disclaimer.en')}
-        </p>
-      </div>
+      <p lang={lang}>{t(lang === 'id' ? 'disclaimer.id' : 'disclaimer.en')}</p>
     </>
   );
   return fixed ? (

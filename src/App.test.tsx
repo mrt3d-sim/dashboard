@@ -164,21 +164,19 @@ describe('App header', () => {
 });
 
 describe('App shell', () => {
-  it('ID mode shows both disclaimer lines in the footer bar, not in the header (decision 131)', () => {
+  it('ID mode shows only the ID disclaimer line, in the footer bar, not in the header (decisions 131, 142)', () => {
     setup();
-    expect(within(screen.getByRole('banner')).queryByText(id['disclaimer.en'])).toBeNull();
-    const header = screen.getByRole('contentinfo');
-    expect(within(header).getByText(id['disclaimer.id'])).toBeTruthy();
-    expect(within(header).getByText(id['disclaimer.en'])).toBeTruthy();
-    expect(within(header).getByText(id['disclaimer.id']).getAttribute('lang')).toBe('id');
-    expect(within(header).getByText(id['disclaimer.en']).getAttribute('lang')).toBe('en');
+    expect(within(screen.getByRole('banner')).queryByText(id['disclaimer.id'])).toBeNull();
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByText(id['disclaimer.id']).getAttribute('lang')).toBe('id');
+    expect(within(footer).queryByText(id['disclaimer.en'])).toBeNull();
   });
 
   it('EN mode shows only the EN disclaimer line', () => {
     setup({ lang: 'en' });
-    const header = screen.getByRole('contentinfo');
-    expect(within(header).getByText(en['disclaimer.en'])).toBeTruthy();
-    expect(within(header).queryByText(id['disclaimer.id'])).toBeNull();
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByText(en['disclaimer.en']).getAttribute('lang')).toBe('en');
+    expect(within(footer).queryByText(id['disclaimer.id'])).toBeNull();
   });
 
   it('links point at configured URLs', () => {
@@ -436,7 +434,6 @@ describe('App panel error boundary', () => {
       expect(within(trains).getByRole('button', { name: id['error.reload'] })).toBeInTheDocument();
       const header = screen.getByRole('contentinfo');
       expect(within(header).getByText(id['disclaimer.id'])).toBeVisible();
-      expect(within(header).getByText(id['disclaimer.en'])).toBeVisible();
       const headway = screen.getByRole('region', { name: id['panel.headway'] });
       expect(within(headway).queryByRole('alert')).toBeNull();
       expect(within(headway).getByRole('table')).toBeTruthy();

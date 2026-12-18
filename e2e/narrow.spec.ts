@@ -1,4 +1,4 @@
-import { DISCLAIMER_EN, DISCLAIMER_ID, expect, setLang, skipSplash, test, waitPopulated } from './helpers';
+import { expect, expectDisclaimer, setLang, skipSplash, test, waitPopulated } from './helpers';
 
 // Half of a 1440×900 screen, below the macOS menu bar and the Chrome toolbar (decision 26).
 const NARROW = { width: 720, height: 780 };
@@ -11,9 +11,7 @@ for (const lang of ['id', 'en'] as const) {
     await setLang(page, lang);
     await page.goto('/');
     await waitPopulated(page);
-    const header = page.getByRole('contentinfo');
-    await expect(header.getByText(DISCLAIMER_EN, { exact: true })).toBeInViewport({ ratio: 1 });
-    if (lang === 'id') await expect(header.getByText(DISCLAIMER_ID, { exact: true })).toBeInViewport({ ratio: 1 });
+    await expectDisclaimer(page.getByRole('contentinfo'), lang);
     const geo = await page.evaluate(() => {
       const band = document.querySelector('.header') as HTMLElement;
       return {
@@ -61,8 +59,7 @@ test('720 px: splash disclaimer visible', async ({ page }) => {
   await page.goto('/');
   const splash = page.locator('.splash');
   await expect(splash).toBeVisible();
-  await expect(splash.getByText(DISCLAIMER_EN, { exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(splash.getByText(DISCLAIMER_ID, { exact: true })).toBeInViewport({ ratio: 1 });
+  await expectDisclaimer(splash, 'id');
 });
 
 for (const view of ['', '#trains', '#facilities', '#incidents', '#controls']) {

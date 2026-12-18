@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { DISCLAIMER_EN, DISCLAIMER_ID, expect, setLang, skipSplash, test } from './helpers';
+import { expect, expectDisclaimer, setLang, skipSplash, test } from './helpers';
 
 const snapshot = JSON.parse(
   readFileSync(new URL('../public/mock/bhi-weekday-am-peak.ndjson', import.meta.url), 'utf8').split('\n')[0] ?? '',
@@ -28,12 +28,6 @@ async function serveFixture(page: Page, body: unknown): Promise<string[]> {
   return errors;
 }
 
-async function expectDisclaimer(page: Page): Promise<void> {
-  const header = page.getByRole('contentinfo');
-  await expect(header.getByText(DISCLAIMER_ID, { exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(header.getByText(DISCLAIMER_EN, { exact: true })).toBeInViewport({ ratio: 1 });
-}
-
 for (const vp of VIEWPORTS) {
   test(`panel crash keeps disclaimer and other panels ${vp.width}x${vp.height}`, async ({ page }) => {
     await page.setViewportSize(vp);
@@ -47,7 +41,7 @@ for (const vp of VIEWPORTS) {
     await expect(trains.getByRole('button', { name: 'Muat ulang' })).toBeVisible();
     await expect(page.locator('[data-area=headway] table')).toBeVisible();
     await expect(page.locator('.clock-sim')).toHaveText(/\d\d\.\d\d\.\d\d WIB/);
-    await expectDisclaimer(page);
+    await expectDisclaimer(page.getByRole('contentinfo'), 'id');
     expect(errors).toHaveLength(1);
     await page.screenshot({ path: `test-results/error-panel-${vp.width}.png` });
   });
@@ -62,7 +56,7 @@ for (const vp of VIEWPORTS) {
     await expect(alert).toContainText('Dasbor gagal ditampilkan');
     await expect(alert.getByText('Galat', { exact: true })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('img', { name: 'MRT3D Sim' })).toBeVisible();
-    await expectDisclaimer(page);
+    await expectDisclaimer(page.getByRole('contentinfo'), 'id');
     const reload = page.getByRole('button', { name: 'Muat ulang' });
     await expect(reload).toBeInViewport({ ratio: 1 });
     expect(errors.length).toBeGreaterThan(0);

@@ -1,9 +1,10 @@
 import type { Locator } from '@playwright/test';
-import { DISCLAIMER_EN, DISCLAIMER_ID, expect, setLang, test } from './helpers';
+import { expect, expectDisclaimer, setLang, test } from './helpers';
 
 const VIEWPORTS = [
   { width: 1280, height: 800 },
   { width: 1440, height: 900 },
+  { width: 390, height: 844 },
 ];
 
 const frame = (canvas: Locator) => canvas.screenshot().then((b) => b.toString('base64'));
@@ -16,12 +17,7 @@ for (const vp of VIEWPORTS) {
       await page.goto('/');
       const splash = page.locator('.splash');
       await expect(splash).toBeVisible();
-      await expect(splash.getByText(DISCLAIMER_EN, { exact: true })).toBeInViewport({ ratio: 1 });
-      if (lang === 'id') {
-        await expect(splash.getByText(DISCLAIMER_ID, { exact: true })).toBeInViewport({ ratio: 1 });
-      } else {
-        await expect(splash.getByText(DISCLAIMER_ID)).toHaveCount(0);
-      }
+      await expectDisclaimer(splash, lang);
     });
   }
 }
