@@ -24,11 +24,30 @@ Recommended sibling folder is `~/code/mrt3d-sim/`; any folder works as long as
    - `pnpm dev` to use the real `api` on localhost:8080 (start it from `platform` with `make up`)
    - `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e` to run all checks
      (first run needs `pnpm exec playwright install chromium`)
-   - Live acceptance with the compose stack up (`make up`, `make demo-reset` in `platform`):
-     `LIVE_API=1 DEMO_BEARER=<access token> pnpm exec playwright test --project live-api`. The token is one
-     of an account that may control the simulation:
-     `docker compose exec -T auth /auth token mint --login <username>` in `platform` (valid for 10 minutes)
+   - Live acceptance: see below
 5. Before each commit: `bash ../platform/scripts/check-secrets.sh .`
+
+## Live acceptance
+
+`e2e/live.spec.ts` drives a running stack. It resets the simulation, so run it against a throwaway one, not the
+one you work with:
+
+`LIVE_API=1 DEMO_BEARER=<access token> pnpm exec playwright test --project live-api`
+
+| Variable | Default | What it is |
+|---|---|---|
+| `DEMO_BEARER` | none | Access token of an account with `sim.control`: `docker compose exec -T auth /auth token mint --login <username>` in `platform` (valid for 10 minutes) |
+| `API_BASE_URL` | `http://localhost:8080` | The `api` |
+| `DASHBOARD_URL` | `http://localhost:5173` | This app, built with the addresses of that stack |
+| `AUTH_URL` | `http://localhost:8083` | `auth`; the test puts the session cookie on its host |
+| `PLATFORM_DIR` | `../platform` | Where `docker compose` runs for the two steps below |
+| `COMPOSE_PROJECT_NAME` | `mrt3d-sim` | Read by `docker compose` itself: the project whose services are stopped and restarted |
+| `LIVE_STEP` | none | One step alone: `timeout` stops and starts the simulator, `reconnect` restarts the `api`, `replay` needs an `api` with `REPLAY_FIXTURE` |
+
+Addresses have no slash at the end. A second stack needs its own project name, other published ports (an override
+file: `ports: !override [...]`, because compose adds to a list otherwise) and its addresses in
+`AUTH_PUBLIC_ORIGIN`, `AUTH_ALLOWED_ORIGINS`, `AUTH_ADMIN_URL` and `CORS_ALLOWED_ORIGINS`. `docker compose -p <name>
+down -v` removes it.
 
 Use desktop Chrome at 1280×800 or larger.
 

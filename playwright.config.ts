@@ -30,7 +30,7 @@ export default defineConfig({
             name: 'live-api',
             testMatch: /live\.spec\.ts/,
             workers: 1,
-            use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5173' },
+            use: { ...devices['Desktop Chrome'], baseURL: process.env['DASHBOARD_URL'] ?? 'http://localhost:5173' },
           },
         ]
       : []),

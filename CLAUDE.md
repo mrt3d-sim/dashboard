@@ -32,7 +32,8 @@ pnpm lint             # eslint
 pnpm typecheck        # tsc -b --noEmit
 pnpm test             # vitest (unit + component)
 pnpm e2e              # Playwright: mock and live (a11y) projects
-LIVE_API=1 pnpm exec playwright test --project live-api   # live acceptance, needs the compose stack up
+LIVE_API=1 DEMO_BEARER=<access token> pnpm exec playwright test --project live-api   # live acceptance on a throwaway stack (SETUP.md);
+                      # API_BASE_URL, DASHBOARD_URL, AUTH_URL, PLATFORM_DIR, COMPOSE_PROJECT_NAME point it there
 pnpm gen:types        # regenerate types from ../platform/contracts
 pnpm sync:upstream    # sync upstream fixtures/contracts
 bash ../platform/scripts/check-secrets.sh .
