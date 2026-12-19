@@ -4,7 +4,7 @@ import { DisclaimerBar } from '../components/DisclaimerBar';
 import { useI18n } from '../i18n/I18nProvider';
 import { useTheme } from '../theme/theme';
 import './wasm';
-import { INTRO, OUTRO, REDUCED_MOTION_FRAME, SPLASH_HARD_CAP_MS, SPLASH_REDUCED_MS } from './markers';
+import { INTRO, OUTRO, REDUCED_MOTION_FRAME, SPLASH_HARD_CAP_MS, SPLASH_REDUCED_MS, SPLASH_SPEED } from './markers';
 
 const SRC = {
   light: `${import.meta.env.BASE_URL}splash-light.lottie`,
@@ -96,6 +96,7 @@ export function Splash({ onDone, reducedMotion }: { onDone(): void; reducedMotio
             src={SRC[resolved]}
             autoplay={!reducedMotion}
             loop={false}
+            speed={SPLASH_SPEED}
             segment={reducedMotion ? undefined : INTRO_SEGMENT}
             dotLottieRefCallback={setPlayer}
           />

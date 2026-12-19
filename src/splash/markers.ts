@@ -11,5 +11,7 @@ function range(name: string): Range {
 export const INTRO: Range = range('intro');
 export const OUTRO: Range = range('outro');
 export const REDUCED_MOTION_FRAME: number = data.reducedMotionFrame;
-export const SPLASH_HARD_CAP_MS = 2700;
+/** The intro and outro last 2.9 s at speed 1; at 1.5 they end on their own before the hard cap (NFR-11). */
+export const SPLASH_SPEED = 1.5;
+export const SPLASH_HARD_CAP_MS = 2300;
 export const SPLASH_REDUCED_MS = 1500;

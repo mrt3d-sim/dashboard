@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import id from '../i18n/id.json';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { setTheme } from '../theme/theme';
+import { INTRO, OUTRO, SPLASH_HARD_CAP_MS, SPLASH_SPEED } from './markers';
 import { Splash } from './Splash';
 import { useSplashGate } from './useSplashGate';
 
@@ -82,6 +83,7 @@ describe('Splash', () => {
     const { onDone } = mount();
     expect(lastProps().autoplay).toBe(true);
     expect(lastProps().loop).toBe(false);
+    expect(lastProps().speed).toBe(SPLASH_SPEED);
     expect(lastProps().segment).toEqual([0, 72]);
     expect(String(lastProps().src)).toContain('splash-light.lottie');
     act(() => fake().emit('load'));
@@ -118,9 +120,14 @@ describe('Splash', () => {
     expect(calls().at(-1)).toBe('120,135');
   });
 
-  it('calls onDone once by the 2700 ms hard cap', () => {
+  it('the hard cap leaves room for the whole animation at its playing speed', () => {
+    const frames = INTRO[1] - INTRO[0] + (OUTRO[1] - OUTRO[0]);
+    expect((frames / 30 / SPLASH_SPEED) * 1000 + 300).toBeLessThan(SPLASH_HARD_CAP_MS);
+  });
+
+  it('calls onDone once by the 2300 ms hard cap', () => {
     const { onDone } = mount();
-    act(() => void vi.advanceTimersByTime(2699));
+    act(() => void vi.advanceTimersByTime(2299));
     expect(onDone).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(1));
     expect(onDone).toHaveBeenCalledTimes(1);
