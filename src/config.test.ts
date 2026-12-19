@@ -8,6 +8,7 @@ describe('readConfig', () => {
       wsUrl: 'ws://localhost:8080/api/v1/stream',
       viewerUrl: 'http://localhost:5174',
       webUrl: 'http://localhost:4321',
+      authUrl: '',
       mockMode: false,
       mockRate: 1,
     });
@@ -34,6 +35,11 @@ describe('readConfig', () => {
     expect(readConfig({ VITE_MOCK_MODE: 'true' }, '').mockMode).toBe(true);
     expect(readConfig({ VITE_MOCK_MODE: 'false' }, '').mockMode).toBe(false);
     expect(readConfig({ VITE_MOCK_MODE: '' }, '').mockMode).toBe(false);
+  });
+
+  it('reads the auth url, which mock mode never uses', () => {
+    expect(readConfig({ VITE_AUTH_URL: 'http://localhost:8083/' }, '').authUrl).toBe('http://localhost:8083');
+    expect(readConfig({ VITE_AUTH_URL: 'http://localhost:8083', VITE_MOCK_MODE: 'true' }, '').authUrl).toBe('');
   });
 
   it('parses mockRate from query, falling back to 1', () => {

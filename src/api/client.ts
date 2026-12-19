@@ -4,7 +4,9 @@ export type ControlOutcome =
   | { kind: 'ack'; result: ControlResult }
   | { kind: 'reject'; reason: ReasonKey; status: number }
   | { kind: 'timeout' }
-  | { kind: 'unreachable' };
+  | { kind: 'unreachable' }
+  /** 401 also after a refresh: the session has ended. */
+  | { kind: 'unauthorized' };
 
 export interface ApiClient {
   setSpeed(multiplier: number): Promise<ControlOutcome>;
@@ -31,15 +33,17 @@ async function readReason(res: Response): Promise<ReasonKey> {
 
 export function createApiClient(
   baseUrl: string,
+  /** Gets a new access token; false when the session has ended. */
+  refresh: () => Promise<boolean> = () => Promise.resolve(false),
   fetchImpl: typeof fetch = (...args) => fetch(...args),
   timeoutMs: number = DEFAULT_TIMEOUT_MS,
 ): ApiClient {
   const base = baseUrl.replace(/\/+$/, '');
 
-  async function control(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<ControlOutcome> {
+  async function send(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<ControlOutcome> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const init: RequestInit = { method, signal: controller.signal };
+    const init: RequestInit = { method, signal: controller.signal, credentials: 'include' };
     if (body !== undefined) {
       init.headers = { 'Content-Type': 'application/json' };
       init.body = JSON.stringify(body);
@@ -53,6 +57,7 @@ export function createApiClient(
           return { kind: 'reject', reason: 'internal_error', status: res.status };
         }
       }
+      if (res.status === 401) return { kind: 'unauthorized' };
       if (res.status === 504) return { kind: 'timeout' };
       return { kind: 'reject', reason: await readReason(res), status: res.status };
     } catch {
@@ -60,6 +65,11 @@ export function createApiClient(
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  async function control(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<ControlOutcome> {
+    const first = await send(method, path, body);
+    return first.kind === 'unauthorized' && (await refresh().catch(() => false)) ? send(method, path, body) : first;
   }
 
   return {

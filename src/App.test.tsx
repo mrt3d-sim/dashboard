@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -12,12 +12,16 @@ import en from './i18n/en.json';
 import id from './i18n/id.json';
 import { setShortcuts } from './controls/shortcuts';
 import { I18nProvider, type Lang } from './i18n/I18nProvider';
-import { StoreProvider } from './state/StoreProvider';
+import type { SessionView } from './session/useSession';
 import { makeDelta } from './state/testMessages';
 import { createStationStore } from './state/store';
+import { makeSession, OPERATOR } from './testApp';
 import { setTheme } from './theme/theme';
 
-vi.mock('./source/useDataSource', () => ({ useDataSource: vi.fn() }));
+const stream = vi.hoisted(() => ({ player: null, play: () => Promise.resolve(true), live: () => {} }));
+const session = vi.hoisted(() => ({ view: null as SessionView | null }));
+vi.mock('./source/useStream', () => ({ useStream: () => stream }));
+vi.mock('./session/useSession', async (original) => ({ ...(await original<object>()), useSession: () => session.view }));
 vi.mock('@lottiefiles/dotlottie-react', () => ({ DotLottieReact: () => null, setWasmUrl: () => {} }));
 
 const firstSnapshot = JSON.parse(
@@ -26,7 +30,7 @@ const firstSnapshot = JSON.parse(
 
 const client = {} as ApiClient;
 const baseConfig = readConfig(
-  { VITE_VIEWER_URL: 'http://viewer.test/', VITE_WEB_URL: 'http://web.test/' },
+  { VITE_VIEWER_URL: 'http://viewer.test/', VITE_WEB_URL: 'http://web.test/', VITE_AUTH_URL: 'http://auth.test' },
   '',
 );
 
@@ -38,9 +42,7 @@ function setup(opts: { seeded?: boolean; lang?: Lang; config?: Partial<AppConfig
   if (seeded) store.setConnection('connected');
   render(
     <I18nProvider initialLang={lang}>
-      <StoreProvider store={store}>
-        <App config={{ ...baseConfig, ...config }} store={store} client={api} />
-      </StoreProvider>
+      <App config={{ ...baseConfig, ...config }} store={store} client={api} />
     </I18nProvider>,
   );
   return store;
@@ -50,6 +52,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.setItem('splashSeen', '1');
   location.hash = '';
+  session.view = makeSession();
 });
 
 const go = (hash: string) =>
@@ -407,6 +410,69 @@ describe('pause shortcut', () => {
   });
 });
 
+describe('who is signed in (decision 225)', () => {
+  const tools = () => document.querySelector('.header-tools') as HTMLElement;
+  const order = () => Array.from(tools().querySelectorAll('.header-control')).map((e) => e.getAttribute('aria-label') ?? e.textContent);
+
+  it('a visitor: "Masuk" after language and theme, and it comes back to this view', () => {
+    session.view = makeSession({ user: null });
+    setup();
+    expect(order().slice(1, 4)).toEqual(['Bahasa: Bahasa Indonesia', 'Tema: Ikuti sistem', id['account.sign_in']]);
+    go('#controls');
+    const url = new URL(within(tools()).getByRole('link', { name: id['account.sign_in'] }).getAttribute('href')!);
+    expect(url.origin + url.pathname).toBe('http://auth.test/sign-in');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ return_to: location.href, theme: 'system', lang: 'id' });
+    expect(location.href).toMatch(/#controls$/);
+  });
+
+  it('a signed-in person: name, admin where they may open it, and a form that ends the session', () => {
+    const name = 'Raden Ajeng Kartini Djojo Adhiningrat binti Sosroningrat';
+    session.view = makeSession({ user: { ...OPERATOR, display_name: name, admin_url: 'http://cms.test/admin' } });
+    setup();
+    expect(order().slice(1, 6)).toEqual(['Bahasa: Bahasa Indonesia', 'Tema: Ikuti sistem', `Akun: ${name}`, 'Admin', id['account.sign_out']]);
+    const account = within(tools()).getByRole('link', { name: `Akun: ${name}` });
+    expect(account).toHaveAttribute('href', 'http://auth.test/account?theme=system&lang=id');
+    expect(account).toHaveAttribute('title', name);
+    expect(within(tools()).getByRole('link', { name: 'Admin' })).toHaveAttribute('href', 'http://cms.test/admin?theme=system&lang=id');
+    const form = within(tools()).getByRole('button', { name: id['account.sign_out'] }).closest('form')!;
+    expect([form.method, form.action, Object.fromEntries(new FormData(form))]).toEqual(['post', 'http://auth.test/v1/session/sign-out', { return_to: location.href }]);
+  });
+
+  it('no admin link without the right; nothing before auth has answered, nor without an auth service', () => {
+    setup();
+    expect(within(tools()).queryByRole('link', { name: 'Admin' })).toBeNull();
+    for (const [view, config] of [[{ user: undefined }, {}], [{ user: null }, { authUrl: '' }]] as const) {
+      cleanup();
+      session.view = makeSession(view);
+      setup({ config });
+      expect(order()).toHaveLength(5);
+    }
+  });
+
+  it('a visitor sees the incident but no button that would be refused, also in the clock popover and with P', async () => {
+    session.view = makeSession({ user: null });
+    const pause = vi.fn();
+    const store = setup({ client: { pause } as unknown as ApiClient });
+    act(() =>
+      store.receive(
+        makeDelta(firstSnapshot.seq + 1, {
+          clock: { ...firstSnapshot.clock, mode: 'simulated' },
+          alerts: [{ id: 'a1', key: 'alert.facility_out_of_service', params: { facility_id: 'ESC-P2' }, severity: 'warning', raised_at: '06:55:00', subject: { kind: 'facility', id: 'ESC-P2' }, incident_id: 'i1' }],
+        }),
+      ),
+    );
+    const alerts = screen.getByRole('region', { name: id['panel.alerts'] });
+    expect(within(alerts).getByText('Eskalator 2, peron tidak beroperasi')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Hapus insiden/ })).toBeNull();
+    const user = userEvent.setup();
+    await user.keyboard('p');
+    expect(pause).not.toHaveBeenCalled();
+    await user.click(clockButton());
+    const pop = screen.getByRole('dialog', { name: 'Simulasi 1×' });
+    expect(within(pop).queryByRole('button')).toBeNull();
+  });
+});
+
 describe('App splash gate', () => {
   it('shows only the splash until it finishes', async () => {
     sessionStorage.removeItem('splashSeen');
@@ -435,9 +501,7 @@ describe('App panel error boundary', () => {
       store.setConnection('connected');
       render(
         <I18nProvider initialLang="id">
-          <StoreProvider store={store}>
-            <App config={baseConfig} store={store} client={client} />
-          </StoreProvider>
+          <App config={baseConfig} store={store} client={client} />
         </I18nProvider>,
         rootOptions,
       );

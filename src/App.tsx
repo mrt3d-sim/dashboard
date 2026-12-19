@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
 import type { ApiClient } from './api/client';
-import { AppContextProvider } from './AppContext';
+import { AppContextProvider, useAppContext } from './AppContext';
 import { DisclaimerBar } from './components/DisclaimerBar';
 import { Panel, type Span } from './components/Panel';
 import type { AppConfig } from './config';
@@ -9,6 +9,7 @@ import { Shortcuts } from './controls/Pause';
 import { ControlsProvider } from './controls/useControl';
 import { PanelErrorBoundary } from './errors/ErrorBoundary';
 import { Header } from './header/Header';
+import { useControlsOff } from './header/mode';
 import { ModePopoverProvider } from './header/ModePopover';
 import { useI18n, type MessageKey } from './i18n/I18nProvider';
 import { KpiCards } from './kpi/KpiCards';
@@ -23,11 +24,13 @@ import { HeadwayPanel } from './panels/HeadwayPanel';
 import { LineMap, LiveStation } from './panels/network';
 import { FacilityTable, TabbedTable, TrainTable } from './panels/tables';
 import { LINE, LIVE_STATION } from './reference/stations';
-import { useDataSource } from './source/useDataSource';
+import type { SessionClient } from './session/session';
+import { useSession } from './session/useSession';
+import { useStream } from './source/useStream';
 import { Splash } from './splash/Splash';
 import { useSplashGate } from './splash/useSplashGate';
 import type { StationStore } from './state/store';
-import { useStation } from './state/StoreProvider';
+import { StoreProvider, useStation } from './state/StoreProvider';
 
 interface PanelSpec {
   titleKey: MessageKey;
@@ -77,7 +80,10 @@ function usePhone(): boolean {
 
 function Section({ area, span, view }: { area: Area; span: Span; view: ViewId }) {
   const { t, lang } = useI18n();
-  const waiting = useStation((s) => s.station === null) && area !== 'line';
+  const { player } = useAppContext();
+  // The way to the recording must not wait for a simulator that may never answer.
+  const gate = useControlsOff() === 'denied' && !player && (area === 'controls' || area === 'incidents');
+  const waiting = useStation((s) => s.station === null) && area !== 'line' && !gate;
   if (area === 'kpis') return <KpiCards />;
   if (area === 'occupancy') return <OccupancyChart span={span} />;
   const { titleKey, body: Body, quiet = false }: PanelSpec = PANELS[area];
@@ -98,8 +104,16 @@ function Section({ area, span, view }: { area: Area; span: Span; view: ViewId })
   );
 }
 
-export function App({ config, store, client }: { config: AppConfig; store: StationStore; client: ApiClient }) {
-  useDataSource(config, store);
+export function App({ config, store: liveStore, client, auth = null }: {
+  config: AppConfig;
+  store: StationStore;
+  client: ApiClient;
+  auth?: SessionClient | null;
+}) {
+  const stream = useStream(config, liveStore);
+  const session = useSession(auth);
+  const { player } = stream;
+  const store = player?.store ?? liveStore;
   // History the stream does not repeat: recorded from the first message, whatever view or splash is on screen.
   useEffect(() => {
     kpiBufferFor(store);
@@ -108,9 +122,15 @@ export function App({ config, store, client }: { config: AppConfig; store: Stati
   const gate = useSplashGate();
   const view = useView();
   const phone = usePhone();
-  const value = useMemo(() => ({ config, client }), [config, client]);
+  const value = useMemo(() => ({ config, client, session, ...stream }), [config, client, session, stream]);
   const { t } = useI18n();
   const main = useRef<HTMLElement>(null);
+  const shown = useRef(store);
+  useEffect(() => {
+    // The button that switched between the recording and the live stream is gone: the keyboard goes on in the page.
+    if (shown.current !== store && !config.mockMode) main.current?.focus({ preventScroll: true });
+    shown.current = store;
+  }, [store, config.mockMode]);
   useEffect(() => {
     // A link to a row scrolls to it instead (DataTable).
     if (!location.hash.includes('/')) document.documentElement.scrollTop = 0;
@@ -123,30 +143,33 @@ export function App({ config, store, client }: { config: AppConfig; store: Stati
 
   return (
     <AppContextProvider value={value}>
-      <ControlsProvider>
-        <ModePopoverProvider>
-          <button type="button" className="skip-link" onClick={() => main.current?.focus()}>
-            {t('nav.skip')}
-          </button>
-          <Shortcuts />
-          <AlertAnnouncer view={view} />
-          <Header />
-          <div className="shell">
-            <Rail view={view} />
-            <main className="page" ref={main} tabIndex={-1}>
-              <PageHead view={view} />
-              <div className="grid" data-view={view}>
-                {(view === 'network' && phone ? PHONE_NETWORK : LAYOUT[view]).map(([area, span]) => (
-                  <PanelErrorBoundary key={area}>
-                    <Section area={area} span={span} view={view} />
-                  </PanelErrorBoundary>
-                ))}
-              </div>
-            </main>
-          </div>
-          <DisclaimerBar fixed />
-        </ModePopoverProvider>
-      </ControlsProvider>
+      {/* Each switch starts a fresh page, so nothing of the live station is left in the recording. Mock mode has nothing to leave: an open menu stays open when the recording arrives. */}
+      <StoreProvider key={player && !config.mockMode ? 'recording' : 'live'} store={store}>
+        <ControlsProvider>
+          <ModePopoverProvider>
+            <button type="button" className="skip-link" onClick={() => main.current?.focus()}>
+              {t('nav.skip')}
+            </button>
+            <Shortcuts />
+            <AlertAnnouncer view={view} />
+            <Header />
+            <div className="shell">
+              <Rail view={view} />
+              <main className="page" ref={main} tabIndex={-1}>
+                <PageHead view={view} />
+                <div className="grid" data-view={view}>
+                  {(view === 'network' && phone ? PHONE_NETWORK : LAYOUT[view]).map(([area, span]) => (
+                    <PanelErrorBoundary key={area}>
+                      <Section area={area} span={span} view={view} />
+                    </PanelErrorBoundary>
+                  ))}
+                </div>
+              </main>
+            </div>
+            <DisclaimerBar fixed />
+          </ModePopoverProvider>
+        </ControlsProvider>
+      </StoreProvider>
     </AppContextProvider>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from 'react';
 import { useAppContext } from '../AppContext';
-import { useControlsOff } from '../header/mode';
+import { useControlsOff, usePlayback } from '../header/mode';
 import { useI18n, type Translate } from '../i18n/I18nProvider';
 import { VIEWS } from '../nav/views';
 import { useStation } from '../state/StoreProvider';
@@ -14,12 +14,15 @@ const PAUSE = (t: Translate) => t('control.pause');
 const RESUME = (t: Translate) => t('control.resume');
 
 function usePause(group: ControlGroup) {
-  const { client } = useAppContext();
+  const { client, player } = useAppContext();
   const off = useControlsOff();
   const ready = useStation((s) => s.station !== null);
-  const paused = useStation((s) => s.station?.snapshot.clock.paused ?? false);
+  const simPaused = useStation((s) => s.station?.snapshot.clock.paused ?? false);
+  const playback = usePlayback();
   const { run, pending } = useControl(group);
+  const paused = player ? playback.paused : simPaused;
   const key = paused ? 'control.resume' : 'control.pause';
+  if (player) return { label: key, pending: false, enabled: ready, toggle: paused ? player.resume : player.pause } as const;
   return { label: key, pending, enabled: off === null && ready, toggle: () => run(paused ? RESUME : PAUSE, () => (paused ? client.resume() : client.pause())) } as const;
 }
 

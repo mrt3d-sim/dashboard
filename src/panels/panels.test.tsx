@@ -1,7 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ApiClient } from '../api/client';
 import { AppContextProvider } from '../AppContext';
 import { readConfig } from '../config';
 import en from '../i18n/en.json';
@@ -9,12 +8,12 @@ import id from '../i18n/id.json';
 import { I18nProvider, type Lang } from '../i18n/I18nProvider';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
+import { makeApp } from '../testApp';
 import { makeSnapshot } from '../state/testMessages';
 import { HeadwayPanel } from './HeadwayPanel';
 import { PlatformTable, TabbedTable, TrainTable } from './tables';
 
 const config = { ...readConfig({}, ''), mockMode: true };
-const client = {} as ApiClient;
 
 const snapshot = makeSnapshot(100, {
   sim_time: '08:00:00',
@@ -42,7 +41,7 @@ function setup(lang: Lang = 'id', snap = snapshot) {
   render(
     <I18nProvider initialLang={lang}>
       <StoreProvider store={store}>
-        <AppContextProvider value={{ config, client }}>
+        <AppContextProvider value={makeApp({ config })}>
           <HeadwayPanel />
           <PlatformTable />
           <TrainTable />

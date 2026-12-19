@@ -1,14 +1,17 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient, ControlOutcome } from '../api/client';
-import { AppContextProvider } from '../AppContext';
+import { AppContextProvider, type AppContextValue } from '../AppContext';
 import { readConfig } from '../config';
 import id from '../i18n/id.json';
 import { I18nProvider } from '../i18n/I18nProvider';
 import type { Clock, FacilityId, Incident, Train } from '../contracts/types';
+import type { SessionView } from '../session/useSession';
+import { createPlayer } from '../source/recording';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
+import { makeApp, makeSession, OPERATOR } from '../testApp';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
 import { CONFIRM_GAP_MS } from './Confirm';
 import { ControlsPanel } from './ControlsPanel';
@@ -34,7 +37,7 @@ function fakeClient(outcome: ControlOutcome | Promise<ControlOutcome> = ACK) {
 
 const train = (tid: string, state: Train['state'], scheduled_departure: string): Train => ({ id: tid, state, track: 1, load: 0.4, delay_s: 0, position_m: 0, scheduled_departure });
 
-function setup(opts: { client?: ReturnType<typeof fakeClient>; mock?: boolean; paused?: boolean; mode?: Clock['mode']; trains?: Train[]; down?: FacilityId; incidents?: Incident[] } = {}) {
+function setup(opts: { client?: ReturnType<typeof fakeClient>; app?: Partial<AppContextValue>; paused?: boolean; mode?: Clock['mode']; trains?: Train[]; down?: FacilityId; incidents?: Incident[] } = {}) {
   const client = opts.client ?? fakeClient();
   const store = createStationStore();
   store.receive(
@@ -45,12 +48,11 @@ function setup(opts: { client?: ReturnType<typeof fakeClient>; mock?: boolean; p
       incidents: opts.incidents ?? [],
     }),
   );
-  const config = { ...readConfig({}, ''), mockMode: opts.mock ?? false };
   const user = userEvent.setup();
   render(
     <I18nProvider initialLang="id">
       <StoreProvider store={store}>
-        <AppContextProvider value={{ config, client }}>
+        <AppContextProvider value={makeApp({ client, ...opts.app })}>
           <ControlsProvider>
             <TimeControls />
             <IncidentControls />
@@ -364,21 +366,6 @@ describe('while disconnected', () => {
   });
 });
 
-describe('mock mode', () => {
-  it('disables every control', () => {
-    setup({ mock: true });
-    const all = [
-      ...screen.getAllByRole('radio'),
-      ...screen.getAllByRole('button'),
-      ...screen.getAllByRole('combobox'),
-      ...screen.getAllByRole('spinbutton'),
-      screen.getByLabelText(id['control.jump']),
-    ];
-    expect(all.length).toBeGreaterThan(8);
-    for (const el of all) expect((el as HTMLButtonElement).disabled).toBe(true);
-  });
-});
-
 describe('return to real time', () => {
   const button = () => screen.getByRole('button', { name: id['control.realtime'] });
 
@@ -603,14 +590,118 @@ describe('a recording the api replays', () => {
   });
 });
 
-describe('recording note', () => {
-  const panel = (mockRate: number, mockMode = true) => {
+describe('who may control (DASH-17)', () => {
+  function panel(session: Partial<SessionView>, over: Partial<AppContextValue> = {}, body = <ControlsPanel />) {
     const store = createStationStore();
     store.receive(makeSnapshot(1));
-    render(
+    store.setConnection('connected');
+    const tree = (s: Partial<SessionView>) => (
       <I18nProvider initialLang="id">
         <StoreProvider store={store}>
-          <AppContextProvider value={{ config: { ...readConfig({}, ''), mockMode, mockRate }, client: fakeClient() }}>
+          <AppContextProvider value={makeApp({ session: makeSession(s), ...over })}>
+            <ControlsProvider>{body}</ControlsProvider>
+          </AppContextProvider>
+        </StoreProvider>
+      </I18nProvider>
+    );
+    const { rerender } = render(tree(session));
+    return { store, become: (s: Partial<SessionView>) => rerender(tree(s)) };
+  }
+  const buttons = () => screen.queryAllByRole('button').map((b) => b.textContent);
+  const signIn = () => screen.queryByRole('link', { name: id['account.sign_in'] });
+
+  it('an operator gets the live controls', () => {
+    panel({});
+    expect(screen.getByRole('button', { name: id['control.incident.facility'] })).toBeEnabled();
+    expect(signIn()).toBeNull();
+  });
+
+  it.each([
+    ['a visitor', { user: null }, {}, 'gate.visitor', true],
+    ['a visitor where nobody can sign in', { user: null }, { config: readConfig({}, '') }, 'gate.no_auth', false],
+    ['a person without the permission', { user: { ...OPERATOR, permissions: ['content.view'] } }, {}, 'gate.no_permission', false],
+    ['a person whose session ended', { user: null, ended: true }, {}, 'gate.ended', true],
+  ] as const)('%s reads why, and can play the recording', async (_who, session, over, why, link) => {
+    const play = vi.fn(() => Promise.resolve(true));
+    panel(session as Partial<SessionView>, { ...over, play });
+    expect(screen.getByText(id[why])).toBeTruthy();
+    expect(buttons()).toEqual([id['recording.play']]);
+    expect(signIn() !== null).toBe(link);
+    await userEvent.click(screen.getByRole('button', { name: id['recording.play'] }));
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing about sign-in before auth has answered', () => {
+    panel({ user: undefined });
+    expect(screen.getByText(id['panel.waiting'])).toBeTruthy();
+    expect(buttons()).toEqual([]);
+  });
+
+  it('a recording that cannot be loaded says so and can be tried again', async () => {
+    const play = vi.fn(() => Promise.resolve(false));
+    panel({ user: null }, { play });
+    await userEvent.click(screen.getByRole('button', { name: id['recording.play'] }));
+    expect(screen.getByRole('status')).toHaveTextContent(id['recording.failed']);
+    await userEvent.click(screen.getByRole('button', { name: id['recording.play'] }));
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('the keyboard goes to the reason when the session ends under a focused control, and stays elsewhere otherwise', () => {
+    const { become } = panel({});
+    screen.getByRole('button', { name: id['control.pause'] }).focus();
+    become({ user: null, ended: true });
+    expect(document.activeElement).toHaveTextContent(id['gate.ended']);
+  });
+
+  it('a refused token ends the session; a missing permission asks auth again', async () => {
+    const end = vi.fn();
+    const reload = vi.fn();
+    const client = fakeClient({ kind: 'unauthorized' });
+    const { user } = setup({ client, app: { session: makeSession({ end, reload }) } });
+    await user.click(screen.getByRole('button', { name: id['control.pause'] }));
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(id['control.unauthorized'])).toBeTruthy();
+    expect(screen.queryByRole('button', { name: id['control.retry'] })).toBeNull();
+    expect(signIn()).toHaveAttribute('href', expect.stringMatching(/^http:\/\/auth\.test\/sign-in\?return_to=http%3A.*&theme=system&lang=id$/));
+    client.pause.mockResolvedValueOnce({ kind: 'reject', reason: 'permission_denied', status: 403 });
+    await user.click(screen.getByRole('button', { name: id['control.pause'] }));
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(id['reason.permission_denied'])).toBeTruthy();
+  });
+
+  it('the controls of a live station say why they are off', () => {
+    const { store } = panel({});
+    expect(document.querySelector('.off-note')).toBeNull();
+    act(() => store.setConnection('disconnected'));
+    expect(screen.getByText(id['control.offline'])).toBeTruthy();
+    act(() => {
+      store.setConnection('connected');
+      store.receive(makeDelta(2, { clock: { day_type: 'weekday', multiplier: 1, paused: false, seed: 1, mode: 'recording' } }));
+    });
+    expect(screen.getByText(id['reason.replay_mode'])).toBeTruthy();
+  });
+});
+
+describe('the recording in this browser (decision 232)', () => {
+  const at = (n: number) => `2026-11-20T03:00:${String(n).padStart(2, '0')}Z`;
+  const messages = [
+    makeSnapshot(1, { sim_time: '07:00:00', emitted_at: at(0) }),
+    makeDelta(2, { sim_time: '07:04:45', emitted_at: at(1) }),
+    makeSnapshot(2, { sim_time: '07:04:50', emitted_at: at(1) }),
+    makeDelta(3, { sim_time: '07:05:00', emitted_at: at(2), incidents: [{ id: 'i1', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '07:05:00' }] }),
+    makeDelta(4, { sim_time: '07:10:00', emitted_at: at(3) }),
+  ];
+
+  function play(config = {}) {
+    const client = fakeClient();
+    const live = vi.fn();
+    const player = createPlayer(messages);
+    player.start();
+    const app = makeApp({ client, player, live, session: makeSession({ user: null }) });
+    render(
+      <I18nProvider initialLang="id">
+        <StoreProvider store={player.store}>
+          <AppContextProvider value={{ ...app, config: { ...app.config, ...config } }}>
             <ControlsProvider>
               <ControlsPanel />
             </ControlsProvider>
@@ -618,25 +709,47 @@ describe('recording note', () => {
         </StoreProvider>
       </I18nProvider>,
     );
-    return store;
-  };
-  const rate = (n: number) => new RegExp(id['mock.rate'].replace('{rate}', String(n)));
+    return { client, live, player, user: userEvent.setup(), time: () => player.store.getState().station?.snapshot.sim_time };
+  }
 
-  it('says why the controls are off, with the playback rate only when it is not 1', () => {
-    panel(10);
-    expect(screen.getByText(new RegExp(id['mock.notice']))).toHaveTextContent(rate(10));
+  it('pause, speed, jump and the incident preset act on the playback, and nothing is sent', async () => {
+    const { client, player, user, time } = play();
+    await user.click(screen.getByRole('button', { name: id['control.pause'] }));
+    expect(player.getState().paused).toBe(true);
+    expect(screen.getByRole('button', { name: id['control.resume'] })).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: '30×' }));
+    expect(player.getState().rate).toBe(30);
+    expect(screen.getByRole('radio', { name: '30×' })).toBeChecked();
+    fireEvent.change(screen.getByLabelText(id['control.jump']), { target: { value: '07:10' } });
+    await user.click(screen.getByRole('button', { name: id['control.jump.apply'] }));
+    expect(time()).toBe('07:10:00');
+    await user.click(screen.getByRole('button', { name: id['recording.preset'], description: '07.04.50, sesaat sebelum Eskalator 2, peron tidak beroperasi.' }));
+    expect(time()).toBe('07:04:50');
+    expect(player.getState().paused).toBe(false);
+    for (const command of Object.values(client)) expect(command).not.toHaveBeenCalled();
+    player.stop();
   });
-  it('omits the default rate', () => {
-    panel(1);
-    expect(screen.getByText(new RegExp(id['mock.notice']))).not.toHaveTextContent(rate(1));
+
+  it('refuses a time outside the recording', async () => {
+    const { player, user, time } = play();
+    const input = screen.getByLabelText(id['control.jump']);
+    fireEvent.change(input, { target: { value: '08:00' } });
+    expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription('Isi jam dari 07.00 sampai 07.10.');
+    await user.click(screen.getByRole('button', { name: id['control.jump.apply'] }));
+    expect(time()).toBe('07:00:00');
+    player.stop();
   });
-  it('says the connection is down instead while disconnected', () => {
-    const store = panel(1, false);
-    act(() => store.setConnection('disconnected'));
-    expect(screen.getByText(id['control.offline'])).toBeTruthy();
-  });
-  it('is absent in a live stream', () => {
-    panel(1, false);
-    expect(screen.queryByText(new RegExp(id['mock.notice']))).toBeNull();
+
+  it('offers the way back, except where there is no live stream, and says what a recording cannot do', async () => {
+    const { live, player, user } = play();
+    expect(screen.getByText(id['recording.limits'])).toBeTruthy();
+    expect(screen.queryByRole('button', { name: id['control.incident.facility'] })).toBeNull();
+    await user.click(screen.getByRole('button', { name: id['recording.live'] }));
+    expect(live).toHaveBeenCalledTimes(1);
+    player.stop();
+    cleanup();
+    play({ mockMode: true }).player.stop();
+    expect(screen.queryByRole('button', { name: id['recording.live'] })).toBeNull();
   });
 });

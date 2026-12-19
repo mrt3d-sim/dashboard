@@ -8,13 +8,14 @@ import { createApiClient } from './api/client';
 import { AppErrorBoundary, rootOptions } from './errors/ErrorBoundary';
 import { readConfig } from './config';
 import { I18nProvider, applyLang, readStoredLang } from './i18n/I18nProvider';
-import { StoreProvider } from './state/StoreProvider';
+import { createSessionClient } from './session/session';
 import { createStationStore } from './state/store';
 
 applyLang(readStoredLang());
 
 const config = readConfig(import.meta.env, location.search);
-const client = createApiClient(config.apiBaseUrl);
+const auth = config.authUrl ? createSessionClient(config.authUrl) : null;
+const client = createApiClient(config.apiBaseUrl, auth?.refresh);
 const store = createStationStore();
 
 const root = document.getElementById('root');
@@ -24,9 +25,7 @@ createRoot(root, rootOptions).render(
   <StrictMode>
     <I18nProvider>
       <AppErrorBoundary>
-        <StoreProvider store={store}>
-          <App config={config} store={store} client={client} />
-        </StoreProvider>
+        <App config={config} store={store} client={client} auth={auth} />
       </AppErrorBoundary>
     </I18nProvider>
   </StrictMode>,

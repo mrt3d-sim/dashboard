@@ -11,7 +11,7 @@ import { ControlResult } from './ControlResult';
 import { PauseButton } from './Pause';
 import { useControl } from './useControl';
 
-const SPEEDS = [1, 10, 30, 60] as const;
+export const SPEEDS = [1, 10, 30, 60] as const;
 /** SIM-04: simulated time runs from 05:00:00 to 23:59:59. */
 const OPENS = '05:00';
 const DAY_TYPES: DayType[] = ['weekday', 'weekend_holiday'];

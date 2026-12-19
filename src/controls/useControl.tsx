@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ControlOutcome } from '../api/client';
+import { useAppContext } from '../AppContext';
 import type { Translate } from '../i18n/I18nProvider';
 
 export const OUTCOME_VISIBLE_MS = 4000;
@@ -37,6 +38,7 @@ const ControlsContext = createContext<ControlsState | null>(null);
 /** Above the views: a result outlives the panel it came from. An ack goes after 4 s; a failure stays until dismissed or replaced. */
 export function ControlsProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<ControlsState['entries']>({});
+  const { reload, end } = useAppContext().session;
   const busy = useRef(new Set<ControlGroup>());
   const timers = useRef(new Map<ControlGroup, ReturnType<typeof setTimeout>>());
 
@@ -61,10 +63,12 @@ export function ControlsProvider({ children }: { children: ReactNode }) {
         outcome = { kind: 'unreachable' };
       }
       busy.current.delete(group);
+      if (outcome.kind === 'unauthorized') end();
+      else if (outcome.kind === 'reject' && outcome.status === 403) reload();
       setEntries((e) => ({ ...e, [group]: { ...entry, outcome } }));
       if (outcome.kind === 'ack') timers.current.set(group, setTimeout(() => dismiss(group), OUTCOME_VISIBLE_MS));
     },
-    [dismiss],
+    [dismiss, reload, end],
   );
 
   const value = useMemo(() => ({ entries, run, dismiss }), [entries, run, dismiss]);

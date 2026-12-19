@@ -6,6 +6,8 @@ export interface AppConfig {
   wsUrl: string;
   viewerUrl: string;
   webUrl: string;
+  /** The auth service; empty: nobody can sign in. Always empty in mock mode, which calls no service. */
+  authUrl: string;
   mockMode: boolean;
   mockRate: number;
 }
@@ -30,12 +32,14 @@ function parseMockRate(search: string): number {
 
 export function readConfig(env: Record<string, string | undefined>, search: string): AppConfig {
   const apiBaseUrl = nonEmpty(env['VITE_API_BASE_URL'], DEFAULT_API);
+  const mockMode = env['VITE_MOCK_MODE'] === 'true';
   return {
     apiBaseUrl,
     wsUrl: nonEmpty(env['VITE_WS_URL'], deriveWsUrl(apiBaseUrl)),
     viewerUrl: nonEmpty(env['VITE_VIEWER_URL'], 'http://localhost:5174'),
     webUrl: nonEmpty(env['VITE_WEB_URL'], 'http://localhost:4321'),
-    mockMode: env['VITE_MOCK_MODE'] === 'true',
+    authUrl: mockMode ? '' : (env['VITE_AUTH_URL'] ?? '').trim().replace(/\/+$/, ''),
+    mockMode,
     mockRate: parseMockRate(search),
   };
 }
@@ -44,7 +48,7 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
 export const VIEWER_TAB = 'mrt3d-viewer';
 
 /**
- * A link to another app (viewer, web). Decision 144: it carries the current `theme` and `lang`, which the other app stores and
+ * A link to another app (viewer, web, auth, admin). Decision 144: it carries the current `theme` and `lang`, which the other app stores and
  * strips. `focus` opens the viewer on one facility or train: `<viewerUrl>/?focus=<id>` (viewer README "Deep link").
  */
 export function appUrl(base: string, theme: ThemePref, lang: Lang, focus?: string): string {

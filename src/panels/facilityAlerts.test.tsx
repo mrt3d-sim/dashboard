@@ -11,6 +11,7 @@ import { I18nProvider, type Lang } from '../i18n/I18nProvider';
 import { LanguageMenu } from '../i18n/LanguageMenu';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
+import { makeApp } from '../testApp';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
 import type { Alert, Train } from '../contracts/types';
 import { ControlsProvider } from '../controls/useControl';
@@ -41,7 +42,7 @@ function setup(lang: Lang = 'id', client = {} as ApiClient, extra: ReactNode = n
   render(
     <I18nProvider initialLang={lang}>
       <StoreProvider store={store}>
-        <AppContextProvider value={{ config, client }}>
+        <AppContextProvider value={makeApp({ config, client })}>
           <ControlsProvider>
             <FacilityTable />
             <AlertCenter />

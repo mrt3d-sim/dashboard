@@ -8,7 +8,7 @@ const ack = { status: 'ack', command: 'pause', correlation_id: 'c1' };
 
 function setup(res: () => Response | Promise<Response>) {
   const fetchMock = vi.fn(async () => res());
-  return { fetchMock, client: createApiClient(`${BASE}/`, fetchMock as unknown as typeof fetch) };
+  return { fetchMock, client: createApiClient(`${BASE}/`, undefined, fetchMock as unknown as typeof fetch) };
 }
 const call = (m: ReturnType<typeof vi.fn>) => {
   const [url, init] = m.mock.calls[0] as [string, RequestInit];
@@ -40,7 +40,7 @@ describe('api client outcomes', () => {
           init.signal?.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')));
         }),
     );
-    const client = createApiClient(BASE, fetchMock as unknown as typeof fetch);
+    const client = createApiClient(BASE, undefined, fetchMock as unknown as typeof fetch);
     const p = client.pause();
     await vi.advanceTimersByTimeAsync(4999);
     let done = false;
@@ -78,6 +78,48 @@ describe('api client outcomes', () => {
   it('fetch TypeError -> unreachable', async () => {
     const { client } = setup(() => Promise.reject(new TypeError('Failed to fetch')));
     expect(await client.pause()).toEqual({ kind: 'unreachable' });
+  });
+});
+
+describe('access token (API-16)', () => {
+  const answers = (refresh: () => Promise<boolean>, ...statuses: number[]) => {
+    const fetchMock = vi.fn(async () => {
+      const status = statuses.shift()!;
+      return json(status, status < 300 ? ack : { reason: status === 401 ? 'unauthenticated' : 'permission_denied', message: 'm' });
+    });
+    return { fetchMock, client: createApiClient(BASE, refresh, fetchMock as unknown as typeof fetch) };
+  };
+
+  it('sends the cookie', async () => {
+    const { client, fetchMock } = setup(() => json(200, ack));
+    await client.pause();
+    expect(call(fetchMock).init.credentials).toBe('include');
+  });
+
+  it('401: refreshes once and sends the same command once more', async () => {
+    const refresh = vi.fn(() => Promise.resolve(true));
+    const { client, fetchMock } = answers(refresh, 401, 200);
+    expect(await client.setSpeed(30)).toEqual({ kind: 'ack', result: ack });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    const [first, second] = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    expect([second![0], second![1].body]).toEqual([first![0], first![1].body]);
+  });
+
+  it.each([
+    ['still 401 after the refresh', () => Promise.resolve(true), [401, 401]],
+    ['the session has ended', () => Promise.resolve(false), [401]],
+    ['auth does not answer', () => Promise.reject(new TypeError('Failed to fetch')), [401]],
+  ] as const)('unauthorized when %s', async (_name, refresh, statuses) => {
+    const { client, fetchMock } = answers(refresh, ...statuses);
+    expect(await client.pause()).toEqual({ kind: 'unauthorized' });
+    expect(fetchMock).toHaveBeenCalledTimes(statuses.length);
+  });
+
+  it('403 is a refusal with its reason, without a refresh', async () => {
+    const refresh = vi.fn(() => Promise.resolve(true));
+    const { client } = answers(refresh, 403);
+    expect(await client.pause()).toEqual({ kind: 'reject', reason: 'permission_denied', status: 403 });
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 

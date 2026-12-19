@@ -1,10 +1,13 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { ApiClient } from './api/client';
 import type { AppConfig } from './config';
+import type { SessionView } from './session/useSession';
+import type { Stream } from './source/useStream';
 
-interface AppContextValue {
+export interface AppContextValue extends Stream {
   config: AppConfig;
   client: ApiClient;
+  session: SessionView;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);

@@ -3,10 +3,11 @@ import { useAppContext } from '../AppContext';
 import { ConfirmLabel, ConfirmNote, useConfirm } from '../controls/Confirm';
 import { ControlResult } from '../controls/ControlResult';
 import { PauseButton } from '../controls/Pause';
+import { BackToLive } from '../controls/RecordingControls';
 import { useControl } from '../controls/useControl';
 import { useI18n } from '../i18n/I18nProvider';
 import { useStation } from '../state/StoreProvider';
-import { useMode } from './mode';
+import { useControlsOff, useMode, usePlayback } from './mode';
 
 interface ModePopoverState {
   id: string;
@@ -100,7 +101,10 @@ export function ModePopover() {
   const { t } = useI18n();
   const { id, keepFocus } = useModePopover();
   const clock = useStation((s) => s.station?.snapshot.clock ?? null);
+  const { config, player } = useAppContext();
   const { kind, label, speed } = useMode();
+  const denied = useControlsOff() === 'denied';
+  const held = usePlayback().paused;
   const rate = t('mode.rate', { n: speed });
   useEffect(() => document.getElementById(id)?.focus(), [id]);
   return (
@@ -108,17 +112,22 @@ export function ModePopover() {
       <h2 id={`${id}-title`} className="popover-title">
         {label}
       </h2>
-      <p>{t(`mode.${kind}.body`, { speed: rate })}</p>
+      <p>{t(player ? 'mode.playback.body' : `mode.${kind}.body`, { speed: rate })}</p>
       {clock ? (
         <dl className="mode-facts">
           <dt>{t('control.speed')}</dt>
-          <dd>{kind === 'paused' ? `${rate} · ${label}` : rate}</dd>
+          <dd>{kind === 'paused' || held ? `${rate} · ${t('mode.paused')}` : rate}</dd>
           <dt>{t('control.daytype')}</dt>
           <dd>{t(`daytype.${clock.day_type}`)}</dd>
         </dl>
       ) : null}
-      {kind === 'recording' ? <p>{t('mode.golive')}</p> : null}
-      {kind === 'simulated' || kind === 'paused' || kind === 'realtime' ? <ReturnAction done={kind === 'realtime'} /> : null}
+      {kind === 'recording' && (!player || config.mockMode) ? <p>{t('mode.golive')}</p> : null}
+      {player ? (
+        <div className="mode-return">
+          <PauseButton group="realtime" />
+          <BackToLive />
+        </div>
+      ) : denied ? null : kind === 'simulated' || kind === 'paused' || kind === 'realtime' ? <ReturnAction done={kind === 'realtime'} /> : null}
       <p className="mode-note">{t('mode.note')}</p>
     </div>
   );

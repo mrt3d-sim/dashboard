@@ -30,13 +30,13 @@ function AlertRow({ entry: { alert, cleared, past }, list, onNavigate }: {
 }) {
   const { t, lang } = useI18n();
   const { client } = useAppContext();
-  const off = useControlsOff() !== null;
+  const off = useControlsOff();
+  const incident = off === 'denied' ? undefined : alert.incident_id;
   const { run, pending } = useControl('clear');
   const Icon = SEVERITY_ICON[alert.severity];
   const text = alertText(t, alert);
   const from = formatHm(alert.raised_at, lang, true);
   const time = alert.cleared_at ? `${from}–${formatHm(alert.cleared_at, lang, true)}` : from;
-  const incident = alert.incident_id;
   const { kind, id } = alert.subject;
   /** The viewer can focus a facility, or a train that is there; a platform has no focus id. */
   const in3D = useStation((s) => kind === 'facility' || (kind === 'train' && (s.station?.snapshot.trains.some((x) => x.id === id) ?? false)));
@@ -70,7 +70,7 @@ function AlertRow({ entry: { alert, cleared, past }, list, onNavigate }: {
                 type="button"
                 className="btn"
                 aria-label={`${t('control.clear')}: ${text}`}
-                disabled={off}
+                disabled={off !== null}
                 aria-disabled={pending || undefined}
                 onClick={() => run((tr) => `${tr('control.clear')}, ${alertText(tr, alert)}`, () => client.clearIncident(incident))}
               >

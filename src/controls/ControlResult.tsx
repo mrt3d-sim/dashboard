@@ -1,6 +1,7 @@
 import { Check, OctagonX, RotateCw, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
 import type { ControlOutcome } from '../api/client';
+import { SignInLink } from '../header/Account';
 import { useControlsOff } from '../header/mode';
 import { useI18n, type Translate } from '../i18n/I18nProvider';
 import { useStation } from '../state/StoreProvider';
@@ -11,6 +12,7 @@ const LOOK: Record<ControlOutcome['kind'], { tone: string; icon: LucideIcon }> =
   reject: { tone: 'bad', icon: OctagonX },
   timeout: { tone: 'warn', icon: TriangleAlert },
   unreachable: { tone: 'bad', icon: OctagonX },
+  unauthorized: { tone: 'warn', icon: TriangleAlert },
 };
 
 function words(t: Translate, o: ControlOutcome): string {
@@ -23,6 +25,8 @@ function words(t: Translate, o: ControlOutcome): string {
       return t('control.timeout');
     case 'unreachable':
       return t('control.unreachable');
+    case 'unauthorized':
+      return t('control.unauthorized');
   }
 }
 
@@ -37,7 +41,7 @@ export function ControlResult({ group }: { group: ControlGroup }) {
   const incident = useStation((s) => (s.station?.snapshot.incidents.length ?? 0) > 0);
   // A refusal for a reason (already active, out of range) would only be refused again. While an incident is active a
   // command that clears it goes through its own button, which asks first (decision 115).
-  const again = pending ? entry!.retried : failed && !(entry!.rebuilds && incident) && (outcome.kind !== 'reject' || outcome.reason === 'internal_error');
+  const again = pending ? entry!.retried : failed && !(entry!.rebuilds && incident) && outcome.kind !== 'unauthorized' && (outcome.kind !== 'reject' || outcome.reason === 'internal_error');
   const from = useRef<Element | null>(null);
   useEffect(() => {
     if (entry) from.current = entry.from;
@@ -75,6 +79,7 @@ export function ControlResult({ group }: { group: ControlGroup }) {
           {t('control.retry')}
         </button>
       ) : null}
+      {outcome?.kind === 'unauthorized' ? <SignInLink className="btn" /> : null}
       {failed ? (
         <button ref={keepFocus} type="button" className="icon-btn" aria-label={t('control.dismiss')} title={t('control.dismiss')} onClick={dismiss}>
           <X size={16} aria-hidden="true" />
