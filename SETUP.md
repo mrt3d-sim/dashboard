@@ -29,4 +29,4 @@ Recommended sibling folder is `~/code/mrt3d-sim/`; any folder works as long as
 
 Use desktop Chrome at 1280×800 or larger.
 
-> Concept/demo — not an official MRT Jakarta product; data simulated.
+> Concept/demo — not an official MRT Jakarta product. All operational data is simulated.
