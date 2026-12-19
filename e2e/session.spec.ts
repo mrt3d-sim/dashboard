@@ -41,16 +41,23 @@ async function open(page: Page, { lang = 'id', view = '#controls', offline = fal
   return seen;
 }
 
+const OWNER = 'Raden Ajeng Kartini Djojo Adhiningrat Sosroningrat';
 const panel = (page: Page) => page.locator('[data-area=controls]');
 /** The header's tools stand behind the menu button on a phone. */
 async function tools(page: Page) {
   if (page.viewportSize()!.width < 600) await page.getByRole('button', { name: /^Menu/ }).click();
   return page.locator('.header-tools');
 }
+/** The account menu, last in the header; a phone has it in the menu. */
+async function openAccount(page: Page, name: string) {
+  const header = await tools(page);
+  await header.getByRole('button', { name, exact: true }).click();
+  return page.getByRole('menu', { name, exact: true });
+}
 async function fits(page: Page): Promise<void> {
   const fit = await page.evaluate(() => {
     const band = document.querySelector('.header')!;
-    const cut = Array.from(document.querySelectorAll('.header-tools .header-control')).filter((el) => {
+    const cut = Array.from(document.querySelectorAll('.header-tools :is(.header-control, .sign-in, .menu-item)')).filter((el) => {
       const r = el.getBoundingClientRect();
       return r.left < 0 || r.right > innerWidth || r.width < 30;
     });
@@ -60,8 +67,8 @@ async function fits(page: Page): Promise<void> {
 }
 async function clean(page: Page): Promise<void> {
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  // Known exceptions: the clock's name has no seconds (src/header/Clock.tsx); a name with its count reads "Insiden, 1 …", not "1 Insiden".
-  const known = /class="(header-control (clock|bell)|rail-item)"/;
+  // Known exceptions: the clock's name has no seconds (src/header/Clock.tsx); the account's has the name in place of its initials; a name with its count reads "Insiden, 1 …", not "1 Insiden".
+  const known = /class="(header-control (clock|bell|account-button)|rail-item)"/;
   expect(violations.filter((v) => !(v.id === 'label-content-name-mismatch' && v.nodes.every((n) => known.test(n.html))))).toEqual([]);
 }
 
@@ -81,17 +88,18 @@ for (const vp of VIEWPORTS) {
       await panel(page).getByRole('button', { name: 'Jeda' }).click();
       await expect(panel(page).getByText('Diterima')).toBeVisible();
       expect(seen.sent.filter((r) => r.includes('control'))).toEqual(['POST /api/v1/control/pause']);
-      await tools(page);
-      await expect(header.getByRole('link', { name: 'Akun: Operator One' })).toBeVisible();
-      await expect(header.getByRole('link', { name: 'Admin' })).toHaveCount(0);
+      const menu = await openAccount(page, 'Akun: Operator One');
+      await expect(menu).toHaveAccessibleDescription('Operator One Operator');
+      await expect(menu.getByRole('menuitem')).toHaveText(['Akun saya', 'Keluar']);
+      await expect(menu.getByRole('menuitem', { name: 'Akun saya' })).toHaveAttribute('href', /\/account\?return_to=http%3A%2F%2Flocalhost%3A\d+%2F%23controls&theme=system&lang=id$/);
     });
 
     test('signing out is a form post to auth that leads back', async ({ page }) => {
       await signIn(page, 'owner');
       const seen = await open(page);
-      const header = await tools(page);
-      await expect(header.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', /\/admin\?theme=system&lang=id$/);
-      await header.getByRole('button', { name: 'Keluar' }).click();
+      const menu = await openAccount(page, `Akun: ${OWNER}`);
+      await expect(menu.getByRole('menuitem', { name: 'Admin' })).toHaveAttribute('href', /\/admin\?theme=system&lang=id$/);
+      await menu.getByRole('menuitem', { name: 'Keluar' }).click();
       await page.getByRole('link', { name: 'back' }).click();
       await expect(page).toHaveURL(/\/#controls$/);
       await expect(panel(page).getByRole('link', { name: 'Masuk' })).toBeVisible();
@@ -147,7 +155,10 @@ for (const vp of VIEWPORTS) {
           for (const login of [null, 'owner'] as const) {
             if (login) await signIn(page, login);
             await open(page, { lang });
-            await tools(page);
+            if (login) {
+              await openAccount(page, `${lang === 'id' ? 'Akun' : 'Account'}: ${OWNER}`);
+              await page.locator('.menu').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+            } else await tools(page);
             await fits(page);
             await clean(page);
           }
@@ -174,7 +185,8 @@ for (const width of [720, 1024, 1200]) {
       await open(page);
       await fits(page);
       expect(await page.locator('.mode-chip').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-      if (login) await expect(page.getByRole('link', { name: 'Admin' })).toBeVisible();
+      const last = page.locator('.header-tools > :last-child');
+      await expect(login ? last.getByRole('button', { name: /^Akun: Raden/ }) : last).toBeInViewport({ ratio: 1 });
       await clean(page);
     }
   });
@@ -222,7 +234,7 @@ test.describe('1280x800', () => {
   test('P with an ended session: the line under the view name leads to the sign-in page', async ({ page }) => {
     await signIn(page, 'operator');
     await open(page, { view: '#trains' });
-    await expect(page.getByRole('banner').getByRole('button', { name: 'Keluar' })).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Akun: Operator One' })).toBeVisible();
     await signIn(page, 'operator', 'gone');
     await page.keyboard.press('p');
     const result = page.locator('.page-head .control-result');

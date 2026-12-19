@@ -8,10 +8,10 @@ const PORT = Number(process.argv[2]);
 const ORIGIN = process.argv[3]!;
 const ISSUER = `http://localhost:${PORT}`;
 
-const PEOPLE: Record<string, { display_name: string; permissions: string[]; admin_url: string | null }> = {
-  operator: { display_name: 'Operator One', permissions: ['sim.control'], admin_url: null },
-  owner: { display_name: 'Raden Ajeng Kartini Djojo Adhiningrat Sosroningrat', permissions: ['content.view', 'sim.control'], admin_url: `${ISSUER}/admin` },
-  viewer: { display_name: 'Viewer One', permissions: ['content.view'], admin_url: `${ISSUER}/admin` },
+const PEOPLE: Record<string, { display_name: string; roles: string[]; permissions: string[]; admin_url: string | null }> = {
+  operator: { display_name: 'Operator One', roles: ['operator'], permissions: ['sim.control'], admin_url: null },
+  owner: { display_name: 'Raden Ajeng Kartini Djojo Adhiningrat Sosroningrat', roles: ['owner'], permissions: ['content.view', 'sim.control'], admin_url: `${ISSUER}/admin` },
+  viewer: { display_name: 'Viewer One', roles: ['shift_lead', 'viewer'], permissions: ['content.view'], admin_url: `${ISSUER}/admin` },
 };
 
 const cookie = (req: IncomingMessage, name: string) => new RegExp(`(?:^|; )mrt3d_${name}=([^;]+)`).exec(req.headers.cookie ?? '')?.[1];

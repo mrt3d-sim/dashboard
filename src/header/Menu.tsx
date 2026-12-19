@@ -1,5 +1,8 @@
 import { Check, ChevronDown } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+
+/** What the arrows reach; the theme menu's switched-off checkbox is not among them. */
+const ITEM = '[role=menuitem], [role=menuitemradio]';
 
 /** Open layers, the innermost last. */
 const layers: object[] = [];
@@ -68,50 +71,77 @@ interface MenuProps<T extends string> {
   disabledLabel?: string;
 }
 
-/** Menu button with `menuitemradio` items (WAI-ARIA menu button): Enter/Space/↓ open, arrows move, Enter selects, Esc closes. */
-export function Menu<T extends string>({ label, tip = false, trigger, triggerClass, items, value, onSelect, footer, className, disabledLabel }: MenuProps<T>) {
+/** The keys and focus of a menu button (WAI-ARIA menu button): Enter/Space/↓ open on item `start`, ↑ ↓ Home End move, Esc and Tab close. */
+export function useMenuButton(start = 0) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const refs = useRef<(HTMLElement | null)[]>([]);
+  const menu = useRef<HTMLDivElement>(null);
   const id = useId();
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, root, button);
 
-  const checked = Math.max(0, items.findIndex((it) => it.id === value));
-  const checkedRef = useRef(checked);
-  useEffect(() => {
-    checkedRef.current = checked;
-  });
+  const items = () => Array.from(menu.current?.querySelectorAll<HTMLElement>(ITEM) ?? []);
+  const focusStart = useEffectEvent(() => items()[start]?.focus());
   // Only on opening: a re-render while open (OS theme flip under "system") must not pull focus back.
   useEffect(() => {
-    if (open) refs.current[checkedRef.current]?.focus();
+    if (open) focusStart();
   }, [open]);
+
+  return {
+    open,
+    root,
+    closeToButton: () => {
+      setOpen(false);
+      button.current?.focus();
+    },
+    buttonProps: {
+      ref: button,
+      type: 'button',
+      'aria-haspopup': 'menu',
+      'aria-expanded': open,
+      'aria-controls': open ? id : undefined,
+      onClick: () => setOpen((o) => !o),
+      onKeyDown: (e: KeyboardEvent) => {
+        if (e.key === 'ArrowDown' && !open) {
+          e.preventDefault();
+          setOpen(true);
+        }
+      },
+    },
+    menuProps: {
+      ref: menu,
+      role: 'menu',
+      id,
+      onKeyDown: (e: KeyboardEvent) => {
+        const all = items();
+        const i = all.indexOf(document.activeElement as HTMLElement);
+        const n = all.length;
+        const to =
+          e.key === 'ArrowDown' ? (i + 1) % n : e.key === 'ArrowUp' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+        if (to >= 0) {
+          e.preventDefault();
+          all[to]?.focus();
+        } else if (e.key === 'Tab') setOpen(false);
+      },
+    },
+  } as const;
+}
+
+/** Menu button with `menuitemradio` items; Enter selects. */
+export function Menu<T extends string>({ label, tip = false, trigger, triggerClass, items, value, onSelect, footer, className, disabledLabel }: MenuProps<T>) {
+  const { open, root, closeToButton, buttonProps, menuProps } = useMenuButton(Math.max(0, items.findIndex((it) => it.id === value)));
+  const { id } = menuProps;
 
   const choose = (next: T) => {
     if (items.find((it) => it.id === next)?.disabled) return;
     onSelect(next);
-    setOpen(false);
-    button.current?.focus();
+    closeToButton();
   };
 
-  const onMenuKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const i = refs.current.indexOf(document.activeElement as HTMLElement);
-    const n = items.length;
-    const to =
-      e.key === 'ArrowDown' ? (i + 1) % n : e.key === 'ArrowUp' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
-    if (to >= 0) {
-      e.preventDefault();
-      refs.current[to]?.focus();
-    } else if (e.key === 'Tab') setOpen(false);
-  };
-
-  const row = (it: MenuItem<T>, i: number) => (
+  const row = (it: MenuItem<T>) => (
     <div
       key={it.id}
-      ref={(el) => {
-        refs.current[i] = el;
-      }}
       role="menuitemradio"
       aria-checked={it.id === value}
       aria-disabled={it.disabled || undefined}
@@ -139,21 +169,10 @@ export function Menu<T extends string>({ label, tip = false, trigger, triggerCla
   return (
     <div className={className ? `menu-root ${className}` : 'menu-root'} ref={root}>
       <button
-        ref={button}
-        type="button"
+        {...buttonProps}
         className={triggerClass}
         aria-label={label}
         title={tip ? undefined : label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={() => setOpen((o) => !o)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' && !open) {
-            e.preventDefault();
-            setOpen(true);
-          }
-        }}
       >
         {trigger}
         <ChevronDown className="menu-chevron" size={16} aria-hidden="true" />
@@ -164,7 +183,7 @@ export function Menu<T extends string>({ label, tip = false, trigger, triggerCla
         ) : null}
       </button>
       {open ? (
-        <div className="menu" role="menu" id={id} aria-label={label} onKeyDown={onMenuKey}>
+        <div {...menuProps} className="menu" aria-label={label}>
           {first < 0 ? (
             items.map(row)
           ) : (
@@ -174,9 +193,9 @@ export function Menu<T extends string>({ label, tip = false, trigger, triggerCla
                 <div id={`${id}-off`} className="menu-group-label">
                   {disabledLabel}
                 </div>
-                {items.slice(first, last + 1).map((it, i) => row(it, first + i))}
+                {items.slice(first, last + 1).map(row)}
               </div>
-              {items.slice(last + 1).map((it, i) => row(it, last + 1 + i))}
+              {items.slice(last + 1).map(row)}
             </>
           )}
           {footer}

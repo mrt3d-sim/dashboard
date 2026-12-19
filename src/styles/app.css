@@ -262,33 +262,65 @@ input {
   display: none;
 }
 
-/* Who is signed in: words, no avatar (decision 107); a long name ends in an ellipsis. Icons stand in for the words where they do not fit. */
-.account-tool {
-  font-size: var(--text-sm);
-  font-weight: 600;
+/* ---------- account (DESIGN "Shared controls", decision 252): last in the header ---------- */
+.header-control.account-button {
+  width: 36px;
+  padding: 0;
+  border-radius: 50%;
 }
 
-.account-tool > svg {
+.account-button > .menu-chevron {
   display: none;
 }
 
-.account-name {
-  max-width: 11em;
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  line-height: 1;
+  font-weight: 650;
 }
 
-.account-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.account-button:hover > .avatar,
+.account-button[aria-expanded='true'] > .avatar {
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
-@media (600px <= width < 1200px) {
-  .account-tool:has(> .account-label) > svg {
-    display: block;
-  }
+.account-menu {
+  max-width: min(320px, calc(100vw - 2 * var(--space-3)));
+}
 
-  .account-label {
-    display: none;
-  }
+.account-menu .menu-item {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+.account-menu .menu-item:is(:hover, :focus-visible) {
+  background: var(--surface-2);
+}
+
+.account-who {
+  display: grid;
+  margin: 0 0 6px;
+  padding: 6px 10px 10px;
+  border-bottom: var(--hairline) solid var(--grid);
+  overflow-wrap: anywhere;
+}
+
+.account-who > span {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 18px;
 }
 
 .flag {
@@ -2474,15 +2506,22 @@ select.field {
     display: inline;
   }
 
-  .header-tools .account-tool {
-    max-width: none;
-    font-size: inherit;
-    font-weight: inherit;
+  .header-tools .account-button {
+    border-radius: var(--radius-control);
+    padding-inline: 2px var(--space-2);
   }
 
-  .header-tools .account-tool > svg {
-    display: block;
-    flex: none;
+  .header-tools .account-button > .tool-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-tools .account-menu {
+    max-width: none;
+  }
+
+  .header-tools .sign-in {
+    margin-top: var(--space-1);
   }
 
   .header-tools .header-control > .tip {
@@ -2542,6 +2581,7 @@ select.field {
     text-overflow: ellipsis;
   }
 
+    grid-template-columns: minmax(0, 1fr);
   .shell {
     flex-direction: column;
   }

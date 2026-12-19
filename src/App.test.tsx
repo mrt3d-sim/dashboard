@@ -12,6 +12,7 @@ import en from './i18n/en.json';
 import id from './i18n/id.json';
 import { setShortcuts } from './controls/shortcuts';
 import { I18nProvider, type Lang } from './i18n/I18nProvider';
+import type { SessionUser } from './session/session';
 import type { SessionView } from './session/useSession';
 import { makeDelta } from './state/testMessages';
 import { createStationStore } from './state/store';
@@ -412,12 +413,17 @@ describe('pause shortcut', () => {
 
 describe('who is signed in (decision 225)', () => {
   const tools = () => document.querySelector('.header-tools') as HTMLElement;
-  const order = () => Array.from(tools().querySelectorAll('.header-control')).map((e) => e.getAttribute('aria-label') ?? e.textContent);
+  const order = () => Array.from(tools().querySelectorAll('.header-control, .sign-in')).map((e) => e.getAttribute('aria-label') ?? e.textContent);
+  const person = (over: { [K in keyof SessionUser]?: SessionUser[K] | undefined }) => {
+    session.view = makeSession({ user: { ...OPERATOR, ...over } as SessionUser });
+    setup();
+    return screen.getByRole('button', { name: `Akun: ${over.display_name ?? OPERATOR.display_name}` });
+  };
 
-  it('a visitor: "Masuk" after language and theme, and it comes back to this view', () => {
+  it('a visitor: "Masuk" last, after language and theme, and it comes back to this view', () => {
     session.view = makeSession({ user: null });
     setup();
-    expect(order().slice(1, 4)).toEqual(['Bahasa: Bahasa Indonesia', 'Tema: Ikuti sistem', id['account.sign_in']]);
+    expect(order().slice(1)).toEqual(['Bahasa: Bahasa Indonesia', 'Tema: Ikuti sistem', id['help.title'], id['link.viewer'], id['account.sign_in']]);
     go('#controls');
     const url = new URL(within(tools()).getByRole('link', { name: id['account.sign_in'] }).getAttribute('href')!);
     expect(url.origin + url.pathname).toBe('http://auth.test/sign-in');
@@ -425,22 +431,57 @@ describe('who is signed in (decision 225)', () => {
     expect(location.href).toMatch(/#controls$/);
   });
 
-  it('a signed-in person: name, admin where they may open it, and a form that ends the session', () => {
+  it('a signed-in person: initials, name and role, account, admin, and a form that ends the session', async () => {
     const name = 'Raden Ajeng Kartini Djojo Adhiningrat binti Sosroningrat';
-    session.view = makeSession({ user: { ...OPERATOR, display_name: name, admin_url: 'http://cms.test/admin' } });
-    setup();
-    expect(order().slice(1, 6)).toEqual(['Bahasa: Bahasa Indonesia', 'Tema: Ikuti sistem', `Akun: ${name}`, 'Admin', id['account.sign_out']]);
-    const account = within(tools()).getByRole('link', { name: `Akun: ${name}` });
-    expect(account).toHaveAttribute('href', 'http://auth.test/account?theme=system&lang=id');
-    expect(account).toHaveAttribute('title', name);
-    expect(within(tools()).getByRole('link', { name: 'Admin' })).toHaveAttribute('href', 'http://cms.test/admin?theme=system&lang=id');
-    const form = within(tools()).getByRole('button', { name: id['account.sign_out'] }).closest('form')!;
+    const button = person({ display_name: name, roles: ['owner', 'shift_lead'], admin_url: 'http://cms.test/admin' });
+    expect(order().at(-1)).toBe(`Akun: ${name}`);
+    expect(button.querySelector('.avatar')).toHaveTextContent(/^RS$/);
+    await userEvent.click(button);
+    const menu = screen.getByRole('menu', { name: `Akun: ${name}` });
+    expect(menu).toHaveAccessibleDescription(`${name} Pemilik, shift_lead`);
+    expect(within(menu).getAllByRole('menuitem').map((e) => e.textContent)).toEqual(['Akun saya', 'Admin', 'Keluar']);
+    const mine = new URL(within(menu).getByRole('menuitem', { name: 'Akun saya' }).getAttribute('href')!);
+    expect(mine.origin + mine.pathname).toBe('http://auth.test/account');
+    expect(Object.fromEntries(mine.searchParams)).toEqual({ return_to: location.href, theme: 'system', lang: 'id' });
+    expect(within(menu).getByRole('menuitem', { name: 'Admin' })).toHaveAttribute('href', 'http://cms.test/admin?theme=system&lang=id');
+    const form = within(menu).getByRole('menuitem', { name: 'Keluar' }).closest('form')!;
     expect([form.method, form.action, Object.fromEntries(new FormData(form))]).toEqual(['post', 'http://auth.test/v1/session/sign-out', { return_to: location.href }]);
   });
 
-  it('no admin link without the right; nothing before auth has answered, nor without an auth service', () => {
-    setup();
-    expect(within(tools()).queryByRole('link', { name: 'Admin' })).toBeNull();
+  it('the account menu by keyboard: opens on the first item, arrows, Home and End move, Space presses, Esc and Tab close', async () => {
+    const button = person({ admin_url: 'http://cms.test/admin' });
+    const user = userEvent.setup();
+    const at = () => document.activeElement?.textContent;
+    for (const key of ['{Enter}', ' ', '{ArrowDown}']) {
+      button.focus();
+      await user.keyboard(key);
+      expect(at()).toBe('Akun saya');
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(button).toHaveFocus();
+    }
+    await user.keyboard('{Enter}{ArrowUp}');
+    expect(at()).toBe('Keluar');
+    await user.keyboard('{ArrowDown}{End}');
+    expect(at()).toBe('Keluar');
+    await user.keyboard('{Home}{ArrowDown}');
+    expect(at()).toBe('Admin');
+    const pressed = vi.fn((e: Event) => e.preventDefault());
+    document.activeElement!.addEventListener('click', pressed);
+    await user.keyboard(' ');
+    expect(pressed).toHaveBeenCalledTimes(1);
+    await user.tab();
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('an auth that sends no roles yet: the name alone', async () => {
+    await userEvent.click(person({ roles: undefined }));
+    expect(screen.getByRole('menu')).toHaveAccessibleDescription(OPERATOR.display_name);
+  });
+
+  it('no admin link without the right; nothing before auth has answered, nor without an auth service', async () => {
+    await userEvent.click(person({}));
+    expect(screen.getAllByRole('menuitem').map((e) => e.textContent)).toEqual(['Akun saya', 'Keluar']);
     for (const [view, config] of [[{ user: undefined }, {}], [{ user: null }, { authUrl: '' }]] as const) {
       cleanup();
       session.view = makeSession(view);

@@ -9,10 +9,10 @@ const snapshot = readFileSync('public/mock/bhi-weekday-am-peak.ndjson', 'utf8')
   .split('\n')
   .find((l) => l.trim() !== '')!;
 
-/** Known exception: the clock's name has no seconds (src/header/Clock.tsx), so it is not the visible text verbatim. */
+/** Known exceptions: the clock's name has no seconds (src/header/Clock.tsx), the account's has the name in place of its initials. */
 async function wcagViolations(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  return violations.filter((v) => !(v.id === 'label-content-name-mismatch' && v.nodes.every((n) => n.html.includes('header-control clock'))));
+  return violations.filter((v) => !(v.id === 'label-content-name-mismatch' && v.nodes.every((n) => /header-control (clock|account-button)/.test(n.html))));
 }
 
 test.beforeEach(async ({ page }) => {
@@ -38,7 +38,7 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 test('axe finds no violations with the mode popover and the alerts center open', async ({ page }) => {
-  for (const trigger of ['.station-chip', '.clock', '.bell', '.theme-button', '.help-button']) {
+  for (const trigger of ['.station-chip', '.clock', '.bell', '.theme-button', '.help-button', '.account-button']) {
     await page.locator(trigger).click();
     await page.locator('.menu').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const violations = await wcagViolations(page);

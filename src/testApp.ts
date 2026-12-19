@@ -8,6 +8,7 @@ export const OPERATOR: SessionUser = {
   id: '019bd3a1-6f0e-7c3a-9d2b-5a1c0e7f4b22',
   login: 'operator.one',
   display_name: 'Operator One',
+  roles: ['operator'],
   permissions: ['sim.control'],
   admin_url: null,
   expires_at: '2026-12-19T09:10:00Z',

@@ -18,7 +18,7 @@ import { ModeChip } from './ModeChip';
 import { StationMenu } from './StationMenu';
 import { ThemeMenu } from './ThemeMenu';
 
-/** Header block (DESIGN "Header"): mark, station, clock, mode chip, bell, language, theme, account, help, 3D link. The disclaimer is at the bottom of the viewport (decision 131). */
+/** Header block (DESIGN "Header"): mark, station, clock, mode chip, bell, language, theme, help, 3D link, account. The disclaimer is at the bottom of the viewport (decision 131). */
 export function Header() {
   const { t, lang } = useI18n();
   const { pref } = useTheme();
@@ -63,7 +63,6 @@ export function Header() {
             <AlertsBell />
             <LanguageMenu />
             <ThemeMenu />
-            <Account />
             <HelpButton />
             <a
               className="header-control viewer-link"
@@ -77,6 +76,7 @@ export function Header() {
                 {t('link.viewer')}
               </span>
             </a>
+            <Account />
           </div>
         </div>
       </div>

@@ -1,10 +1,20 @@
-import { LogIn, LogOut, ShieldCheck, UserRound } from 'lucide-react';
+import { ChevronDown, LogIn, LogOut, ShieldCheck, UserRound } from 'lucide-react';
+import type { KeyboardEvent } from 'react';
 import { useAppContext } from '../AppContext';
 import { appUrl } from '../config';
-import { useI18n } from '../i18n/I18nProvider';
-import { signInUrl } from '../session/session';
+import { useI18n, type MessageKey } from '../i18n/I18nProvider';
+import { initials, signInUrl, type SessionUser } from '../session/session';
 import { useReturnUrl } from '../session/useSession';
 import { useTheme } from '../theme/theme';
+import { useMenuButton } from './Menu';
+
+/** The roles auth starts with; one that the owner made has no name here and shows its code. */
+const ROLE_NAMES: Partial<Record<string, MessageKey>> = {
+  owner: 'role.owner',
+  editor: 'role.editor',
+  operator: 'role.operator',
+  viewer: 'role.viewer',
+};
 
 /** "Masuk": the sign-in page of auth, which comes back to this view. Nothing without an auth service. */
 export function SignInLink({ className, icon = false }: { className: string; icon?: boolean }) {
@@ -15,45 +25,79 @@ export function SignInLink({ className, icon = false }: { className: string; ico
   if (!authUrl) return null;
   return (
     <a className={className} href={appUrl(signInUrl(authUrl, here), pref, lang)}>
-      {icon ? <LogIn size={18} aria-hidden="true" /> : null}
+      {icon ? <LogIn size={16} aria-hidden="true" /> : null}
       {t('account.sign_in')}
     </a>
   );
 }
 
-/** Who is signed in, after language and theme (decision 225): the name, the admin for those who may open it, and the way out. */
-export function Account() {
+/** A link answers Enter only; an item of a menu answers Space too. */
+const pressOnSpace = (e: KeyboardEvent<HTMLElement>) => {
+  if (e.key !== ' ') return;
+  e.preventDefault();
+  e.currentTarget.click();
+};
+
+/** Account menu (DESIGN "Shared controls", decision 252): who is signed in, their account, the admin for those who may open it, and the way out. */
+function AccountMenu({ user }: { user: SessionUser }) {
   const { t, lang } = useI18n();
   const { pref } = useTheme();
-  const { config, session } = useAppContext();
+  const { authUrl } = useAppContext().config;
   const here = useReturnUrl();
-  const { user } = session;
-  if (user === undefined) return null;
-  if (user === null) return <SignInLink className="header-control account-tool" icon />;
+  const { open, root, buttonProps, menuProps } = useMenuButton();
+  const { id } = menuProps;
+  const name = user.display_name;
+  const label = t('account.name', { name });
+  // An auth from before contract 0.2.0 sends no roles.
+  const roles = ((user.roles as string[] | undefined) ?? []).map((code) => (ROLE_NAMES[code] ? t(ROLE_NAMES[code]) : code)).join(', ');
   return (
-    <>
-      <a
-        className="header-control account-tool account-name"
-        href={appUrl(`${config.authUrl}/account`, pref, lang)}
-        title={user.display_name}
-        aria-label={t('account.name', { name: user.display_name })}
-      >
-        <UserRound size={18} aria-hidden="true" />
-        <span className="account-label">{user.display_name}</span>
-      </a>
-      {user.admin_url ? (
-        <a className="header-control account-tool" href={appUrl(user.admin_url, pref, lang)} aria-label={t('account.admin')} title={t('account.admin')}>
-          <ShieldCheck size={18} aria-hidden="true" />
-          <span className="account-label">{t('account.admin')}</span>
-        </a>
+    <div className="menu-root" ref={root}>
+      <button {...buttonProps} className="header-control account-button" aria-label={label}>
+        <span className="avatar" aria-hidden="true">
+          {initials(name)}
+        </span>
+        <span className="tool-label" aria-hidden="true">
+          {name}
+        </span>
+        <ChevronDown className="menu-chevron" size={16} aria-hidden="true" />
+        <span className="tip" aria-hidden="true">
+          {label}
+        </span>
+      </button>
+      {open ? (
+        <div className="menu account-menu">
+          <p id={`${id}-who`} className="account-who">
+            <b>{name}</b>{' '}
+            {roles ? <span>{roles}</span> : null}
+          </p>
+          <div {...menuProps} aria-label={label} aria-describedby={`${id}-who`}>
+            <a role="menuitem" tabIndex={-1} className="menu-item" href={appUrl(`${authUrl}/account?${new URLSearchParams({ return_to: here })}`, pref, lang)} onKeyDown={pressOnSpace}>
+              <UserRound size={16} aria-hidden="true" />
+              {t('account.mine')}
+            </a>
+            {user.admin_url ? (
+              <a role="menuitem" tabIndex={-1} className="menu-item" href={appUrl(user.admin_url, pref, lang)} onKeyDown={pressOnSpace}>
+                <ShieldCheck size={16} aria-hidden="true" />
+                {t('account.admin')}
+              </a>
+            ) : null}
+            <form role="none" method="post" action={`${authUrl}/v1/session/sign-out`}>
+              <input type="hidden" name="return_to" value={here} />
+              <button type="submit" role="menuitem" tabIndex={-1} className="menu-item">
+                <LogOut size={16} aria-hidden="true" />
+                {t('account.sign_out')}
+              </button>
+            </form>
+          </div>
+        </div>
       ) : null}
-      <form method="post" action={`${config.authUrl}/v1/session/sign-out`}>
-        <input type="hidden" name="return_to" value={here} />
-        <button type="submit" className="header-control account-tool" aria-label={t('account.sign_out')} title={t('account.sign_out')}>
-          <LogOut size={18} aria-hidden="true" />
-          <span className="account-label">{t('account.sign_out')}</span>
-        </button>
-      </form>
-    </>
+    </div>
   );
+}
+
+/** Last in the header: "Masuk" for a visitor, the account menu for a signed-in person, nothing before auth has answered. */
+export function Account() {
+  const { user } = useAppContext().session;
+  if (user === undefined) return null;
+  return user === null ? <SignInLink className="btn sign-in" icon /> : <AccountMenu user={user} />;
 }

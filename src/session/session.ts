@@ -55,3 +55,9 @@ export function returnUrl(href: string): string {
   for (const key of ['theme', 'lang']) url.searchParams.delete(key);
   return url.href;
 }
+
+/** First letters of the first and the last word of a name. */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/);
+  return [words[0], ...words.slice(1).slice(-1)].map((w) => [...(w ?? '')][0] ?? '').join('').toUpperCase();
+}
