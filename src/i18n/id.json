@@ -259,7 +259,7 @@
   "account.name": "Akun: {name}",
   "account.mine": "Akun saya",
   "role.owner": "Pemilik",
-  "role.editor": "Penyunting",
+  "role.editor": "Editor",
   "role.operator": "Operator",
   "role.viewer": "Pengamat",
   "gate.visitor": "Kontrol langsung hanya untuk yang sudah masuk; rekaman bisa diputar dan dikendalikan di browser ini tanpa masuk.",
