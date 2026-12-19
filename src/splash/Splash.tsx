@@ -36,6 +36,8 @@ export function Splash({ onDone, reducedMotion }: { onDone(): void; reducedMotio
     (p: DotLottie) => {
       phase.current = 'outro';
       p.setSegment(OUTRO[0], OUTRO[1]);
+      // Without the seek the player freezes on frame 120, or jumps to 135, instead of playing the segment.
+      p.setFrame(OUTRO[0]);
       p.play();
     },
     [],

@@ -87,6 +87,7 @@ describe('Splash', () => {
     act(() => fake().emit('load'));
     act(() => fake().emit('complete'));
     expect(fake().setSegment).toHaveBeenCalledWith(120, 135);
+    expect(fake().setFrame).toHaveBeenCalledWith(120);
     expect(fake().play).toHaveBeenCalled();
     expect(onDone).not.toHaveBeenCalled();
     act(() => fake().emit('complete'));
