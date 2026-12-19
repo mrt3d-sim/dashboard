@@ -14,7 +14,8 @@ Recommended sibling folder is `~/code/mrt3d-sim/`; any folder works as long as
    (`~/code/mrt3d-sim/` by default; any sibling folder works).
 2. Install Node and pnpm: `brew install node pnpm`. Node 24 or newer; `.nvmrc` pins 26.
    Do not install global npm packages; tools are pinned project devDependencies.
-3. Copy env: `cp .env.example .env` and fill values (all local).
+3. Copy env: `cp .env.example .env` and fill values (all local). For sign-in with the compose stack:
+   `VITE_AUTH_URL=http://localhost:8083`; empty, the live controls stay closed and the recording still plays.
 4. Install and run:
    - `pnpm install`
    - `pnpm dev:mock` for standalone mock mode (no API needed), open http://localhost:5173
@@ -24,7 +25,9 @@ Recommended sibling folder is `~/code/mrt3d-sim/`; any folder works as long as
    - `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e` to run all checks
      (first run needs `pnpm exec playwright install chromium`)
    - Live acceptance with the compose stack up (`make up`, `make demo-reset` in `platform`):
-     `LIVE_API=1 pnpm exec playwright test --project live-api`
+     `LIVE_API=1 DEMO_BEARER=<access token> pnpm exec playwright test --project live-api`. The token is one
+     of an account that may control the simulation:
+     `docker compose exec -T auth /auth token mint --login <username>` in `platform` (valid for 10 minutes)
 5. Before each commit: `bash ../platform/scripts/check-secrets.sh .`
 
 Use desktop Chrome at 1280×800 or larger.

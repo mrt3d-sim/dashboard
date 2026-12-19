@@ -12,9 +12,10 @@ The 2D operations panel and demo controls of MRT3D Sim, a simulated MRT Jakarta 
 
 MRT3D Sim simulates a day at Bundaran HI station: trains, passengers, lifts and
 escalators. This dashboard is the control room view of that simulation. It shows headway, platform
-load, facility status, alerts and trains, and lets a presenter change the clock, pause, and inject or
-clear incidents while the 3D viewer shows the same state. It reads everything from the `api` and
-also runs on its own, replaying a recording of the morning peak. Part of the
+load, facility status, alerts and trains, and lets a signed-in operator change the clock, pause, and
+inject or clear incidents while the 3D viewer shows the same state. Everybody else sees the same live
+data and can play a recording of the morning peak, with its own controls. It reads everything from the
+`api` and also runs on its own from that recording. Part of the
 [mrt3d-sim](https://github.com/mrt3d-sim) project.
 
 | Light | Dark |
@@ -47,8 +48,11 @@ via `@fontsource-variable/archivo`), Lucide icons (ISC).
 ## How it fits
 
 - Reads live state from the `api` repo (REST + WebSocket); never talks to the simulator directly.
-- Sends demo commands (speed, pause, jump, inject/clear incident) through the `api`.
-- Mock mode plays a recorded fixture (`public/mock/`) with controls disabled and a notice.
+- Sends demo commands (speed, pause, jump, inject/clear incident) through the `api`, for people who are
+  signed in and hold the permission `sim.control`.
+- Sign-in is a page of the `auth` repo. This app only links to it, asks it who is signed in, and sends the
+  session cookie with each command. Without `VITE_AUTH_URL` nobody can sign in.
+- Mock mode plays the recorded fixture (`public/mock/`) and calls no service.
 - Stack: React + Vite, TypeScript strict. Dev port 5173.
 
 ## Views and behaviour
@@ -56,9 +60,15 @@ via `@fontsource-variable/archivo`), Lucide icons (ISC).
 - Views: Semua stasiun (all stations), Stasiun (overview), Kereta, Fasilitas, Insiden and Kontrol,
   each with its own address (`/#trains`, `/#controls`, ...). Bahasa Indonesia by default, English
   toggle; light, dark or system theme.
-- Demo fallback: the fixture plays at 1x (55 min, first alert after ~10 min). `/?mockRate=10` plays
-  10x (first alert after ~1 min, full loop ~5.5 min); the Controls panel shows the rate when it is
-  not 1.
+- Live controls: a visitor reads that they need sign-in, a signed-in person without the permission
+  that the account may not control. When the session runs out, the dashboard renews it once, then says
+  that it has ended.
+- Recording: "Putar rekaman" / "Play a recording" in Kontrol switches this browser tab to the recording
+  (06:55 to 07:50, about 2 MB, loaded on request). Pause, speed, jump and the preset "Insiden" /
+  "Incident", which goes to just before an escalator fails, act on the playback only; nothing is sent.
+  "Kembali ke langsung" / "Back to live" returns.
+- Demo fallback: mock mode plays the same recording at 1x (55 min, first alert after ~10 min).
+  `/?mockRate=10` starts at 10x (first alert after ~1 min, full loop ~5.5 min).
 - Shortcuts on every view, except while typing: `P` pauses and resumes, `1` to `6` open the views in
   rail order (also listed under Bantuan). "Pintasan satu tombol" / "Single-key shortcuts" turns them
   off (WCAG 2.1.4); stored in `localStorage` as `shortcuts` = `on` | `off`, like the viewer's.
@@ -76,7 +86,8 @@ via `@fontsource-variable/archivo`), Lucide icons (ISC).
 
 - Setup from zero: [SETUP.md](SETUP.md). Agent guide and full command list: [CLAUDE.md](CLAUDE.md).
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`; live:
-  `LIVE_API=1 pnpm exec playwright test --project live-api` (stack must be up).
+  `LIVE_API=1 DEMO_BEARER=<access token> pnpm exec playwright test --project live-api` (stack must be
+  up; [SETUP.md](SETUP.md) says where the token comes from).
 - Compose: `docker compose --profile simulator --profile api --profile dashboard up -d --build --wait`
   from `platform`, then `make demo-reset`; dashboard on http://localhost:5173 (built by `Dockerfile`).
 

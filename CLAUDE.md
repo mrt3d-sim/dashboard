@@ -18,7 +18,7 @@ Every view and the splash carry the disclaimer in the active language only (deci
 - i18n via message catalogs, Bahasa Indonesia default with English toggle (ADR 0009).
 - Light and dark theme per `../platform/docs/DESIGN.md` (direction B); tokens, logo and splash come
   from `pnpm sync:upstream`, never hand-edited. Dev port 5173 (ARCHITECTURE port map).
-- No Go in this repo.
+- Go in `simulator` and `api`; Rust in `cms` and `auth`; neither in this repo.
 
 ## Commands
 
@@ -45,10 +45,11 @@ bash ../platform/scripts/check-secrets.sh .
 - WebSocket: first message is a `snapshot`, later messages are `delta` with increasing sequence
   numbers; resync from snapshot after disconnect (NFR-04, DASH-12).
 - Commands go to the `api` only; the api forwards to the simulator over RabbitMQ (ADR 0004).
-- Config via env var names listed in `.env.example` (API base URL, viewer URL, mock flag).
+- Config via env var names listed in `.env.example` (API base URL, viewer URL, auth URL, mock flag).
 
-Mock / standalone mode: with the mock flag set the dashboard plays a recorded fixture, needs no
-API, and disables controls with a notice (DASH-11, ARCHITECTURE standalone modes).
+Mock / standalone mode: with the mock flag set the dashboard plays the recorded fixture and needs no
+API; its controls act on the playback in this browser (DASH-11, ARCHITECTURE standalone modes). The
+live build loads the same recording when a visitor asks for it (decision 232).
 
 Docs (private companion repo `platform`, members only): [PRD](../platform/docs/PRD.md),
 [ARCHITECTURE](../platform/docs/ARCHITECTURE.md), [DESIGN](../platform/docs/DESIGN.md),
@@ -68,7 +69,7 @@ Docs (private companion repo `platform`, members only): [PRD](../platform/docs/P
 - Disclaimer visible without scrolling on every view, in the active language only (decision 142).
 - No hard-coded UI text; all strings from catalogs, ID first.
 - Never show severity or status by color alone; controls keyboard-operable.
-- Go never in frontend; one framework only (React + Vite).
+- Go and Rust never in frontend; one framework only (React + Vite).
 - Conventional Commits, one logical change per commit, no co-author lines.
 - Run `bash ../platform/scripts/check-secrets.sh .` before every commit.
 - Public repo; no deploy, no hosting.
@@ -87,12 +88,14 @@ Owned (PRD `DASH`, `../platform/docs/PRD.md`):
 - DASH-08 every control shows API result (ack, reject, timeout)
 - DASH-09 header: sim time, day type, speed, connection status
 - DASH-10 link to 3D viewer (configurable URL) and back to landing page
-- DASH-11 mock mode plays recorded fixture, controls disabled with notice
+- DASH-11 mock mode plays recorded fixture; its controls act on the playback, with a notice
 - DASH-12 auto-reconnect and resync from snapshot
 - DASH-13 station selector (Phase 2)
 - DASH-14 line panel (Phase 3)
 - DASH-15 disclaimer visible without scrolling
 - DASH-16 Lottie splash on first load
+- DASH-17 live controls need a signed-in person with `sim.control`; a visitor sees how to sign in and
+  can play the recording with working controls and the incident preset
 
 Applicable NFRs: NFR-04 mid-run join, NFR-07 incident propagation ≤ 2 s, NFR-09 i18n ID/EN,
 NFR-10 disclaimer, NFR-11 Lottie splash, NFR-12 data provenance, NFR-13 no credentials,
