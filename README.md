@@ -15,8 +15,8 @@ MRT3D Sim simulates a day at Bundaran HI station: trains, passengers, lifts and
 escalators. This dashboard is the control room view of that simulation. It shows headway, platform
 load, facility status, alerts and trains, and lets a presenter change the clock, pause, and inject or
 clear incidents while the 3D viewer shows the same state. It reads everything from the `api` and
-also runs on its own, replaying a recorded day. Part of the [mrt3d-sim](https://github.com/mrt3d-sim)
-project.
+also runs on its own, replaying a recording of the morning peak. Part of the
+[mrt3d-sim](https://github.com/mrt3d-sim) project.
 
 | Light | Dark |
 | --- | --- |
@@ -24,7 +24,7 @@ project.
 | ![Station view in light theme in Indonesian: 19 of 20 facilities in service, an escalator alert with the Lihat di 3D link, track occupancy, platform table and simulation controls](docs/media/station-light-id.png) | ![Station view in dark theme in Indonesian: 19 of 20 facilities in service, an escalator alert with the Lihat di 3D link, track occupancy, platform table and simulation controls](docs/media/station-dark-id.png) |
 | ![All-stations view in light theme: North–South line map with Bundaran HI simulated, station summary and the active alert](docs/media/network-light-en.png) | ![All-stations view in dark theme: North–South line map with Bundaran HI simulated, station summary and the active alert](docs/media/network-dark-en.png) |
 
-The recorded day at 07:07, with escalator ESC-P2 out of service: station view in English and
+The recording at 07:07, with escalator ESC-P2 out of service: station view in English and
 in Bahasa Indonesia, then all stations.
 
 ## Run it
