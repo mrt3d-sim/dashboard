@@ -7,7 +7,7 @@ The 2D operations panel and demo controls of MRT3D Sim, a simulated MRT Jakarta 
 
 ![MRT3D Sim — simulated Bundaran HI station, 3D view](https://raw.githubusercontent.com/mrt3d-sim/viewer/main/docs/media/demo-light.gif)
 
-Simulation recording
+*Simulation recording: a train arrives, an escalator goes out of service, and the dashboard alert leads to it in 3D.*
 
 ## What it is
 
@@ -27,7 +27,7 @@ Station view (top) and all-stations view (bottom), English UI, recording mode.
 
 ## Run it
 
-Standalone, no API needed (Node 24+ and pnpm):
+Standalone, no API needed. Node 24 or newer; `.nvmrc` pins 26. Also needs pnpm.
 
 ```bash
 pnpm install
@@ -84,5 +84,5 @@ via `@fontsource-variable/archivo`), Lucide icons (ISC).
 Phase 1 complete and accepted live against the real `api` and simulator
 ([acceptance record](docs/acceptance/2026-11-21-m1.4.md)). Since then: light and dark theme,
 navigation rail (bottom bar on a phone), KPI cards, track-occupancy chart, alerts that open the row of
-their cause, sortable platform / train / facility tables, all-stations view. Station selector and
-line panel are later phases.
+their cause, sortable platform / train / facility tables, all-stations view, and a station menu in
+the header that lists the 13 North–South stations. Only Bundaran HI is simulated and can be opened.

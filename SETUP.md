@@ -1,5 +1,7 @@
 # SETUP — dashboard (MacBook, from zero)
 
+No access to `platform`? The README's Run it steps are enough.
+
 Machine-level setup (Homebrew, Node, Docker, gh) is in `../platform/docs/SETUP-MACBOOK.md`, in the
 private companion repo `platform` (members only). Do that first. This file covers only this repo.
 Recommended sibling folder is `~/code/mrt3d-sim/`; any folder works as long as
@@ -10,10 +12,8 @@ Recommended sibling folder is `~/code/mrt3d-sim/`; any folder works as long as
 1. Clone: `gh repo clone mrt3d-sim/dashboard` into the sibling folder next to `platform`,
    the private companion repo (members only; contracts, fixture, compose stack, check-secrets)
    (`~/code/mrt3d-sim/` by default; any sibling folder works).
-2. Install Node and pnpm: `brew install node@24 pnpm`. node@24 is keg-only, so add
-   `export PATH="/opt/homebrew/opt/node@24/bin:$PATH"` to `~/.zshrc` (see the platform setup doc).
+2. Install Node and pnpm: `brew install node pnpm`. Node 24 or newer; `.nvmrc` pins 26.
    Do not install global npm packages; tools are pinned project devDependencies.
-   `.nvmrc` pins Node 26 — `nvm use`.
 3. Copy env: `cp .env.example .env` and fill values (all local).
 4. Install and run:
    - `pnpm install`
