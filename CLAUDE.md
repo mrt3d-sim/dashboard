@@ -3,10 +3,12 @@
 ## Purpose
 
 2D ops panel and demo controls for the MRT Jakarta 3D station simulation (Bundaran HI first, Dukuh
-Atas BNI in Phase 2). Shows headway, platform load, facilities, alerts and trains from the `api`
+Atas (interchange) in Phase 2). Shows headway, platform load, facilities, alerts and trains from the `api`
 stream, and lets the presenter change time and inject incidents.
 
-Every view carries: "Concept/demo — not an official MRT Jakarta product; data simulated."
+Every view and the splash carry the disclaimer in the active language only (decision 142):
+"Konsep/demo — bukan produk resmi MRT Jakarta; data disimulasikan." or
+"Concept/demo — not an official MRT Jakarta product; data simulated."
 
 ## Stack
 
@@ -63,7 +65,7 @@ Docs (private companion repo `platform`, members only): [PRD](../platform/docs/P
 - No internal systems, credentials or non-public data; reference data only from public
   https://www.jakartamrt.co.id, https://bisnis.jakartamrt.co.id (decision 127) or cited public
   sources.
-- Disclaimer visible without scrolling on every view, both languages.
+- Disclaimer visible without scrolling on every view, in the active language only (decision 142).
 - No hard-coded UI text; all strings from catalogs, ID first.
 - Never show severity or status by color alone; controls keyboard-operable.
 - Go never in frontend; one framework only (React + Vite).
