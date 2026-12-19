@@ -51,7 +51,9 @@ via `@fontsource-variable/archivo`), Lucide icons (ISC).
 - Sends demo commands (speed, pause, jump, inject/clear incident) through the `api`, for people who are
   signed in and hold the permission `sim.control`.
 - Sign-in is a page of the `auth` repo. This app only links to it, asks it who is signed in, and sends the
-  session cookie with each command. Without `VITE_AUTH_URL` nobody can sign in.
+  session cookie with each command. It is here because the controls change the simulation for everybody; looking
+  needs no account. An owner makes accounts or invites, there is no sign-up. Without `VITE_AUTH_URL` nobody can
+  sign in.
 - Mock mode plays the recorded fixture (`public/mock/`) and calls no service.
 - Stack: React + Vite, TypeScript strict. Dev port 5173.
 
@@ -60,6 +62,9 @@ via `@fontsource-variable/archivo`), Lucide icons (ISC).
 - Views: Semua stasiun (all stations), Stasiun (overview), Kereta, Fasilitas, Insiden and Kontrol,
   each with its own address (`/#trains`, `/#controls`, ...). Bahasa Indonesia by default, English
   toggle; light, dark or system theme.
+- Account: last in the header, "Masuk" / "Sign in", or a round button with initials. Its menu has the name and
+  role, "Akun saya" / "My account" (a page of `auth`), "Admin" for people with rights there, and "Keluar" /
+  "Sign out". On a phone it is in the header menu.
 - Live controls: a visitor reads that they need sign-in, a signed-in person without the permission
   that the account may not control. When the session runs out, the dashboard renews it once, then says
   that it has ended.
@@ -85,9 +90,8 @@ via `@fontsource-variable/archivo`), Lucide icons (ISC).
 ## Development
 
 - Setup from zero: [SETUP.md](SETUP.md). Agent guide and full command list: [CLAUDE.md](CLAUDE.md).
-- Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`; live:
-  `LIVE_API=1 DEMO_BEARER=<access token> pnpm exec playwright test --project live-api` (stack must be
-  up; [SETUP.md](SETUP.md) says where the token comes from).
+- Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`; live, against a throwaway stack:
+  [SETUP.md, Live acceptance](SETUP.md#live-acceptance).
 - Compose: `docker compose --profile simulator --profile api --profile dashboard up -d --build --wait`
   from `platform`, then `make demo-reset`; dashboard on http://localhost:5173 (built by `Dockerfile`).
 
