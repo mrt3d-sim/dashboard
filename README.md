@@ -24,8 +24,8 @@ data and can play a recording of the morning peak, with its own controls. It rea
 | ![Station view in light theme in Indonesian: 19 of 20 facilities in service, an escalator alert with the Lihat di 3D link, track occupancy, platform table and simulation controls](docs/media/station-light-id.png) | ![Station view in dark theme in Indonesian: 19 of 20 facilities in service, an escalator alert with the Lihat di 3D link, track occupancy, platform table and simulation controls](docs/media/station-dark-id.png) |
 | ![All-stations view in light theme: North–South line map with Bundaran HI simulated, station summary and the active alert](docs/media/network-light-en.png) | ![All-stations view in dark theme: North–South line map with Bundaran HI simulated, station summary and the active alert](docs/media/network-dark-en.png) |
 
-The recording at 07:07, with escalator ESC-P2 out of service: station view in English and
-in Bahasa Indonesia, then all stations.
+A simulated weekday at 07:07, with escalator ESC-P2 out of service and an operator signed in: station view in
+English and in Bahasa Indonesia, then all stations.
 
 ## Run it
 
