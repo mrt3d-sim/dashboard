@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { expect, skipSplash, test } from './helpers';
+import { expect, signIn, skipSplash, STREAM, test } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -17,7 +17,8 @@ async function wcagViolations(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await skipSplash(page);
-  await page.routeWebSocket('ws://127.0.0.1:9/api/v1/stream', (ws) => {
+  await signIn(page, 'operator');
+  await page.routeWebSocket(STREAM, (ws) => {
     ws.send(snapshot);
   });
   await page.goto('/');
@@ -55,7 +56,7 @@ for (const scheme of ['light', 'dark'] as const) {
       clock: { ...base.clock, mode: 'simulated' },
       incidents: [{ id: 'inc-0001', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '06:50:00' }],
     };
-    await page.routeWebSocket('ws://127.0.0.1:9/api/v1/stream', (ws) => ws.send(JSON.stringify(live)));
+    await page.routeWebSocket(STREAM, (ws) => ws.send(JSON.stringify(live)));
     const clean = async () => {
       const violations = await wcagViolations(page);
       expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);

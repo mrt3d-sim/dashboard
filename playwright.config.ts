@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 const MOCK_PORT = Number(process.env['PW_MOCK_PORT'] ?? 5173);
 const LIVE_PORT = Number(process.env['PW_LIVE_PORT'] ?? 4173);
+/** Plays auth and the api's control endpoints for the live build (e2e/fake-auth.ts). */
+const AUTH_PORT = Number(process.env['PW_AUTH_PORT'] ?? 4183);
 const LIVE_API = process.env['LIVE_API'] === '1';
 
 export default defineConfig({
@@ -14,12 +16,12 @@ export default defineConfig({
   projects: [
     {
       name: 'mock',
-      testIgnore: /(a11y|layout|live)\.spec\.ts/,
+      testIgnore: /(a11y|layout|live|session)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${MOCK_PORT}` },
     },
     {
       name: 'live',
-      testMatch: /(a11y|layout)\.spec\.ts/,
+      testMatch: /(a11y|layout|session)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${LIVE_PORT}` },
     },
     ...(LIVE_API
@@ -35,13 +37,18 @@ export default defineConfig({
   ],
   webServer: LIVE_API ? [] : [
     {
+      command: `node e2e/fake-auth.ts ${AUTH_PORT} http://localhost:${LIVE_PORT}`,
+      url: `http://localhost:${AUTH_PORT}/healthz`,
+      reuseExistingServer: !process.env['CI'],
+    },
+    {
       command: `VITE_MOCK_MODE=true pnpm exec vite build && pnpm exec vite preview --strictPort --port ${MOCK_PORT}`,
       url: `http://localhost:${MOCK_PORT}`,
       reuseExistingServer: !process.env['CI'],
       timeout: 180_000,
     },
     {
-      command: `VITE_MOCK_MODE=false VITE_API_BASE_URL=http://127.0.0.1:9 pnpm exec vite build --outDir dist-live && pnpm exec vite preview --outDir dist-live --strictPort --port ${LIVE_PORT}`,
+      command: `VITE_MOCK_MODE=false VITE_API_BASE_URL=http://localhost:${AUTH_PORT} VITE_AUTH_URL=http://localhost:${AUTH_PORT} pnpm exec vite build --outDir dist-live && pnpm exec vite preview --outDir dist-live --strictPort --port ${LIVE_PORT}`,
       url: `http://localhost:${LIVE_PORT}`,
       reuseExistingServer: !process.env['CI'],
       timeout: 180_000,

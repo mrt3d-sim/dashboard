@@ -20,7 +20,7 @@ const fixtureAlerts = new Map(
 const countAlerts = (key: string, subjectId: string) =>
   [...fixtureAlerts.values()].filter((a) => a.key === key && a.subject.id === subjectId).length;
 
-test('mock mode replays fixture, controls disabled, cleared alerts stay', async ({ page }) => {
+test('mock mode replays the recording; cleared alerts stay', async ({ page }) => {
   test.setTimeout(75_000);
   await skipSplash(page);
   await setLang(page, 'id');
@@ -28,13 +28,6 @@ test('mock mode replays fixture, controls disabled, cleared alerts stay', async 
   await waitPopulated(page);
   await expect(page.locator('.mode-chip')).toHaveText('Rekaman');
   const first = toSeconds(await clockTime(page));
-
-  await expect(page.getByText('Mode rekaman: data diputar ulang dari berkas, kontrol nonaktif').first()).toBeVisible();
-
-  const controls = page.locator('[data-area=controls]');
-  const fields = controls.locator('button, input, select');
-  expect(await fields.count()).toBeGreaterThan(0);
-  for (const el of await fields.all()) await expect(el).toBeDisabled();
 
   const alerts = page.locator('[data-area=alerts]');
   await alerts.getByRole('tab', { name: /^Semua/ }).click();
@@ -58,4 +51,22 @@ test('mock mode replays fixture, controls disabled, cleared alerts stay', async 
 
   const last = toSeconds(await clockTime(page));
   expect(last).not.toBe(first);
+});
+
+test('mock mode: the controls act on the playback, with no live stream or account to go to (DASH-11)', async ({ page }) => {
+  await skipSplash(page);
+  await setLang(page, 'id');
+  await page.goto('/#controls');
+  await waitPopulated(page);
+  const panel = page.locator('[data-area=controls]');
+  await expect(panel).toContainText('Rekaman diputar hanya di browser ini');
+  await panel.getByRole('button', { name: 'Jeda' }).click();
+  await panel.getByLabel('Lompat ke waktu').fill('07:40');
+  await panel.getByRole('button', { name: 'Lompat' }).click();
+  expect(await clockTime(page)).toBe('07:40:00');
+  await panel.getByRole('button', { name: 'Insiden' }).click();
+  expect(await clockTime(page)).toMatch(/^07:04:5/);
+  await expect(panel.getByRole('button', { name: 'Jeda' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Kembali ke langsung' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Masuk' })).toHaveCount(0);
 });

@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { expect, setLang, skipSplash, test, waitPopulated } from './helpers';
+import { expect, setLang, signIn, skipSplash, STREAM, test, waitPopulated } from './helpers';
 
 // Live build (no mock banner, controls enabled) with one active incident: the demo's clear step.
 test.use({ viewport: { width: 1280, height: 800 } });
+test.beforeEach(({ page }) => signIn(page, 'operator'));
 
 const first = readFileSync('public/mock/bhi-weekday-am-peak.ndjson', 'utf8').split('\n')[0]!;
 const base = JSON.parse(first);
@@ -31,7 +32,7 @@ async function open(page: Page, lang: 'id' | 'en', view = ''): Promise<() => Pro
   await setLang(page, lang);
   let drop: (() => Promise<void>) | null = null;
   let down = false;
-  await page.routeWebSocket('ws://127.0.0.1:9/api/v1/stream', (ws) => {
+  await page.routeWebSocket(STREAM, (ws) => {
     if (down) return void ws.close();
     drop = () => ws.close();
     ws.send(snapshot);
@@ -95,7 +96,7 @@ async function commands(page: Page): Promise<string[]> {
   const sent: string[] = [];
   await page.route('**/api/v1/control/**', (r) => {
     sent.push(new URL(r.request().url()).pathname.replace('/api/v1/control/', ''));
-    return r.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*' } });
+    return r.fulfill({ json: {}, headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' } });
   });
   return sent;
 }
@@ -282,7 +283,7 @@ async function quietPage(page: Page, view: string): Promise<(...alerts: object[]
   await setLang(page, 'id');
   let send: (message: string) => void;
   let seq = base.seq as number;
-  await page.routeWebSocket('ws://127.0.0.1:9/api/v1/stream', (ws) => {
+  await page.routeWebSocket(STREAM, (ws) => {
     send = (m) => ws.send(m);
     send(JSON.stringify({ ...base, clock: { ...base.clock, mode: 'simulated' }, alerts: [], incidents: [] }));
   });

@@ -8,6 +8,21 @@ export async function setLang(page: Page, lang: 'id' | 'en'): Promise<void> {
   await page.addInitScript((l) => localStorage.setItem('lang', l), lang);
 }
 
+/** The live build's stream; a page that does not route it has no connection. */
+export const STREAM = /\/api\/v1\/stream$/;
+
+type Login = 'operator' | 'owner' | 'viewer';
+
+/** Cookies as auth sets them (e2e/fake-auth.ts); `expired`: the access token has run out, `gone`: the refresh has too. */
+export async function signIn(page: Page, login: Login, state: 'valid' | 'expired' | 'gone' = 'valid'): Promise<void> {
+  const cookie = { domain: 'localhost', httpOnly: true, sameSite: 'Lax' } as const;
+  await page.context().clearCookies();
+  await page.context().addCookies([
+    ...(state === 'valid' ? [{ ...cookie, name: 'mrt3d_access', value: login, path: '/' }] : []),
+    { ...cookie, name: 'mrt3d_refresh', value: state === 'gone' ? 'gone' : login, path: '/v1/session' },
+  ]);
+}
+
 /** The clock as `HH:MM:SS`, whatever the language's separator. */
 export async function clockTime(page: Page): Promise<string> {
   return (await page.locator('.clock-sim').textContent())!.replace(' WIB', '').replaceAll('.', ':');

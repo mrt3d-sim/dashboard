@@ -5,6 +5,8 @@ import type { Page } from '@playwright/test';
 const API = 'http://localhost:8080/api/v1';
 const PLATFORM_DIR = new URL('../../platform/', import.meta.url).pathname;
 const step = process.env['LIVE_STEP'] ?? '';
+/** An access token of an account that may control the simulation, as `make demo-reset` in platform takes it. */
+const bearer = process.env['DEMO_BEARER'] ?? '';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -29,13 +31,14 @@ async function getState(): Promise<State> {
 async function resetDemo(): Promise<void> {
   const res = await fetch(`${API}/control/reset`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
     body: JSON.stringify({ seed: 42, day_type: 'weekday', time: '06:55:00', multiplier: 1 }),
   });
   expect(res.ok).toBe(true);
 }
 
 async function open(page: Page): Promise<void> {
+  await page.context().addCookies([{ name: 'mrt3d_access', value: bearer, domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
   await skipSplash(page);
   await setLang(page, 'id');
   await page.goto('/#controls');
@@ -228,6 +231,6 @@ test('replay mode: every control is off, with the reason', async ({ page }) => {
   await open(page);
   await expect(chip(page)).toHaveText('Rekaman');
   const controls = page.locator('[data-area=controls]');
-  await expect(controls.getByText(/Mode rekaman/)).toBeVisible();
+  await expect(controls.getByText('Kontrol nonaktif pada mode rekaman')).toBeVisible();
   for (const el of await controls.locator('button, input, select').all()) await expect(el).toBeDisabled();
 });
