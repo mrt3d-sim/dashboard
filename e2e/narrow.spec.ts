@@ -37,7 +37,7 @@ test('720 px: every demo control can be reached and is not covered', async ({ pa
   const panel = page.locator('[data-area=controls]');
   const box = await panel.boundingBox();
   expect(box!.width).toBeGreaterThanOrEqual(300);
-  const controls = panel.locator('button, input, select, [role=radio]');
+  const controls = panel.locator('button, input, [role=radio]');
   const n = await controls.count();
   // Pause, four speeds, the time with its button, the preset.
   expect(n).toBe(8);

@@ -25,7 +25,6 @@ body {
 }
 
 button,
-select,
 input {
   font: inherit;
   color: inherit;
@@ -1814,7 +1813,7 @@ p.control-hint {
   margin: 0;
 }
 
-/* The button stands under its select, whose options need the whole row. */
+/* The button stands under its select, whose names need the whole row. */
 .facility-form {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -1897,7 +1896,7 @@ p.control-hint {
 }
 
 .pill {
-  min-height: 30px;
+  min-height: 34px;
   padding: 0 var(--space-3);
   border: 0;
   border-radius: calc(var(--radius-control) - 1px);
@@ -1924,7 +1923,7 @@ p.control-hint {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 32px;
+  min-height: 36px;
   box-sizing: border-box;
   padding: 0 var(--space-3);
   border: var(--hairline) solid var(--border-control);
@@ -2062,7 +2061,7 @@ p.control-hint {
 }
 
 .field {
-  min-height: 32px;
+  min-height: 36px;
   box-sizing: border-box;
   padding: 0 var(--space-2);
   border: var(--hairline) solid var(--border-control);
@@ -2076,8 +2075,93 @@ p.control-hint {
   width: 5em;
 }
 
-select.field {
+/* ---------- select (DESIGN "Shared controls", decision 260) ---------- */
+.select {
+  position: relative;
   min-width: 0;
+}
+
+.select-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  text-align: start;
+  cursor: pointer;
+}
+
+.select-button:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.select-button[aria-expanded='true']:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* At most eight rows, less where the window is low, never under three: then the page scrolls. */
+.select-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: var(--z-panel);
+  width: 100%;
+  max-height: min(8 * var(--row, 36px), max(var(--room, 100dvh), 3 * var(--row, 36px)));
+  box-sizing: border-box;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: var(--hairline) solid var(--grid);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-sm);
+  line-height: 18px;
+}
+
+.select-list[data-up='true'] {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.select-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--row, 36px);
+  box-sizing: border-box;
+  padding: var(--space-1) 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.select-option[data-active] {
+  background: var(--surface-2);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.select-option[aria-selected='true'] {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.select-option[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse), (width < 600px) {
+  .select-list {
+    --row: var(--target-min);
+  }
 }
 
 .pill:disabled,
@@ -2490,6 +2574,7 @@ select.field {
     box-sizing: border-box;
     padding: var(--space-2);
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
     border: var(--hairline) solid var(--grid);
     border-radius: var(--radius-control);
@@ -2581,7 +2666,6 @@ select.field {
     text-overflow: ellipsis;
   }
 
-    grid-template-columns: minmax(0, 1fr);
   .shell {
     flex-direction: column;
   }

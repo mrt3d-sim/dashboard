@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient, ControlOutcome } from '../api/client';
@@ -163,13 +163,12 @@ describe('TimeControls', () => {
 describe('IncidentControls', () => {
   it('inject facility defaults to ESC-P2', async () => {
     const { client, user } = setup();
-    const select = screen.getByLabelText(id['control.facility.select']) as HTMLSelectElement;
-    expect(select.value).toBe('ESC-P2');
-    const offered = [...select.querySelectorAll('optgroup')].map((g) => [g.label, [...g.querySelectorAll('option')].map((o) => o.value).join(' ')]);
-    expect(offered).toEqual([
-      ['Concourse', 'ESC-C1 ESC-C2 ESC-C3 ESC-C4 STR-C1 STR-C2 STR-C3 STR-C4 LFT-2 LFT-3 GATE-1 GATE-2'],
-      ['Peron', 'ESC-P1 ESC-P2 STR-P1 STR-P2 STR-P3 LFT-1 PSD-1 PSD-2'],
-    ]);
+    const select = screen.getByRole('combobox', { name: id['control.facility.select'] });
+    expect(select).toHaveTextContent('Eskalator 2, peron');
+    await user.click(select);
+    const offered = screen.getAllByRole('group').map((g) => [g.querySelector('.menu-group-label')!.textContent, within(g).getAllByRole('option').length]);
+    expect(offered).toEqual([['Concourse', 12], ['Peron', 8]]);
+    await user.click(screen.getByRole('option', { name: 'Eskalator 2, peron', selected: true }));
     await user.click(screen.getByRole('button', { name: id['control.incident.facility'] }));
     expect(client.injectIncident).toHaveBeenCalledWith({ type: 'facility_out_of_service', facility_id: 'ESC-P2' });
   });
@@ -211,17 +210,19 @@ describe('IncidentControls', () => {
   });
 
   it('refuses what is already under way, with the reason', async () => {
-    const { client, user } = setup({
+    const { client, user, store } = setup({
       down: 'ESC-P2',
       trains: [train('TS-12', 'boarding', '07:08:10')],
       incidents: [{ id: 'i1', type: 'train_delay', train_id: 'TS-12', delay_minutes: 3, started_at: '07:00:00' }],
     });
-    const select = screen.getByLabelText(id['control.facility.select']);
+    const select = screen.getByRole('combobox');
     // It opens on one that still works; an out-of-service one can be what was just picked.
-    expect(select).toHaveValue('ESC-C1');
-    fireEvent.change(select, { target: { value: 'ESC-P2' } });
+    expect(select).toHaveTextContent('Eskalator 1, concourse');
+    await user.click(select);
+    await user.click(screen.getByRole('option', { name: 'Eskalator 2, concourse' }));
+    act(() => store.receive(makeDelta(101, { facilities: [{ id: 'ESC-C2', status: 'out_of_service' }] })));
     const out = screen.getByRole('button', { name: id['control.incident.facility'] });
-    expect(out).toHaveAccessibleDescription(/^Eskalator 2, peron sudah tidak beroperasi/);
+    expect(out).toHaveAccessibleDescription(/^Eskalator 2, concourse sudah tidak beroperasi/);
     const late = screen.getByRole('button', { name: 'Tunda TS-12' });
     expect(late).toHaveAccessibleDescription(/^TS-12 sudah ditunda/);
     await user.click(out);

@@ -79,7 +79,7 @@ for (const vp of VIEWPORTS) {
     test('a visitor reads why, signs in, and is back on the same view with the live controls', async ({ page }) => {
       const seen = await open(page);
       await expect(panel(page)).toContainText('Kontrol langsung hanya untuk yang sudah masuk');
-      await expect(panel(page).locator('input, select')).toHaveCount(0);
+      await expect(panel(page).locator('input, [role=combobox]')).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^Hapus insiden/ })).toHaveCount(0);
       const header = await tools(page);
       await header.getByRole('link', { name: 'Masuk' }).click();

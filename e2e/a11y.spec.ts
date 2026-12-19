@@ -48,7 +48,7 @@ test('axe finds no violations with the mode popover and the alerts center open',
 });
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`axe finds no violations with a press to confirm, the shortcuts off and a marked row: ${scheme}`, async ({ page }) => {
+  test(`axe finds no violations with the facility list open, a press to confirm, the shortcuts off and a marked row: ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     const base = JSON.parse(snapshot);
     const live = {
@@ -66,6 +66,10 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('table').getByRole('link', { name: /^Lihat di 3D/ })).toBeVisible();
     await clean();
     await page.goto('/#controls');
+    await page.getByRole('combobox', { name: 'Fasilitas' }).press('ArrowDown');
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await clean();
+    await page.keyboard.press('Escape');
     for (const control of ['Lompat', 'Akhir pekan/libur']) {
       await page.getByRole(control === 'Lompat' ? 'button' : 'radio', { name: control, exact: true }).click();
       await expect(page.locator('[data-armed]')).toHaveCount(1);
@@ -80,7 +84,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
 test('every header and control stop is reached by Tab with a visible focus outline', async ({ page }) => {
   const SELECTOR =
-    'header a[href], header button, .rail a, [data-area=controls] :is(button, input, select, a[href]), [data-area=controls] [role=radio]';
+    'header a[href], header button, .rail a, [data-area=controls] :is(button, input, a[href]), [data-area=controls] [role=radio]';
   const expected = await page.evaluate((sel) => {
     const stops = Array.from(document.querySelectorAll<HTMLElement>(sel)).filter(
       (el) => el.checkVisibility() && el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled,

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAppContext } from '../AppContext';
+import { Select } from '../components/Select';
 import type { FacilityId } from '../contracts/types';
 import { useControlsOff } from '../header/mode';
 import { useI18n } from '../i18n/I18nProvider';
@@ -58,20 +59,17 @@ export function IncidentControls() {
           run((tr) => `${tr('control.incident.facility')}, ${facilityName(tr, facility)}`, () => client.injectIncident({ type: 'facility_out_of_service', facility_id: facility }));
         }}
       >
-        <label className="control-label" htmlFor="incident-facility">
-          {t('control.facility.select')}
-        </label>
-        <select id="incident-facility" className="field" value={facility} disabled={off} onChange={(e) => setPicked(e.target.value as FacilityId)}>
-          {LEVELS.map((level) => (
-            <optgroup key={level} label={t(`level.${level}`)}>
-              {FACILITY_IDS.filter((id) => facilityMeta(id).level === level).map((id) => (
-                <option key={id} value={id} disabled={down.has(id)}>
-                  {name(id)}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        <Select
+          id="incident-facility"
+          label={t('control.facility.select')}
+          groups={LEVELS.map((level) => ({
+            label: t(`level.${level}`),
+            options: FACILITY_IDS.filter((id) => facilityMeta(id).level === level).map((id) => ({ value: id, label: name(id), disabled: down.has(id) })),
+          }))}
+          value={facility}
+          onChange={setPicked}
+          disabled={off}
+        />
         <button
           type="submit"
           className="btn"

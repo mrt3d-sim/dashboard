@@ -21,6 +21,7 @@
     "@fontsource-variable/archivo": "5.3.1",
     "@lottiefiles/dotlottie-react": "0.22.3",
     "@lottiefiles/dotlottie-web": "0.83.2",
+    "downshift": "9.6.0",
     "lucide-react": "1.77.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

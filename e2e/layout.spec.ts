@@ -208,11 +208,91 @@ test('P pauses on any view but not while typing; a failure stays until it is clo
 
 test('a lost connection turns the controls off and says why', async ({ page }) => {
   const drop = await open(page, 'id', '#controls');
-  const fields = page.locator('[data-area=controls]').locator('button, input, select');
+  const fields = page.locator('[data-area=controls]').locator('button, input');
   await expect(fields.first()).toBeEnabled();
   await drop();
   await expect(page.locator('[data-area=controls] .off-note')).toContainText('Koneksi ke simulator terputus');
   for (const el of await fields.all()) await expect(el).toBeDisabled();
+});
+
+const NEW_TIME = (seq: number) => JSON.stringify({ type: 'delta', seq, station_id: base.station_id, sim_time: '06:55:30', emitted_at: base.emitted_at });
+
+/** Every option stands clear of the header and of the bars at the bottom, and is drawn over what is behind it. */
+async function listInTheClear(page: Page): Promise<{ up: boolean; rows: number }> {
+  const list = page.getByRole('listbox', { name: 'Fasilitas' });
+  await expect(list).toBeVisible();
+  const at = await list.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const button = el.parentElement!.querySelector('button')!.getBoundingClientRect();
+    const bars = Array.from(document.querySelectorAll('.disclaimer-fixed, .rail')).map((b) => b.getBoundingClientRect()).filter((b) => b.width > b.height);
+    const covered = [box.top + 2, box.bottom - 2].some((y) => !el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+    return {
+      covered,
+      up: box.bottom <= button.top,
+      overlap: box.top < document.querySelector('.head')!.getBoundingClientRect().bottom || bars.some((b) => box.bottom > b.top),
+      sameWidth: Math.abs(box.width - button.width) < 1,
+      rows: box.height / el.querySelector('[role=option]')!.getBoundingClientRect().height,
+    };
+  });
+  expect(at).toMatchObject({ covered: false, overlap: false, sameWidth: true });
+  return at;
+}
+
+for (const size of [{ width: 1440, height: 900 }, { width: 720, height: 780 }, { width: 390, height: 844 }]) {
+  test(`the facility list opens where there is room, ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await open(page, 'id', '#controls');
+    const box = page.getByRole('combobox', { name: 'Fasilitas' });
+    const place = (edge: 'top' | 'bottom') =>
+      box.evaluate((el, at) => {
+        document.querySelector('main')!.style.paddingBlock = '900px';
+        const r = el.getBoundingClientRect();
+        scrollBy(0, at === 'top' ? r.top - 80 : r.bottom - innerHeight + 110);
+      }, edge);
+    await place('top');
+    await box.click();
+    expect(await listInTheClear(page)).toMatchObject({ up: false });
+    await page.keyboard.press('Escape');
+    await place('bottom');
+    await box.click();
+    const { up, rows } = await listInTheClear(page);
+    expect(up).toBe(true);
+    expect(rows).toBeLessThanOrEqual(8);
+  });
+}
+
+test('the facility list: one popover at a time, the stream does not disturb it, keys choose', async ({ page }) => {
+  let send: (m: string) => void = () => {};
+  await open(page, 'id', '#controls');
+  await page.routeWebSocket(STREAM, (ws) => {
+    send = (m) => ws.send(m);
+    send(JSON.stringify({ ...base, clock: { ...base.clock, mode: 'simulated' } }));
+  });
+  await page.reload();
+  const box = page.getByRole('combobox', { name: 'Fasilitas' });
+  await page.locator('.lang-button').click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await box.click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.keyboard.press('Home');
+  const active = () => box.evaluate((el) => document.getElementById(el.getAttribute('aria-activedescendant')!)?.textContent);
+  expect(await active()).toBe('Eskalator 1, concourse');
+  await page.keyboard.type('lift');
+  expect(await active()).toBe('Lift 2, concourse');
+  send(NEW_TIME((base.seq as number) + 1));
+  await expect(page.locator('.clock-sim')).toHaveText(/30 WIB$/);
+  expect(await active()).toBe('Lift 2, concourse');
+  await page.locator('.theme-button').click();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveText('Eskalator 2, peron');
+  await box.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveText('Tangga 1, peron');
+  await expect(box).toBeFocused();
 });
 
 test('1 to 6 open the views in rail order and close an open popover, but not from the speed control', async ({ page }) => {
@@ -259,7 +339,7 @@ test.describe('phone', () => {
         for (let i = 0; i < Math.max(1, await tabs.count()); i++) {
           if (i > 0) await tabs.nth(i).click();
           expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-          const small = await page.locator(':is(header, main, nav) :is(a[href], button, input, select, [role=radio])').evaluateAll((els) =>
+          const small = await page.locator(':is(header, main, nav) :is(a[href], button, input, [role=radio])').evaluateAll((els) =>
             els
               .filter((el) => el.checkVisibility())
               .map((el) => ({ name: el.getAttribute('aria-label') ?? el.textContent, w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height }))
