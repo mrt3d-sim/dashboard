@@ -10,7 +10,7 @@ const ISSUER = `http://localhost:${PORT}`;
 
 const PEOPLE: Record<string, { display_name: string; roles: string[]; permissions: string[]; admin_url: string | null }> = {
   operator: { display_name: 'Operator One', roles: ['operator'], permissions: ['sim.control'], admin_url: null },
-  owner: { display_name: 'Raden Ajeng Kartini Djojo Adhiningrat Sosroningrat', roles: ['owner'], permissions: ['content.view', 'sim.control'], admin_url: `${ISSUER}/admin` },
+  owner: { display_name: 'Orang Contoh Dengan Nama Yang Sangat Panjang Sekali', roles: ['owner'], permissions: ['content.view', 'sim.control'], admin_url: `${ISSUER}/admin` },
   viewer: { display_name: 'Viewer One', roles: ['shift_lead', 'viewer'], permissions: ['content.view'], admin_url: `${ISSUER}/admin` },
 };
 

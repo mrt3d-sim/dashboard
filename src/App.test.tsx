@@ -432,10 +432,10 @@ describe('who is signed in (decision 225)', () => {
   });
 
   it('a signed-in person: initials, name and role, account, admin, and a form that ends the session', async () => {
-    const name = 'Raden Ajeng Kartini Djojo Adhiningrat binti Sosroningrat';
+    const name = 'Orang Contoh Dengan Nama Yang Sangat Panjang Sekali';
     const button = person({ display_name: name, roles: ['owner', 'shift_lead'], admin_url: 'http://cms.test/admin' });
     expect(order().at(-1)).toBe(`Akun: ${name}`);
-    expect(button.querySelector('.avatar')).toHaveTextContent(/^RS$/);
+    expect(button.querySelector('.avatar')).toHaveTextContent(/^OS$/);
     await userEvent.click(button);
     const menu = screen.getByRole('menu', { name: `Akun: ${name}` });
     expect(menu).toHaveAccessibleDescription(`${name} Pemilik, shift_lead`);

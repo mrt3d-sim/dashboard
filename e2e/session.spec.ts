@@ -41,7 +41,7 @@ async function open(page: Page, { lang = 'id', view = '#controls', offline = fal
   return seen;
 }
 
-const OWNER = 'Raden Ajeng Kartini Djojo Adhiningrat Sosroningrat';
+const OWNER = 'Orang Contoh Dengan Nama Yang Sangat Panjang Sekali';
 const panel = (page: Page) => page.locator('[data-area=controls]');
 /** The header's tools stand behind the menu button on a phone. */
 async function tools(page: Page) {
@@ -186,7 +186,7 @@ for (const width of [720, 1024, 1200]) {
       await fits(page);
       expect(await page.locator('.mode-chip').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       const last = page.locator('.header-tools > :last-child');
-      await expect(login ? last.getByRole('button', { name: /^Akun: Raden/ }) : last).toBeInViewport({ ratio: 1 });
+      await expect(login ? last.getByRole('button', { name: /^Akun: Orang/ }) : last).toBeInViewport({ ratio: 1 });
       await clean(page);
     }
   });
