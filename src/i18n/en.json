@@ -47,6 +47,7 @@
   "reason.token_stale": "The account's rights changed, sign in again",
   "reason.permission_denied": "This account may not control the simulation",
   "reason.origin": "This dashboard address may not control the simulation",
+  "reason.rate_limited": "Too many requests. Try again in a moment.",
   "reason.internal_error": "Something went wrong in the simulator",
   "reason.speed_out_of_range": "Speed out of range",
   "reason.time_out_of_range": "Time out of range",

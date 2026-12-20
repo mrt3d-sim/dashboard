@@ -47,6 +47,7 @@
   "reason.token_stale": "Hak akun berubah, masuk lagi",
   "reason.permission_denied": "Akun ini tidak boleh mengendalikan simulasi",
   "reason.origin": "Alamat dasbor ini tidak boleh mengendalikan simulasi",
+  "reason.rate_limited": "Terlalu banyak permintaan. Coba lagi sebentar lagi.",
   "reason.internal_error": "Terjadi kesalahan di simulator",
   "reason.speed_out_of_range": "Kecepatan di luar rentang",
   "reason.time_out_of_range": "Waktu di luar rentang",
