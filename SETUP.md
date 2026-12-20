@@ -9,7 +9,7 @@ Recommended sibling folder is `~/code/mrt3d-sim/`; any folder works as long as
 
 ## Steps
 
-1. Clone: `gh repo clone mrt3d-sim/dashboard` into the sibling folder next to `platform`,
+1. Clone: `git clone https://github.com/mrt3d-sim/dashboard` into the sibling folder next to `platform`,
    the private companion repo (members only; contracts, fixture, compose stack, check-secrets)
    (`~/code/mrt3d-sim/` by default; any sibling folder works).
 2. Install Node and pnpm: `brew install node pnpm`. Node 24 or newer; `.nvmrc` pins 26.

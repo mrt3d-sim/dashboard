@@ -36,8 +36,11 @@ pnpm install
 pnpm dev:mock   # open http://localhost:5173 (or /?mockRate=10 to play 10x faster)
 ```
 
-Full stack (simulator, api, viewer, dashboard): `make up` in the private companion repo `platform`
-(members only), then `pnpm dev`.
+Some links lead to the other apps: the project mark to the landing page (port 4321), "Lihat di 3D" and the 3D icon
+to the viewer (port 5174). They work only while those apps run too.
+
+Full stack (simulator, API, `auth`, `cms`, viewer, this dashboard, API docs and landing page): `make up` in the private
+companion repo `platform` (members only), then `pnpm dev`.
 
 ## Licence
 
@@ -50,10 +53,10 @@ via `@fontsource-variable/archivo`), Lucide icons (ISC).
 - Reads live state from the `api` repo (REST + WebSocket); never talks to the simulator directly.
 - Sends demo commands (speed, pause, jump, inject/clear incident) through the `api`, for people who are
   signed in and hold the permission `sim.control`.
-- Sign-in is a page of the `auth` repo. This app only links to it, asks it who is signed in, and sends the
-  session cookie with each command. It is here because the controls change the simulation for everybody; looking
-  needs no account. An owner makes accounts or invites, there is no sign-up. Without `VITE_AUTH_URL` nobody can
-  sign in.
+- The sign-in page belongs to the `auth` repo. This app links to it, asks `auth` who is signed in, and sends the
+  session cookie with each command. Only the live controls need an account, because they change the simulation for
+  everybody. There is no sign-up: an owner creates accounts or sends invitations. Without `VITE_AUTH_URL` nobody
+  can sign in.
 - Mock mode plays the recorded fixture (`public/mock/`) and calls no service.
 - Stack: React + Vite, TypeScript strict. Dev port 5173.
 
@@ -92,13 +95,14 @@ via `@fontsource-variable/archivo`), Lucide icons (ISC).
 - Setup from zero: [SETUP.md](SETUP.md). Agent guide and full command list: [CLAUDE.md](CLAUDE.md).
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`; live, against a throwaway stack:
   [SETUP.md, Live acceptance](SETUP.md#live-acceptance).
-- Compose: `docker compose --profile simulator --profile api --profile dashboard up -d --build --wait`
-  from `platform`, then `make demo-reset`; dashboard on http://localhost:5173 (built by `Dockerfile`).
+- Compose: `make up` in `platform`, then `make demo-reset DEMO_LOGIN=<username>` with an account that may control the
+  simulation; dashboard on http://localhost:5173 (built by `Dockerfile`).
 
 ## Status
 
 Phase 1 complete and accepted live against the real `api` and simulator
 ([acceptance record](docs/acceptance/2026-11-21-m1.4.md)). Since then: light and dark theme,
 navigation rail (bottom bar on a phone), KPI cards, track-occupancy chart, alerts that open the row of
-their cause, sortable platform / train / facility tables, all-stations view, and a station menu in
-the header that lists the 13 North–South stations. Only Bundaran HI is simulated and can be opened.
+their cause, sortable platform / train / facility tables, all-stations view, a station menu in the
+header that lists the 13 North–South stations, sign-in for the live controls, an account menu, and
+"Putar rekaman" / "Play a recording" for everybody. Only Bundaran HI is simulated and can be opened.
