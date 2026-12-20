@@ -32,8 +32,8 @@ pnpm lint             # eslint
 pnpm typecheck        # tsc -b --noEmit
 pnpm test             # vitest (unit + component)
 pnpm e2e              # Playwright: mock and live (a11y) projects
-LIVE_API=1 DEMO_BEARER=<access token> pnpm exec playwright test --project live-api   # live acceptance on a throwaway stack (SETUP.md);
-                      # API_BASE_URL, DASHBOARD_URL, AUTH_URL, PLATFORM_DIR, COMPOSE_PROJECT_NAME point it there
+LIVE_API=1 DASHBOARD_URL=... API_BASE_URL=... AUTH_URL=... DEMO_BEARER=<access token> pnpm exec playwright test
+                      # live acceptance on a throwaway stack (SETUP.md); no address has a default, it refuses without them
 pnpm gen:types        # regenerate types from ../platform/contracts
 pnpm sync:upstream    # sync upstream fixtures/contracts
 bash ../platform/scripts/check-secrets.sh .

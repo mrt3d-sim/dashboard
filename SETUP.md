@@ -23,25 +23,26 @@ Recommended sibling folder is `~/code/mrt3d-sim/`; any folder works as long as
      full loop ~5.5 min; default rate is 1x = 55 min)
    - `pnpm dev` to use the real `api` on localhost:8080 (start it from `platform` with `make up`)
    - `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e` to run all checks
-     (first run needs `pnpm exec playwright install chromium`)
+     (first run needs `pnpm exec playwright install chromium`). The e2e suite starts its own servers on ports 4172,
+     4173 and 4183 and stops when one is taken; `PW_MOCK_PORT`, `PW_LIVE_PORT` and `PW_AUTH_PORT` choose others
    - Live acceptance: see below
 5. Before each commit: `bash ../platform/scripts/check-secrets.sh .`
 
 ## Live acceptance
 
 `e2e/live.spec.ts` drives a running stack. It resets the simulation, so run it against a throwaway one, not the
-one you work with:
+one you work with. No address has a default: without one of the required variables the run stops and names it.
 
-`LIVE_API=1 DEMO_BEARER=<access token> pnpm exec playwright test --project live-api`
+`LIVE_API=1 DASHBOARD_URL=<url> API_BASE_URL=<url> AUTH_URL=<url> DEMO_BEARER=<access token> pnpm exec playwright test`
 
 | Variable | Default | What it is |
 |---|---|---|
-| `DEMO_BEARER` | none | Access token of an account with `sim.control`: `docker compose exec -T auth /auth token mint --login <username>` in `platform` (valid for 10 minutes) |
-| `API_BASE_URL` | `http://localhost:8080` | The `api` |
-| `DASHBOARD_URL` | `http://localhost:5173` | This app, built with the addresses of that stack |
-| `AUTH_URL` | `http://localhost:8083` | `auth`; the test puts the session cookie on its host |
+| `DEMO_BEARER` | none, required | Access token of an account with `sim.control`: `docker compose -p <name> exec -T auth /auth token mint --login <username>` in `platform` (valid for 10 minutes) |
+| `API_BASE_URL` | none, required | The `api` |
+| `DASHBOARD_URL` | none, required | This app, built with the addresses of that stack |
+| `AUTH_URL` | none, required | `auth`; the test puts the session cookie on its host |
 | `PLATFORM_DIR` | `../platform` | Where `docker compose` runs for the two steps below |
-| `COMPOSE_PROJECT_NAME` | `mrt3d-sim` | Read by `docker compose` itself: the project whose services are stopped and restarted |
+| `COMPOSE_PROJECT_NAME` | none, required for `timeout` and `reconnect` | Read by `docker compose` itself: the project whose services are stopped and restarted |
 | `LIVE_STEP` | none | One step alone: `timeout` stops and starts the simulator, `reconnect` restarts the `api`, `replay` needs an `api` with `REPLAY_FIXTURE` |
 
 Addresses have no slash at the end. A second stack needs its own project name, other published ports (an override
