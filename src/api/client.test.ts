@@ -118,6 +118,17 @@ describe('access token (API-16)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(statuses.length);
   });
 
+  it.each([
+    ['another one: this browser goes on with a new token', true, { kind: 'ack', result: ack }],
+    ['this one: sign in again', false, { kind: 'unauthorized' }],
+  ] as const)('sessions ended from outside (token_stale), %s', async (_name, renewed, want) => {
+    const refresh = vi.fn(() => Promise.resolve(renewed));
+    const fetchMock = vi.fn(async () => json(200, ack)).mockResolvedValueOnce(json(401, { reason: 'token_stale', message: 'm' }));
+    expect(await createApiClient(BASE, refresh, fetchMock as unknown as typeof fetch).pause()).toEqual(want);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(renewed ? 2 : 1);
+  });
+
   it('a refresh that auth limits is a refusal, not the end of the session', async () => {
     const { client, fetchMock } = answers(() => Promise.reject(new RateLimited()), 401);
     expect(await client.pause()).toEqual({ kind: 'reject', reason: 'rate_limited', status: 429 });
