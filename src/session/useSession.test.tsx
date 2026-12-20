@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { SessionClient, SessionUser } from './session';
+import { RateLimited, type SessionClient, type SessionUser } from './session';
 import { useReturnUrl, useSession } from './useSession';
 
 const USER = { display_name: 'Operator One' } as SessionUser;
@@ -47,6 +47,16 @@ describe('useSession', () => {
     await focus();
     expect(now()).toEqual({ user: null, ended: false });
     expect(error).not.toHaveBeenCalled();
+  });
+
+  it('a refresh that auth limits signs nobody out', async () => {
+    const load = vi.fn<SessionClient['load']>().mockRejectedValueOnce(new RateLimited()).mockResolvedValueOnce(USER).mockRejectedValue(new RateLimited());
+    const { now } = await setup(load);
+    expect(now()).toEqual({ user: null, ended: false });
+    await focus();
+    await focus();
+    expect(now()).toEqual({ user: USER, ended: false });
+    expect(load).toHaveBeenCalledTimes(3);
   });
 
   it('end() wins over an answer that is still on its way', async () => {

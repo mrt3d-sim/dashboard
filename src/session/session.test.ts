@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createSessionClient, initials, returnUrl, signInUrl } from './session';
+import { createSessionClient, initials, RateLimited, returnUrl, signInUrl } from './session';
 
 const USER = { id: 'u', login: 'operator.one', display_name: 'Operator One', roles: ['operator'], permissions: ['sim.control'], admin_url: null, expires_at: '2026-12-19T09:10:00Z' };
 const state = (s: string, user: object | null = null) => new Response(JSON.stringify({ state: s, user }));
@@ -44,9 +44,14 @@ describe('session client', () => {
   it.each([
     ['does not answer', [new TypeError('Failed to fetch')]],
     ['has no database', [new Response('{}', { status: 503 })]],
-    ['limits the refresh', [state('expired'), new Response('{}', { status: 429 })]],
   ])('rejects when auth %s', async (_name, answers) => {
     await expect(setup(...answers).client.load()).rejects.toThrow();
+  });
+
+  it('a limited refresh says so, and is sent once', async () => {
+    const { client, sent } = setup(state('expired'), new Response('{"reason":"limit","message":"m"}', { status: 429 }));
+    await expect(client.load()).rejects.toThrow(RateLimited);
+    expect(sent()).toHaveLength(2);
   });
 
   it('two callers share one refresh: its cookie works once', async () => {

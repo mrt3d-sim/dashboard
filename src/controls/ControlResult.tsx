@@ -39,9 +39,9 @@ export function ControlResult({ group }: { group: ControlGroup }) {
   const look = outcome ? LOOK[outcome.kind] : null;
   const failed = outcome !== null && outcome.kind !== 'ack';
   const incident = useStation((s) => (s.station?.snapshot.incidents.length ?? 0) > 0);
-  // A refusal for a reason (already active, out of range) would only be refused again. While an incident is active a
-  // command that clears it goes through its own button, which asks first (decision 115).
-  const again = pending ? entry!.retried : failed && !(entry!.rebuilds && incident) && outcome.kind !== 'unauthorized' && (outcome.kind !== 'reject' || outcome.reason === 'internal_error');
+  // A refusal for a reason (already active, out of range) would only be refused again, except for too many at once. While an
+  // incident is active a command that clears it goes through its own button, which asks first (decision 115).
+  const again = pending ? entry!.retried : failed && !(entry!.rebuilds && incident) && outcome.kind !== 'unauthorized' && (outcome.kind !== 'reject' || outcome.reason === 'internal_error' || outcome.reason === 'rate_limited');
   const from = useRef<Element | null>(null);
   useEffect(() => {
     if (entry) from.current = entry.from;

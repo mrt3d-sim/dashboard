@@ -1,4 +1,5 @@
 import type { ControlResult, DayType, ErrorBody, IncidentSpec, ReasonKey } from '../contracts/types';
+import { RateLimited } from '../session/session';
 
 export type ControlOutcome =
   | { kind: 'ack'; result: ControlResult }
@@ -69,7 +70,12 @@ export function createApiClient(
 
   async function control(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<ControlOutcome> {
     const first = await send(method, path, body);
-    return first.kind === 'unauthorized' && (await refresh().catch(() => false)) ? send(method, path, body) : first;
+    if (first.kind !== 'unauthorized') return first;
+    try {
+      return (await refresh()) ? await send(method, path, body) : first;
+    } catch (e) {
+      return e instanceof RateLimited ? { kind: 'reject', reason: 'rate_limited', status: 429 } : first;
+    }
   }
 
   return {

@@ -2,10 +2,13 @@ import type { components } from '../contracts/auth-schema';
 
 export type SessionUser = components['schemas']['SessionUser'];
 
+/** auth answered 429: the session goes on, only its refresh has to wait. */
+export class RateLimited extends Error {}
+
 export interface SessionClient {
-  /** The signed-in person, or null; refreshes an access token that has run out. Rejects when auth does not answer. */
+  /** The signed-in person, or null; refreshes an access token that has run out. Rejects when auth does not answer, or with `RateLimited`. */
   load(): Promise<SessionUser | null>;
-  /** False: the session has ended. Rejects when auth does not answer. */
+  /** False: the session has ended. Rejects when auth does not answer, or with `RateLimited`. */
   refresh(): Promise<boolean>;
 }
 
@@ -27,6 +30,7 @@ export function createSessionClient(authUrl: string, fetchImpl: typeof fetch = (
   const refresh = () =>
     (refreshing ??= call('POST', '/v1/session/refresh')
       .then((res) => {
+        if (res.status === 429) throw new RateLimited();
         if (!res.ok && res.status !== 401) throw new Error(`refresh: ${res.status}`);
         return res.ok;
       })

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { returnUrl, type SessionClient, type SessionUser } from './session';
+import { RateLimited, returnUrl, type SessionClient, type SessionUser } from './session';
 
 export interface SessionState {
   /** undefined until auth has answered once; null for a visitor, also while auth does not answer. */
@@ -27,7 +27,7 @@ export function useSession(client: SessionClient | null): SessionView {
     };
     client.load().then(
       (user) => settle((s) => ({ user, ended: user === null && (s.ended || Boolean(s.user)) })),
-      () => settle((s) => ({ user: null, ended: s.ended })),
+      (e: unknown) => settle((s) => ({ user: e instanceof RateLimited ? (s.user ?? null) : null, ended: s.ended })),
     );
   }, [client]);
   const end = useCallback(() => {

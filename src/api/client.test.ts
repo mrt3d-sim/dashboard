@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RateLimited } from '../session/session';
 import { createApiClient } from './client';
 
 const BASE = 'http://api.test';
@@ -54,9 +55,11 @@ describe('api client outcomes', () => {
     [409, 'replay_mode'],
     [422, 'unknown_incident'],
     [404, 'not_found'],
-  ] as const)('%i -> reject %s', async (status, reason) => {
-    const { client } = setup(() => json(status, { reason, message: 'm' }));
+    [429, 'rate_limited'],
+  ] as const)('%i -> reject %s, sent once', async (status, reason) => {
+    const { client, fetchMock } = setup(() => json(status, { reason, message: 'm' }));
     expect(await client.clearIncident('x')).toEqual({ kind: 'reject', reason, status });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
   it('non-JSON 500 -> reject internal_error', async () => {
     const { client } = setup(() => new Response('boom', { status: 500 }));
@@ -113,6 +116,12 @@ describe('access token (API-16)', () => {
     const { client, fetchMock } = answers(refresh, ...statuses);
     expect(await client.pause()).toEqual({ kind: 'unauthorized' });
     expect(fetchMock).toHaveBeenCalledTimes(statuses.length);
+  });
+
+  it('a refresh that auth limits is a refusal, not the end of the session', async () => {
+    const { client, fetchMock } = answers(() => Promise.reject(new RateLimited()), 401);
+    expect(await client.pause()).toEqual({ kind: 'reject', reason: 'rate_limited', status: 429 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('403 is a refusal with its reason, without a refresh', async () => {

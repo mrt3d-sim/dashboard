@@ -351,6 +351,27 @@ describe('failures', () => {
   });
 });
 
+describe('too many controls (API-17)', () => {
+  it('says so, keeps what was typed and who is signed in, and sends again only when asked', async () => {
+    const end = vi.fn();
+    const reload = vi.fn();
+    const { client, user } = setup({ client: fakeClient({ kind: 'reject', reason: 'rate_limited', status: 429 }), app: { session: makeSession({ end, reload }) } });
+    const jump = screen.getByLabelText(id['control.jump']);
+    const minutes = screen.getByLabelText(id['control.minutes']);
+    fireEvent.change(jump, { target: { value: '09:30' } });
+    fireEvent.change(minutes, { target: { value: '7' } });
+    await user.click(screen.getByRole('button', { name: id['control.jump.apply'] }));
+    await user.click(screen.getByRole('button', { name: id['control.incident.delay'] }));
+    expect(screen.getAllByText('Terlalu banyak permintaan. Coba lagi sebentar lagi.')).toHaveLength(2);
+    expect(jump).toHaveValue('09:30');
+    expect(minutes).toHaveValue(7);
+    expect([client.jump.mock.calls.length, client.injectIncident.mock.calls.length]).toEqual([1, 1]);
+    expect([end.mock.calls.length, reload.mock.calls.length]).toEqual([0, 0]);
+    await user.click(screen.getAllByRole('button', { name: id['control.retry'] })[0]!);
+    expect(client.jump.mock.calls).toEqual([['09:30:00'], ['09:30:00']]);
+  });
+});
+
 describe('while disconnected', () => {
   it('every control is off, the error stays, its retry is off, and all come back', async () => {
     const { user, store } = setup({ client: fakeClient({ kind: 'unreachable' }) });
