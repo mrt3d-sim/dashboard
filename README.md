@@ -97,6 +97,8 @@ via `@fontsource-variable/archivo`), Lucide icons (ISC).
   [SETUP.md, Live acceptance](SETUP.md#live-acceptance).
 - Compose: `make up` in `platform`, then `make demo-reset DEMO_LOGIN=<username>` with an account that may control the
   simulation; dashboard on http://localhost:5173 (built by `Dockerfile`).
+- Hosting: the dashboard can be hosted; CI publishes the image `ghcr.io/mrt3d-sim/dashboard` from `main`
+  ([SETUP.md, Image for hosting](SETUP.md#image-for-hosting)).
 
 ## Status
 

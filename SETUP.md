@@ -28,6 +28,26 @@ Recommended sibling folder is `~/code/mrt3d-sim/`; any folder works as long as
    - Live acceptance: see below
 5. Before each commit: `bash ../platform/scripts/check-secrets.sh .`
 
+## Image for hosting
+
+After a green run on `main`, CI publishes `ghcr.io/mrt3d-sim/dashboard` (tags: `main` and the commit; linux/amd64). The
+addresses in `.env.example` are fixed when an image is built, so this one is built for the stand-in domain
+`base-domain.invalid`, and `start.sh` puts `BASE_DOMAIN` in its place when the container starts:
+
+`docker run -e BASE_DOMAIN=sim.example.org -p 5173:5173 ghcr.io/mrt3d-sim/dashboard:main`
+
+| App | Address with `BASE_DOMAIN=sim.example.org` |
+|---|---|
+| Landing page | `https://sim.example.org` |
+| This dashboard | `https://dash.sim.example.org` |
+| Viewer | `https://3d.sim.example.org` |
+| `api` | `https://api.sim.example.org`, stream `wss://api.sim.example.org/api/v1/stream` |
+| `auth` | `https://auth.sim.example.org` |
+
+Without `BASE_DOMAIN`, or with anything but a domain in lower case, the container stops and says so. The container speaks
+plain HTTP; HTTPS comes from a proxy in front of it. An image built with other addresses, such as the one of the compose
+stack, has no stand-in and needs no `BASE_DOMAIN`.
+
 ## Live acceptance
 
 `e2e/live.spec.ts` drives a running stack. It resets the simulation, so run it against a throwaway one, not the
