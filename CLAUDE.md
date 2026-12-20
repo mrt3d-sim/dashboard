@@ -73,7 +73,7 @@ Docs (private companion repo `platform`, members only): [PRD](../platform/docs/P
 - Go and Rust never in frontend; one framework only (React + Vite).
 - Conventional Commits, one logical change per commit, no co-author lines.
 - Run `bash ../platform/scripts/check-secrets.sh .` before every commit.
-- Public repo; no deploy, no hosting.
+- Public repo. CI publishes the image of green `main` to GHCR; the hosted stack is in `platform/deploy` (ADR 0015).
 
 ## Requirements
 
@@ -100,6 +100,6 @@ Owned (PRD `DASH`, `../platform/docs/PRD.md`):
 
 Applicable NFRs: NFR-04 mid-run join, NFR-07 incident propagation ≤ 2 s, NFR-09 i18n ID/EN,
 NFR-10 disclaimer, NFR-11 Lottie splash, NFR-12 data provenance, NFR-13 no credentials,
-NFR-14 public, no hosting, NFR-15 contract-first, NFR-16 one framework, NFR-17 standalone repo,
+NFR-14 public, hosted, NFR-15 contract-first, NFR-16 one framework, NFR-17 standalone repo,
 NFR-18 quality gates, NFR-20 desktop Chrome ≥ 1280×800, NFR-22 readable status,
 NFR-23 no official-product impression.
