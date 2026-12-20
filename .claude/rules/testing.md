@@ -1,4 +1,4 @@
-# Testing rules (planned — Phase 1)
+# Testing rules
 
 - Vitest + Testing Library for components and the state store; Playwright for the demo flow.
 - Test the snapshot/delta reducer, reconnect resync, and control result states (ack, reject, timeout).
