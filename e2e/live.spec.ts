@@ -1,17 +1,16 @@
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { clockTime, expect, setLang, skipSplash, test, waitPopulated } from './helpers';
+import { liveEnv } from './live-env';
 import type { Page } from '@playwright/test';
 
 // Opt-in (LIVE_API=1) against a throwaway stack (SETUP.md): it resets the simulation, stops the simulator and restarts the
 // api. Addresses have no slash at the end; `docker compose` reads COMPOSE_PROJECT_NAME by itself.
-const API = `${process.env['API_BASE_URL'] ?? 'http://localhost:8080'}/api/v1`;
+const { api, auth, bearer, step } = liveEnv(process.env);
+const API = `${api}/api/v1`;
 /** The host whose cookies the browser sends to auth and to the api. */
-const COOKIE_HOST = new URL(process.env['AUTH_URL'] ?? 'http://localhost:8083').hostname;
+const COOKIE_HOST = new URL(auth).hostname;
 const PLATFORM_DIR = process.env['PLATFORM_DIR'] ?? fileURLToPath(new URL('../../platform/', import.meta.url));
-const step = process.env['LIVE_STEP'] ?? '';
-/** An access token of an account that may control the simulation, as `make demo-reset` in platform takes it. */
-const bearer = process.env['DEMO_BEARER'] ?? '';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
