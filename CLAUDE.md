@@ -2,7 +2,7 @@
 
 ## Purpose
 
-2D ops panel and demo controls for the MRT Jakarta 3D station simulation (Bundaran HI first, Dukuh
+2D ops panel and demo controls for a 3D simulation of an MRT Jakarta station (Bundaran HI first, Dukuh
 Atas (interchange) in Phase 2). Shows headway, platform load, facilities, alerts and trains from the `api`
 stream, and lets the presenter change time and inject incidents.
 
