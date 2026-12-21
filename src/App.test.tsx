@@ -448,6 +448,18 @@ describe('who is signed in (decision 225)', () => {
     expect([form.method, form.action, Object.fromEntries(new FormData(form))]).toEqual(['post', 'http://auth.test/v1/session/sign-out', { return_to: location.href }]);
   });
 
+  it('the picture from auth over the initials, and none from elsewhere', () => {
+    const picture = 'http://auth.test/avatars/AAAAAAAAAAAAAAAAAAAAAA.jpg';
+    const button = person({ avatar_url: picture });
+    const avatar = button.querySelector('.avatar')!;
+    expect(avatar).toHaveTextContent(/^OO$/);
+    expect(avatar.querySelector('img')).toHaveAttribute('src', picture);
+    expect(avatar.querySelector('img')).toHaveAttribute('alt', '');
+    cleanup();
+    const other = person({ avatar_url: 'https://lh3.googleusercontent.com/a/x' });
+    expect(other.querySelector('.avatar img')).toBeNull();
+  });
+
   it('the account menu by keyboard: opens on the first item, arrows, Home and End move, Space presses, Esc and Tab close', async () => {
     const button = person({ admin_url: 'http://cms.test/admin' });
     const user = userEvent.setup();

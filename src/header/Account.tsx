@@ -48,6 +48,8 @@ function AccountMenu({ user }: { user: SessionUser }) {
   const { id } = menuProps;
   const name = user.display_name;
   const label = t('account.name', { name });
+  // Only a picture that auth serves (contract 0.4.0); the initials stay below it.
+  const picture = user.avatar_url?.startsWith(`${authUrl}/avatars/`) ? user.avatar_url : null;
   // An auth from before contract 0.2.0 sends no roles.
   const roles = ((user.roles as string[] | undefined) ?? []).map((code) => (ROLE_NAMES[code] ? t(ROLE_NAMES[code]) : code)).join(', ');
   return (
@@ -55,6 +57,7 @@ function AccountMenu({ user }: { user: SessionUser }) {
       <button {...buttonProps} className="header-control account-button" aria-label={label}>
         <span className="avatar" aria-hidden="true">
           {initials(name)}
+          {picture ? <img src={picture} alt="" onError={(e) => (e.currentTarget.hidden = true)} /> : null}
         </span>
         <span className="tool-label" aria-hidden="true">
           {name}
