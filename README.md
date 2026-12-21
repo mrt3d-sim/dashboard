@@ -20,8 +20,8 @@ data and can play a recording of the morning peak, with its own controls. It rea
 
 | Light | Dark |
 | --- | --- |
-| ![Station view in light theme: 19 of 20 facilities in service, an escalator alert with the Show in 3D link, track occupancy, platform table and simulation controls](docs/media/station-light-en.png) | ![Station view in dark theme: 19 of 20 facilities in service, an escalator alert with the Show in 3D link, track occupancy, platform table and simulation controls](docs/media/station-dark-en.png) |
-| ![Station view in light theme in Indonesian: 19 of 20 facilities in service, an escalator alert with the Lihat di 3D link, track occupancy, platform table and simulation controls](docs/media/station-light-id.png) | ![Station view in dark theme in Indonesian: 19 of 20 facilities in service, an escalator alert with the Lihat di 3D link, track occupancy, platform table and simulation controls](docs/media/station-dark-id.png) |
+| ![Station view in light theme: 19 of 20 facilities in service, an escalator alert with the Show in 3D link, track occupancy, platform table and simulation controls, on a weekday at 16.20 with a profile picture in the account button](docs/media/station-light-en.png) | ![Station view in dark theme: 19 of 20 facilities in service, an escalator alert with the Show in 3D link, track occupancy, platform table and simulation controls, on a weekday at 16.20 with a profile picture in the account button](docs/media/station-dark-en.png) |
+| ![Station view in light theme in Indonesian: 19 of 20 facilities in service, an escalator alert with the Lihat di 3D link, track occupancy, platform table and simulation controls, on a weekday at 16.20 with a profile picture in the account button](docs/media/station-light-id.png) | ![Station view in dark theme in Indonesian: 19 of 20 facilities in service, an escalator alert with the Lihat di 3D link, track occupancy, platform table and simulation controls, on a weekday at 16.20 with a profile picture in the account button](docs/media/station-dark-id.png) |
 | ![All-stations view in light theme: North–South line map with Bundaran HI simulated, station summary and the active alert](docs/media/network-light-en.png) | ![All-stations view in dark theme: North–South line map with Bundaran HI simulated, station summary and the active alert](docs/media/network-dark-en.png) |
 
 A simulated weekday at 07:07, with escalator ESC-P2 out of service and an operator signed in: station view in
@@ -65,7 +65,7 @@ via `@fontsource-variable/archivo`), Lucide icons (ISC).
 - Views: Semua stasiun (all stations), Stasiun (overview), Kereta, Fasilitas, Insiden and Kontrol,
   each with its own address (`/#trains`, `/#controls`, ...). Bahasa Indonesia by default, English
   toggle; light, dark or system theme.
-- Account: last in the header, "Masuk" / "Sign in", or a round button with initials. Its menu has the name and
+- Account: last in the header, "Masuk" / "Sign in", or a round button with the person's picture (initials when there is none). Its menu has the name and
   role, "Akun saya" / "My account" (a page of `auth`), "Admin" for people with rights there, and "Keluar" /
   "Sign out". On a phone it is in the header menu.
 - Live controls: a visitor reads that they need sign-in, a signed-in person without the permission
