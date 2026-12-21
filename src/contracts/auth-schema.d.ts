@@ -459,6 +459,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @example Nq3bTz0yR1aW8vK2mX5cPe.jpg */
                 file: string;
             };
             cookie?: never;
