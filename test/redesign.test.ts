@@ -20,3 +20,15 @@ describe('direction B tokens (decisions 100, 104)', () => {
     expect(missing.map((m) => m[1])).toEqual([]);
   });
 });
+
+describe('phones (item E, batch 18)', () => {
+  it('the page covers the whole screen and the bottom bars keep clear of the home indicator', () => {
+    expect(readFileSync('index.html', 'utf8')).toMatch(/name="viewport" content="[^"]*viewport-fit=cover/);
+    const fixed = css.match(/\.disclaimer-bar\.disclaimer-fixed \{[^}]*\}/)![0];
+    expect(fixed).toMatch(/height: calc\(32px \+ env\(safe-area-inset-bottom\)\)/);
+    expect(fixed).toMatch(/padding-bottom: env\(safe-area-inset-bottom\)/);
+    expect(fixed).toMatch(/env\(safe-area-inset-left\)[^;]*env\(safe-area-inset-right\)/);
+    // The tab bar stands on the disclaimer's measured height, which includes the inset.
+    expect(css).toMatch(/\.rail \{[^}]*inset: auto 0 var\(--disc-h, 32px\)/);
+  });
+});
