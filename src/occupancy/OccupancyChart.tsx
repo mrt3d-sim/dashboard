@@ -51,7 +51,8 @@ function useSize(ref: RefObject<HTMLElement | null>): { w: number; h: number } {
   return size;
 }
 
-function Graph({ m, w, h, range, incidentLabel }: { m: ChartModel; w: number; h: number; range: RangeMin; incidentLabel(i: ChartIncident): string }) {
+/** `left`, `right`: the part of the plot in view; labels it would cut are left out. */
+function Graph({ m, w, h, left, right, range, incidentLabel }: { m: ChartModel; w: number; h: number; left: number; right: number; range: RangeMin; incidentLabel(i: ChartIncident): string }) {
   const { t, lang } = useI18n();
   const rowH = (h - TOP_H - AXIS_H) / 2;
   const base = h - AXIS_H;
@@ -77,8 +78,8 @@ function Graph({ m, w, h, range, incidentLabel }: { m: ChartModel; w: number; h:
     out.push(<line key={`g${g}`} className="g-grid" x1={x(g)} x2={x(g)} y1={TOP_H - 4} y2={base} />);
     const label = formatHm(g, lang);
     const half = (label.length * CHAR_W) / 2;
-    // A label the plot edge would cut is left out; its grid line stays.
-    if (x(g) < half || x(g) + half > w) continue;
+    // A label the edge of the view would cut is left out; its grid line stays.
+    if (x(g) - half < left || x(g) + half > right) continue;
     out.push(
       <text key={`a${g}`} className="g-axis" x={x(g)} y={h - 4} textAnchor="middle">
         {label}
@@ -141,7 +142,8 @@ function Graph({ m, w, h, range, incidentLabel }: { m: ChartModel; w: number; h:
   const nowLabel = formatHm(m.now, lang);
   const incidents = m.incidents.map((i) => ({ i, label: incidentLabel(i) }));
   const places = placeLabels({
-    width: w,
+    left,
+    right,
     now: { x: nx, w: nowLabel.length * CHAR_W_NORMAL },
     incidents: incidents.map(({ i, label }) => ({ x: x(i.at), w: label.length * CHAR_W_NORMAL })),
     headways: m.headways.map((hw) => ({ x: x(hw.at), w: formatDuration(hw.s).length * CHAR_W })),
@@ -227,6 +229,7 @@ export function OccupancyChart({ span }: { span: Span }) {
   const id = useId();
   const scroller = useRef<HTMLDivElement>(null);
   const { w: visible, h } = useSize(scroller);
+  const [left, setLeft] = useState(0);
   const w = Math.max(visible, minWidth(range));
   const m = snapshot ? chartModel(buffer, snapshot, range) : null;
 
@@ -293,14 +296,14 @@ export function OccupancyChart({ span }: { span: Span }) {
             );
           })}
         </div>
-        <div className="chart-scroll" ref={scroller} {...(w > visible && visible > 0 ? { tabIndex: 0, role: 'group', 'aria-label': t('chart.scroll') } : {})}>
+        <div className="chart-scroll" ref={scroller} onScroll={(e) => setLeft(e.currentTarget.scrollLeft)} {...(w > visible && visible > 0 ? { tabIndex: 0, role: 'group', 'aria-label': t('chart.scroll') } : {})}>
           <div
             className="chart-plot"
             style={{ width: w }}
             role="img"
             aria-label={reason ?? (m ? t('chart.label', { from: formatHm(m.from, lang), to: formatHm(m.to, lang), n: m.runs.length }) : undefined)}
           >
-            {m && visible > 0 && h > 0 ? <Graph m={m} w={w} h={h} range={range} incidentLabel={incidentLabel} /> : null}
+            {m && visible > 0 && h > 0 ? <Graph m={m} w={w} h={h} left={left} right={left + visible} range={range} incidentLabel={incidentLabel} /> : null}
           </div>
         </div>
         {reason ? <p className="chart-empty">{reason}</p> : null}

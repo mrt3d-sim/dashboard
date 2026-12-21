@@ -143,14 +143,15 @@ export interface LabelBox {
 /**
  * Who gets the top band of the chart, in plot pixels: the now label, then incident labels (left of their line, or
  * right of it at the edge; null = no room, the line stays), then the headway figures that still fit between them.
+ * `left`–`right`: the part of the plot in view, so a scrolled plot never cuts a label at its edge.
  */
-export function placeLabels(o: { width: number; now: LabelBox; incidents: LabelBox[]; headways: LabelBox[] }): {
+export function placeLabels(o: { left: number; right: number; now: LabelBox; incidents: LabelBox[]; headways: LabelBox[] }): {
   incidents: (number | null)[];
   headways: boolean[];
 } {
   const taken: [number, number][] = [[o.now.x + 4, o.now.x + 4 + o.now.w]];
   const take = (from: number, w: number): boolean => {
-    if (from < 0 || from + w > o.width || taken.some(([a, b]) => from < b + 4 && a < from + w + 4)) return false;
+    if (from < o.left || from + w > o.right || taken.some(([a, b]) => from < b + 4 && a < from + w + 4)) return false;
     taken.push([from, from + w]);
     return true;
   };

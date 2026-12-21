@@ -140,7 +140,8 @@ describe('occupancy buffer', () => {
 describe('chart labels', () => {
   it('an incident label sits left of its line, right of it at the plot edge; headways give way to it and to the now label', () => {
     const p = placeLabels({
-      width: 600,
+      left: 0,
+      right: 600,
       now: { x: 450, w: 30 },
       incidents: [{ x: 300, w: 100 }, { x: 20, w: 100 }],
       headways: [{ x: 60, w: 30 }, { x: 170, w: 30 }, { x: 195, w: 30 }, { x: 250, w: 30 }, { x: 330, w: 30 }, { x: 470, w: 30 }],
@@ -150,7 +151,13 @@ describe('chart labels', () => {
   });
 
   it('an incident label with no free side is left out; its line stays', () => {
-    const p = placeLabels({ width: 400, now: { x: 60, w: 30 }, incidents: [{ x: 50, w: 100 }], headways: [] });
+    const p = placeLabels({ left: 0, right: 400, now: { x: 60, w: 30 }, incidents: [{ x: 50, w: 100 }], headways: [] });
     expect(p.incidents).toEqual([null]);
+  });
+
+  it('a scrolled plot: labels the left edge of the view would cut are left out', () => {
+    const p = placeLabels({ left: 330, right: 600, now: { x: 554, w: 30 }, incidents: [{ x: 340, w: 60 }], headways: [{ x: 338, w: 29 }, { x: 450, w: 29 }] });
+    expect(p.incidents).toEqual([344]);
+    expect(p.headways).toEqual([false, true]);
   });
 });
