@@ -134,6 +134,8 @@ test.describe('live api', () => {
     await open(page);
     const controls = page.locator('[data-area=controls]');
     const row = page.locator('[data-area=facilities] tbody tr[id="facilities/ESC-P2"]');
+    // In service, the row is in a group that starts closed.
+    await page.locator('[data-area=facilities]').getByRole('button', { name: /^Eskalator/ }).click();
     const alerts = page.locator('[data-area=alerts]');
     await alerts.getByRole('tab', { name: /^Semua/ }).click();
     const inject = controls.getByRole('button', { name: 'Matikan fasilitas', exact: true });
@@ -185,6 +187,8 @@ test.describe('live api', () => {
     await controls.getByRole('radio', { name: '1×' }).click();
     await expect(chip(page)).toHaveText('Simulasi 1×');
     const row = page.locator('[data-area=facilities] tbody tr[id="facilities/ESC-P2"]');
+    // In service, the row is in a group that starts closed.
+    await page.locator('[data-area=facilities]').getByRole('button', { name: /^Eskalator/ }).click();
     await controls.getByRole('button', { name: 'Matikan fasilitas', exact: true }).click();
     await expect(row).toContainText('Tidak beroperasi', { timeout: 2000 });
     await page.locator('[data-area=alerts]').getByRole('button', { name: /^Hapus insiden: Eskalator 2, peron/ }).click();

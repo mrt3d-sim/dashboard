@@ -91,6 +91,36 @@ test('an alert opens the row of its cause and offers the 3D view; bell and Insid
   await expect(page.getByRole('table').getByRole('link', { name: /^Lihat di 3D: Eskalator 2/ })).toBeFocused();
 });
 
+test('the facility list: a link opens a closed group, and the focus goes with a row that moves to the top and back', async ({ page }) => {
+  await skipSplash(page);
+  await setLang(page, 'id');
+  let send!: (message: object) => void;
+  await page.routeWebSocket(STREAM, (ws) => {
+    send = (m) => ws.send(JSON.stringify(m));
+    send(base);
+  });
+  await page.goto('/#facilities');
+  await waitPopulated(page);
+  const row = page.locator('[data-area=facilities] tbody tr[id="facilities/ESC-P2"]');
+  const top = page.locator('.facility-table tbody tr').nth(1);
+  await expect(row).toHaveCount(0);
+  await page.evaluate(() => (location.hash = '#facilities/ESC-P2'));
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport({ ratio: 1 });
+  const { station_id, sim_time, emitted_at } = base;
+  const status = (n: number, status: string) => send({ type: 'delta', seq: base.seq + n, station_id, sim_time, emitted_at, facilities: [{ id: 'ESC-P2', status }] });
+  status(1, 'out_of_service');
+  await expect(top).toHaveAttribute('id', 'facilities/ESC-P2');
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Tab');
+  const link = page.getByRole('table').getByRole('link', { name: /^Lihat di 3D: Eskalator 2/ });
+  await expect(link).toBeFocused();
+  status(2, 'in_service');
+  await expect(top).not.toHaveAttribute('id', 'facilities/ESC-P2');
+  await expect(link).toBeFocused();
+});
+
 /** Every control command the page sends, as its path; the api accepts them all. */
 async function commands(page: Page): Promise<string[]> {
   const sent: string[] = [];

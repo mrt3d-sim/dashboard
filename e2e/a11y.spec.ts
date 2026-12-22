@@ -65,6 +65,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.reload();
     await expect(page.getByRole('table').getByRole('link', { name: /^Lihat di 3D/ })).toBeVisible();
     await clean();
+    await page.getByRole('searchbox', { name: 'Cari fasilitas' }).fill('peron');
+    await expect(page.getByText('8 ditemukan')).toBeVisible();
+    await clean();
     await page.goto('/#controls');
     await page.getByRole('combobox', { name: 'Fasilitas' }).press('ArrowDown');
     await expect(page.getByRole('listbox')).toBeVisible();

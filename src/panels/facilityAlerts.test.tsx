@@ -6,14 +6,13 @@ import type { ApiClient } from '../api/client';
 import { AppContextProvider } from '../AppContext';
 import { readConfig } from '../config';
 import id from '../i18n/id.json';
-import en from '../i18n/en.json';
 import { I18nProvider, type Lang } from '../i18n/I18nProvider';
 import { LanguageMenu } from '../i18n/LanguageMenu';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeApp } from '../testApp';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
-import type { Alert, Train } from '../contracts/types';
+import type { Alert, FacilityId, Train } from '../contracts/types';
 import { ControlsProvider } from '../controls/useControl';
 import { AlertAnnouncer, AlertCenter } from './AlertCenter';
 import { FacilityTable } from './tables';
@@ -62,35 +61,151 @@ const alerts = () => screen.getAllByRole('listitem');
 const outage = (over: Partial<Alert> = {}) =>
   mk({ id: 'alr-0005', key: 'alert.facility_out_of_service', params: { facility_id: 'ESC-P2' }, subject: { kind: 'facility', id: 'ESC-P2' }, raised_at: '07:20:00', incident_id: 'inc-0001', ...over });
 
+const go = (hash: string) =>
+  act(() => {
+    location.hash = hash;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+
 describe('FacilityTable', () => {
-  it('lists all 20 facilities with their level; in service carries no tinted chip', () => {
+  const outageOf = (seq: number, facility: FacilityId, status: 'out_of_service' | 'in_service' = 'out_of_service') =>
+    makeDelta(seq, {
+      facilities: [{ id: facility, status }],
+      incidents: status === 'in_service' ? [] : [{ id: 'inc-0001', type: 'facility_out_of_service', facility_id: facility, started_at: '07:05:00' }],
+    });
+  /** The table as it reads: groups as `# name`, facilities as their row. */
+  const lines = () => [...document.querySelectorAll('.facility-table tbody tr')].map((tr) => (tr.id ? tr.id.replace('facilities/', '') : `# ${tr.textContent}`));
+  const group = (name: RegExp) => screen.getByRole('button', { name });
+  const search = () => screen.getByRole('searchbox', { name: id['facility.search'] });
+  const status = () => document.querySelector('.facility-search [role=status]')!.textContent;
+
+  afterEach(() => go(''));
+
+  it('groups by type with counts, long groups closed, and says that all of it works', async () => {
+    const user = userEvent.setup();
     setup();
+    expect(status()).toBe('Semua 20 fasilitas beroperasi');
+    expect(lines()).toEqual([
+      '# Eskalator 6/6 beroperasi',
+      '# Tangga 7/7 beroperasi',
+      '# Lift 3/3 beroperasi', 'LFT-1', 'LFT-2', 'LFT-3',
+      '# Gerbang tiket 2/2 beroperasi', 'GATE-1', 'GATE-2',
+      '# Pintu peron 2/2 beroperasi', 'PSD-1', 'PSD-2',
+    ]);
+    for (const name of [/^Eskalator/, /^Tangga/]) {
+      expect(group(name)).toHaveAttribute('aria-expanded', 'false');
+      await user.click(group(name));
+      expect(group(name)).toHaveAttribute('aria-expanded', 'true');
+      expect(group(name)).toHaveFocus();
+    }
     expect(screen.getAllByRole('rowheader')).toHaveLength(20);
+    expect(document.getElementById('facilities/ESC-P2')).toHaveTextContent('Eskalator 2PeronBeroperasi');
+    // Only a fault is tinted.
     const words = screen.getAllByText(id['facility.in_service']);
     expect(words).toHaveLength(20);
     for (const w of words) expect(w.closest('.status-badge')).toHaveAttribute('data-tone', 'plain');
   });
 
-  it('puts a facility out of service first, with icon, word and since when', () => {
+  it('puts a facility out of service in a block on top, with icon, word and since when', () => {
     const store = setup();
-    act(() => {
-      store.receive(
-        makeDelta(101, {
-          facilities: [{ id: 'ESC-P2', status: 'out_of_service', incident_id: 'inc-0001' }],
-          incidents: [{ id: 'inc-0001', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '07:05:00' }],
-        }),
-      );
-    });
-    const first = screen.getAllByRole('row')[1]!;
-    expect(first).toHaveTextContent('Eskalator 2PeronTidak beroperasisejak 07.05');
-    expect(within(first).getByText(id['facility.out_of_service']).closest('.status-badge')?.querySelector('svg')).not.toBeNull();
-    expect(screen.getAllByText(id['facility.in_service'])).toHaveLength(19);
+    act(() => store.receive(outageOf(101, 'ESC-P2')));
+    expect(status()).toBe('');
+    expect(lines().slice(0, 4)).toEqual(['# Tidak beroperasi 1', 'ESC-P2', '# Eskalator 5/6 beroperasi', '# Tangga 7/7 beroperasi']);
+    const row = document.getElementById('facilities/ESC-P2')!;
+    expect(row).toHaveTextContent('Eskalator 2PeronTidak beroperasisejak 07.05');
+    expect(within(row).getByText(id['facility.out_of_service']).closest('.status-badge')?.querySelector('svg')).not.toBeNull();
   });
 
-  it('localizes names in English', () => {
-    setup('en');
-    expect(screen.getAllByText('Escalator 2')).toHaveLength(2);
-    expect(screen.getAllByText(en['facility.in_service'])).toHaveLength(20);
+  it('has nothing to open in a group that is wholly out of service', () => {
+    const store = setup();
+    act(() => store.receive(makeDelta(101, { facilities: [{ id: 'GATE-1', status: 'out_of_service' }, { id: 'GATE-2', status: 'out_of_service' }] })));
+    expect(lines().slice(0, 3)).toEqual(['# Tidak beroperasi 2', 'GATE-1', 'GATE-2']);
+    expect(lines()).toContain('# Gerbang tiket 0/2 beroperasi');
+    expect(screen.queryByRole('button', { name: /^Gerbang/ })).toBeNull();
+  });
+
+  it.each([
+    ['id', 'eskalator', 6, 'ESC-P1'],
+    ['id', 'Eskalator 1, peron', 1, 'ESC-P1'],
+    ['id', 'str-p', 3, 'STR-P2'],
+    ['id', 'concourse', 12, 'STR-C4'],
+    ['en', 'stairs', 7, 'STR-C1'],
+    ['en', 'platform screen', 2, 'PSD-2'],
+  ] as const)('%s: "%s" finds %i, also in a closed group', async (lang, words, n, shown) => {
+    const user = userEvent.setup();
+    setup(lang);
+    await user.type(screen.getByRole('searchbox'), words);
+    expect(screen.getAllByRole('rowheader')).toHaveLength(n);
+    expect(document.getElementById(`facilities/${shown}`)).not.toBeNull();
+    expect(status()).toBe(lang === 'id' ? `${n} ditemukan` : `${n} found`);
+  });
+
+  it('says that nothing matches; clearing the field brings the groups back as they were', async () => {
+    const user = userEvent.setup();
+    setup();
+    const before = lines();
+    await user.type(search(), 'kios');
+    expect(status()).toBe(id['facility.search.none']);
+    expect(screen.queryByRole('table')).toBeNull();
+    await user.clear(search());
+    expect(lines()).toEqual(before);
+  });
+
+  it('keeps what is out of service in view, whatever the search says', async () => {
+    const user = userEvent.setup();
+    const store = setup();
+    act(() => store.receive(outageOf(101, 'ESC-P2')));
+    await user.type(search(), 'lift');
+    expect(lines()).toEqual(['# Tidak beroperasi 1', 'ESC-P2', '# Lift 3/3 beroperasi', 'LFT-1', 'LFT-2', 'LFT-3']);
+    expect(status()).toBe('3 ditemukan');
+  });
+
+  it('news from the stream leaves groups, search and focus alone', async () => {
+    const user = userEvent.setup();
+    const store = setup();
+    await user.click(group(/^Eskalator/));
+    await user.click(group(/^Lift/));
+    const button = group(/^Eskalator/);
+    button.focus();
+    act(() => store.receive(outageOf(101, 'ESC-C1')));
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(group(/^Lift/)).toHaveAttribute('aria-expanded', 'false');
+    await user.type(search(), 'tangga');
+    act(() => store.receive(outageOf(102, 'ESC-C1', 'in_service')));
+    expect(search()).toHaveValue('tangga');
+    expect(search()).toHaveFocus();
+    expect(status()).toBe('7 ditemukan');
+  });
+
+  it('a link opens the group of its row, clears the search and focuses the row; closing the group drops the link', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.type(search(), 'lift');
+    go('#facilities/ESC-P2');
+    const row = screen.getByRole('row', { current: true });
+    expect(row).toHaveAttribute('id', 'facilities/ESC-P2');
+    expect(row).toHaveFocus();
+    expect(search()).toHaveValue('');
+    expect(screen.getByRole('link', { name: 'Lihat di 3D: Eskalator 2, peron (tab 3D)' })).toBeTruthy();
+    await user.click(group(/^Eskalator/));
+    expect(document.getElementById('facilities/ESC-P2')).toBeNull();
+    await waitFor(() => expect(location.hash).toBe('#facilities'));
+    go('#facilities/ESC-P2');
+    expect(screen.getByRole('row', { current: true })).toHaveFocus();
+  });
+
+  it('the focus stays with a facility that moves to the top block and back', () => {
+    const store = setup();
+    go('#facilities/ESC-P2');
+    act(() => store.receive(outageOf(101, 'ESC-P2')));
+    expect(lines()[1]).toBe('ESC-P2');
+    expect(screen.getByRole('row', { current: true })).toHaveFocus();
+    const link = screen.getByRole('link', { name: /^Lihat di 3D/ });
+    link.focus();
+    act(() => store.receive(outageOf(102, 'ESC-P2', 'in_service')));
+    expect(lines()[0]).toBe('# Eskalator 6/6 beroperasi');
+    expect(link).toHaveFocus();
   });
 });
 
@@ -120,17 +235,11 @@ describe('AlertCenter', () => {
 
   it('the row an alert leads to offers the 3D view too, and only that row', () => {
     setup();
-    act(() => {
-      location.hash = '#facilities/ESC-P2';
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
-    });
+    go('#facilities/ESC-P2');
     const link = screen.getByRole('link', { name: 'Lihat di 3D: Eskalator 2, peron (tab 3D)' });
     expect(link).toHaveAttribute('href', 'http://viewer.test/?focus=ESC-P2&replay=off&theme=system&lang=id');
     expect(link.closest('tr')!.previousElementSibling).toHaveAttribute('aria-current', 'true');
-    act(() => {
-      location.hash = '';
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
-    });
+    go('');
     expect(screen.queryByRole('link', { name: /^Lihat di 3D/ })).toBeNull();
   });
 

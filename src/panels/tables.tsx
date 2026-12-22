@@ -1,16 +1,16 @@
-import { CircleCheck, OctagonX, TimerReset } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronDown, ChevronRight, CircleCheck, OctagonX, Search, TimerReset } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
 import { CROWD_ICON, CROWD_TONE, CrowdMeter } from '../components/CrowdMeter';
-import { DataTable, type Column } from '../components/DataTable';
+import { DataRow, DataTable, useTargetRow, type Column } from '../components/DataTable';
 import { Show3D } from '../components/Show3D';
 import { StatusBadge } from '../components/StatusBadge';
 import { Tabs } from '../components/Tabs';
 import { TrackName } from '../components/TrackName';
-import type { FacilityId, Platform, Train } from '../contracts/types';
+import type { FacilityId, FacilityType, Platform, Train } from '../contracts/types';
 import { useI18n } from '../i18n/I18nProvider';
 import { facilitiesDown, ON_TIME_S } from '../kpi/kpis';
 import { rowHash, useRowTarget } from '../nav/views';
-import { FACILITY_IDS, facilityMeta, LEVELS } from '../reference/facilities';
+import { FACILITY_IDS, facilityMeta } from '../reference/facilities';
 import { isClosed } from '../state/simTime';
 import { useStation } from '../state/StoreProvider';
 import { EMPTY, formatDuration, formatHm, formatPercent } from './format';
@@ -101,28 +101,57 @@ export function TrainTable() {
   );
 }
 
-/** All facilities by level (DASH-03), those out of service first. */
+const FACILITY_TYPES = [...new Set(FACILITY_IDS.map((id) => facilityMeta(id).type))];
+const ofType = (type: FacilityType) => FACILITY_IDS.filter((id) => facilityMeta(id).type === type);
+/** A longer group starts closed: its count says enough while all of it works. */
+const SHORT_GROUP = 3;
+const facilityRow = (id: FacilityId) => rowHash({ kind: 'facility', id }).slice(1);
+
+/** All facilities (DASH-03): those out of service first and always in view, whatever the search says, the rest by type. */
 export function FacilityTable() {
   const { t, lang } = useI18n();
   const snapshot = useStation((s) => s.station?.snapshot ?? null);
-  const down = new Map(snapshot ? facilitiesDown(snapshot).map((f) => [f.id, f.since]) : []);
-  const order = (id: FacilityId) => FACILITY_IDS.indexOf(id) + (down.has(id) ? -2 : LEVELS.indexOf(facilityMeta(id).level)) * FACILITY_IDS.length;
+  const body = useRef<HTMLTableSectionElement>(null);
+  const target = useTargetRow(body);
+  const linked = FACILITY_IDS.find((id) => facilityRow(id) === target);
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(() => FACILITY_TYPES.filter((type) => ofType(type).length <= SHORT_GROUP));
+  const [seen, setSeen] = useState<string | null>(null);
+  // A link opens the group of its row, also of one out of service: back in service, the row returns to that group.
+  if (target !== seen) {
+    setSeen(target);
+    if (linked) {
+      setQuery('');
+      setOpen([...open, facilityMeta(linked).type]);
+    }
+  }
+  // Leaves the row the hash named, so the same link works again.
+  const leaveRow = () => {
+    if (linked) location.replace('#facilities');
+  };
+
+  const name = (id: FacilityId) => t('facility.short', { type: t(`facility.type.${facilityMeta(id).type}`), n: facilityMeta(id).number });
+  const level = (id: FacilityId) => t(`level.${facilityMeta(id).level}`);
+  const words = query.toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const searching = words.length > 0;
+  const matches = FACILITY_IDS.filter((id) => {
+    const text = `${name(id)} ${level(id)} ${id}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+
+  const since = new Map(snapshot ? facilitiesDown(snapshot).map((f) => [f.id, f.since]) : []);
+  const down = FACILITY_IDS.filter((id) => since.has(id));
   const columns: Column<FacilityId>[] = [
-    {
-      label: 'control.facility.select',
-      sort: (id) => FACILITY_IDS.indexOf(id),
-      cell: (id) => t('facility.short', { type: t(`facility.type.${facilityMeta(id).type}`), n: facilityMeta(id).number }),
-    },
-    { label: 'facility.col.level', sort: (id) => facilityMeta(id).level, cell: (id) => t(`level.${facilityMeta(id).level}`) },
+    { label: 'control.facility.select', cell: name },
+    { label: 'facility.col.level', cell: level },
     {
       label: 'train.col.state',
-      sort: (id) => (down.has(id) ? 0 : 1),
       cell: (id) => {
-        const since = down.get(id);
-        return down.has(id) ? (
+        const from = since.get(id);
+        return since.has(id) ? (
           <span className="status-since">
             <StatusBadge tone="bad" icon={OctagonX} label={t('facility.out_of_service')} />
-            {since ? <span className="num">{t('facility.since', { t: formatHm(since, lang) })}</span> : null}
+            {from ? <span className="num">{t('facility.since', { t: formatHm(from, lang) })}</span> : null}
           </span>
         ) : (
           <StatusBadge tone="plain" icon={CircleCheck} label={t('facility.in_service')} />
@@ -130,14 +159,116 @@ export function FacilityTable() {
       },
     },
   ];
+  const row = (id: FacilityId) => (
+    <DataRow key={id} row={id} id={facilityRow(id)} columns={columns} current={id === linked} action={() => <Show3D kind="facility" id={id} />} />
+  );
+  const head = (key: string, content: ReactNode) => (
+    <tr key={key} className="group-row" data-group={key}>
+      <th colSpan={columns.length} scope="colgroup">
+        {content}
+      </th>
+    </tr>
+  );
+
+  // One flat list in one tbody: React then moves a row that changes blocks instead of making a new one, and it keeps the focus.
+  const rows: ReactNode[] = down.map(row);
+  if (down.length > 0) {
+    rows.unshift(
+      head(
+        'down',
+        <span className="group-head">
+          <OctagonX size={16} aria-hidden="true" />
+          {t('facility.out_of_service')} <span className="num">{down.length}</span>
+        </span>,
+      ),
+    );
+  }
+  for (const type of FACILITY_TYPES) {
+    const all = ofType(type);
+    const working = all.filter((id) => !since.has(id));
+    const expanded = open.includes(type);
+    const shown = searching ? working.filter((id) => matches.includes(id)) : expanded ? working : [];
+    if (searching && shown.length === 0) continue;
+    const Chevron = expanded ? ChevronDown : ChevronRight;
+    const label = (
+      <>
+        <span className="group-name">{t(`facility.type.${type}`)}</span>{' '}
+        <span className="group-count">
+          <span className="num">
+            {working.length}/{all.length}
+          </span>{' '}
+          {t('facility.group.in_service')}
+        </span>
+      </>
+    );
+    rows.push(
+      head(
+        type,
+        // Nothing to open or close while the search decides what shows, or when the whole group stands above.
+        searching || working.length === 0 ? (
+          <span className="group-head">{label}</span>
+        ) : (
+          <button
+            type="button"
+            className="group-head"
+            aria-expanded={expanded}
+            onClick={() => {
+              setOpen(expanded ? open.filter((x) => x !== type) : [...open, type]);
+              leaveRow();
+            }}
+          >
+            <Chevron size={16} aria-hidden="true" />
+            {label}
+          </button>
+        ),
+      ),
+      ...shown.map(row),
+    );
+  }
+
   return (
-    <DataTable
-      caption={t('panel.facilities')}
-      columns={columns}
-      rows={[...FACILITY_IDS].sort((a, b) => order(a) - order(b))}
-      rowId={(id) => rowHash({ kind: 'facility', id }).slice(1)}
-      action={(id) => <Show3D kind="facility" id={id} />}
-    />
+    <>
+      <div className="facility-search">
+        <span className="search-field">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            className="field"
+            aria-label={t('facility.search')}
+            placeholder={t('facility.search.hint')}
+            autoComplete="off"
+            spellCheck={false}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              leaveRow();
+            }}
+          />
+        </span>
+        <p role="status">
+          {searching ? (
+            matches.length > 0 ? t('facility.search.found', { n: matches.length }) : t('facility.search.none')
+          ) : down.length === 0 ? (
+            <StatusBadge tone="plain" icon={CircleCheck} label={t('facility.all_in_service', { n: FACILITY_IDS.length })} />
+          ) : null}
+        </p>
+      </div>
+      {rows.length > 0 ? (
+        <table className="data-table facility-table">
+          <caption className="sr-only">{t('panel.facilities')}</caption>
+          <thead>
+            <tr>
+              {columns.map((c) => (
+                <th key={c.label} scope="col">
+                  {t(c.label)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody ref={body}>{rows}</tbody>
+        </table>
+      ) : null}
+    </>
   );
 }
 

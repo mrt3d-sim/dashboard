@@ -208,6 +208,6 @@ describe('TabbedTable', () => {
     expect(screen.getByRole('row', { current: true })).toHaveTextContent('Jalur 2');
     await user.keyboard('{Tab}');
     await user.click(screen.getByRole('tab', { name: /Fasilitas/ }));
-    expect(screen.getAllByRole('rowheader')).toHaveLength(20);
+    expect(screen.getByRole('table', { name: id['panel.facilities'] })).toBeTruthy();
   });
 });

@@ -1875,6 +1875,119 @@ a.btn {
   border-bottom: 0;
 }
 
+/* ---------- facilities: search, those out of service, groups by type ---------- */
+.facility-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-2);
+}
+
+.facility-search > p {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 18px;
+}
+
+.search-field {
+  position: relative;
+  flex: 0 1 320px;
+}
+
+.search-field > svg {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: 10px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.search-field > .field {
+  width: 100%;
+  padding-left: 34px;
+}
+
+.search-field > .field::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+/* The browser's own clear button is blue. */
+.search-field > .field::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+
+.data-table .group-row > th {
+  padding: 0;
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-ui);
+  font-weight: 650;
+  text-align: left;
+}
+
+button.group-head {
+  cursor: pointer;
+}
+
+button.group-head:hover {
+  background: var(--surface-2);
+}
+
+button.group-head:focus-visible {
+  outline-offset: -2px;
+}
+
+.group-head > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.group-count {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.group-row[data-group='down'] .group-head,
+.group-row[data-group='down'] svg {
+  color: var(--crit-text);
+}
+
+/* Where the name is while a group can be opened. */
+span.group-head > .group-name:first-child {
+  margin-left: var(--space-5);
+}
+
+/* The columns stay where they are when a group opens or a search narrows the list. */
+.facility-table thead > tr > :nth-child(1) {
+  width: 36%;
+}
+
+.facility-table thead > tr > :nth-child(2) {
+  width: 20%;
+}
+
+/* Under the name of their group; a long name wraps on a phone. */
+.facility-table tbody tr[id] > [scope='row'] {
+  padding-left: var(--space-5);
+  white-space: normal;
+}
+
+.facility-table .row-action td {
+  padding-left: var(--space-5);
+}
+
 /* ---------- headway, crowd meter ---------- */
 .stat-row {
   display: flex;
@@ -3133,6 +3246,10 @@ html[data-tour='6'] .rail {
     align-items: flex-end;
   }
 
+  .search-field {
+    flex-basis: 100%;
+  }
+
   .brand {
     justify-content: center;
     margin-inline: -11px;
@@ -3173,6 +3290,7 @@ html[data-tour='6'] .rail {
   .menu-item,
   .brand,
   .data-table .sort,
+  button.group-head,
   .tabs [role='tab'] {
     min-height: var(--target-min);
     min-width: var(--target-min);
@@ -3206,5 +3324,9 @@ html[data-tour='6'] .rail {
 @media (width < 360px) {
   .panel-body {
     overflow-x: auto;
+  }
+
+  .search-field > .field:focus-visible {
+    outline-offset: -2px;
   }
 }
