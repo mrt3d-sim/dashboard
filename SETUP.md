@@ -30,7 +30,7 @@ Recommended sibling folder is `~/code/mrt3d-sim/`; any folder works as long as
 
 ## Image for hosting
 
-After a green run on `main`, CI publishes `ghcr.io/mrt3d-sim/dashboard` (tags: `main` and the commit; linux/amd64). The
+After a green run on `main` that changes more than documents, CI publishes `ghcr.io/mrt3d-sim/dashboard` (tags: `main` and the commit; linux/amd64). The
 addresses in `.env.example` are fixed when an image is built, so this one is built for the stand-in domain
 `base-domain.invalid`, and `start.sh` puts `BASE_DOMAIN` in its place when the container starts:
 
