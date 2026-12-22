@@ -97,6 +97,8 @@ Owned (PRD `DASH`, `../platform/docs/PRD.md`):
 - DASH-16 Lottie splash on first load
 - DASH-17 live controls need a signed-in person with `sim.control`; a visitor sees how to sign in and
   can play the recording with working controls and the incident preset
+- DASH-18 guided tour of six steps, once per browser, again from Bantuan
+- DASH-19 public timetable as departures per hour, with its source
 
 Applicable NFRs: NFR-04 mid-run join, NFR-07 incident propagation ≤ 2 s, NFR-09 i18n ID/EN,
 NFR-10 disclaimer, NFR-11 Lottie splash, NFR-12 data provenance, NFR-13 no credentials,
