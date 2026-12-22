@@ -728,7 +728,6 @@ input {
 [data-area='alerts'] .panel-body {
   display: flex;
   flex-direction: column;
-  margin-top: 0;
 }
 
 /* The panel's title and its tabs share one line, level with the tabs of the panel beside it. */
@@ -738,7 +737,6 @@ input {
 
 .panel[data-area='alerts'] > h2 {
   position: absolute;
-  line-height: 36px;
 }
 
 [data-area='alerts'] .tabs {
@@ -1082,14 +1080,14 @@ input {
 .panel h2 {
   margin: 0;
   font-size: var(--text-md);
-  line-height: 24px;
+  /* As tall as a row of tabs, so titles and tabs side by side stand on one line. */
+  line-height: 36px;
   font-weight: 650;
 }
 
 .panel-body {
   flex: 1;
   min-height: 0;
-  margin-top: var(--space-2);
 }
 
 .panel-waiting {
@@ -1842,11 +1840,6 @@ a.btn {
 
 .status-since > .num {
   color: var(--text-muted);
-}
-
-/* The tabs are this panel's title. */
-[data-area='details'] .panel-body {
-  margin-top: 0;
 }
 
 .table-panel {
@@ -2726,6 +2719,17 @@ html[data-tour='6'] .rail {
     text-align: start;
   }
 
+  /* The count stands at the end of the row, not on the name. */
+  .rail-icon {
+    position: static;
+  }
+
+  .rail-icon .bell-count {
+    top: 50%;
+    right: var(--space-3);
+    translate: 0 -50%;
+  }
+
   /* These views show the alerts panel in the first screen. */
   .toast-stack:is([data-view='station'], [data-view='controls']) {
     display: none;
@@ -3026,8 +3030,7 @@ html[data-tour='6'] .rail {
     align-items: flex-start;
     justify-content: center;
     gap: 0;
-    min-width: 0;
-    max-width: 92px;
+    min-width: 92px;
     line-height: 16px;
   }
 
@@ -3137,6 +3140,25 @@ html[data-tour='6'] .rail {
 
   .panel[data-area='alerts'] > h2 {
     line-height: var(--target-min);
+  }
+
+  /* The target is 44 px, the frame stays as low as the header needs. */
+  .mode-chip {
+    position: relative;
+    border-color: transparent;
+  }
+
+  .mode-chip::after {
+    content: '';
+    position: absolute;
+    inset: 4px 0;
+    border: var(--hairline) solid var(--border-control);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .mode-chip[data-mode='recording']::after {
+    border-style: dashed;
   }
 }
 
