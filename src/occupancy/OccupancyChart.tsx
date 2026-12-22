@@ -33,8 +33,8 @@ const BLOCK = 28;
 const GRID_MIN = [5, 10, 15, 30];
 /** Text needs this much of a block to sit inside it. */
 const LABEL_MIN_W = 44;
-/** Below this the plot scrolls instead of squeezing a seven-minute block under its train id. */
-const minWidth = (range: RangeMin): number => range * (range === 120 ? 5 : 8);
+/** Pixels per minute: below this the plot scrolls instead of squeezing a seven-minute block under its train id. */
+const MIN_SCALE = 8;
 /** Widths of the 12 px labels per character, figures and text. shortcut: estimated, measure the text if a label font changes. */
 const CHAR_W = 6.9;
 const CHAR_W_TEXT = 6.6;
@@ -320,7 +320,7 @@ export function OccupancyChart({ span }: { span: Span }) {
   const [left, setLeft] = useState(0);
   /** Where the pointer is, as a share of the plot: the chart moves on under it. */
   const [pointer, setPointer] = useState<number | null>(null);
-  const w = Math.max(visible, minWidth(range));
+  const w = Math.max(visible, range * MIN_SCALE);
   const m = snapshot ? chartModel(buffer, snapshot, range) : null;
   const top = m ? scaleTop(Math.max(...m.people.map((p) => p.n[0] + p.n[1]))) : 0;
   const at = m && pointer !== null ? m.from + pointer * (m.to - m.from) : null;

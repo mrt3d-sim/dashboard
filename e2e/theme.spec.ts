@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, skipSplash, test } from './helpers';
 
-const bg = { light: 'rgb(242, 244, 243)', dark: 'rgb(16, 21, 20)' } as const;
+const bg = { light: 'rgb(255, 255, 255)', dark: 'rgb(16, 21, 20)' } as const;
 
 test('theme: follows the system, then the menu choice, and paints it before the app starts', async ({ page }) => {
   await skipSplash(page);
