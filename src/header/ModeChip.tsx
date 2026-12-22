@@ -3,15 +3,13 @@ import { useI18n } from '../i18n/I18nProvider';
 import { useMode } from './mode';
 import { useModePopover } from './ModePopover';
 
-/** Shown only when the clock is not real time or the connection is down; opens the clock's popover (decisions 111, 113). */
+/** What drives the clock, always on screen; opens the clock's popover (decision 113). */
 export function ModeChip() {
   const { t } = useI18n();
   const { kind, label, tone } = useMode();
-  const { id, open, toggle, press, keepFocus } = useModePopover();
-  if (kind === 'realtime') return null;
+  const { id, open, toggle, press } = useModePopover();
   return (
     <button
-      ref={keepFocus}
       type="button"
       className="mode-chip"
       data-tone={tone}

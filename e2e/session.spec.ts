@@ -109,8 +109,8 @@ for (const vp of VIEWPORTS) {
     test('the recording: loaded on request, its controls work, nothing reaches the api, and the way back', async ({ page }) => {
       const seen = await open(page);
       expect(seen.recordings).toBe(0);
-      await panel(page).getByRole('button', { name: 'Putar rekaman' }).click();
-      await expect(page.locator('.mode-chip')).toHaveText('Rekaman');
+      await panel(page).getByRole('button', { name: 'Lihat jam sibuk' }).click();
+      await expect(page.locator('.mode-chip')).toHaveText('Rekaman jam sibuk');
       await expect(page.locator('main')).toBeFocused();
       expect(seen.recordings).toBe(1);
 
@@ -141,9 +141,9 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByRole('button', { name: /^Hapus insiden/ })).toHaveCount(0);
 
       expect(seen.streams).toBe(1);
-      await panel(page).getByRole('button', { name: 'Kembali ke langsung' }).click();
+      await panel(page).getByRole('button', { name: 'Lihat waktu nyata' }).click();
       await expect(page.locator('.mode-chip')).toHaveText('Simulasi 1×');
-      await expect(panel(page).getByRole('button', { name: 'Putar rekaman' })).toBeVisible();
+      await expect(panel(page).getByRole('button', { name: 'Lihat jam sibuk' })).toBeVisible();
       expect(seen.streams).toBe(2);
       expect(seen.sent.filter((r) => r.includes('/api/'))).toEqual([]);
     });
@@ -164,11 +164,11 @@ for (const vp of VIEWPORTS) {
           }
           await page.context().clearCookies();
           await open(page, { lang });
-          await panel(page).getByRole('button', { name: lang === 'id' ? 'Putar rekaman' : 'Play a recording' }).click();
+          await panel(page).getByRole('button', { name: lang === 'id' ? 'Lihat jam sibuk' : 'See the peak hour' }).click();
           await expect(panel(page).getByRole('radio', { name: '60×' })).toBeVisible();
           await clean(page);
           await page.locator('.clock').click();
-          await expect(page.getByRole('dialog').getByRole('button', { name: lang === 'id' ? 'Kembali ke langsung' : 'Back to live' })).toBeVisible();
+          await expect(page.getByRole('dialog').getByRole('button', { name: lang === 'id' ? 'Lihat waktu nyata' : 'See real time' })).toBeVisible();
           await page.locator('.menu').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
           await clean(page);
         });
@@ -200,7 +200,7 @@ test.describe('1280x800', () => {
     const seen = await open(page);
     await expect(panel(page)).toContainText('Akun ini tidak punya izin mengendalikan simulasi');
     await expect(panel(page).getByRole('link', { name: 'Masuk' })).toHaveCount(0);
-    await expect(panel(page).getByRole('button')).toHaveText(['Putar rekaman']);
+    await expect(panel(page).getByRole('button')).toHaveText(['Lihat jam sibuk']);
     await page.keyboard.press('p');
     await page.keyboard.press('5');
     await expect(page.locator('[data-area=incidents]')).toContainText('Akun ini tidak punya izin');
@@ -264,9 +264,9 @@ test.describe('1280x800', () => {
   test('the api out of reach: the recording still plays', async ({ page }) => {
     await open(page, { offline: true, view: '#station' });
     await expect(page.locator('.mode-chip')).toContainText('Terputus');
-    await panel(page).getByRole('button', { name: 'Putar rekaman' }).click();
+    await panel(page).getByRole('button', { name: 'Lihat jam sibuk' }).click();
     await waitPopulated(page);
-    await expect(page.locator('.mode-chip')).toHaveText('Rekaman');
+    await expect(page.locator('.mode-chip')).toHaveText('Rekaman jam sibuk');
     await expect(page.locator('.page-stale')).toHaveCount(0);
   });
 });

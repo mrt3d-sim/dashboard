@@ -2816,6 +2816,13 @@ html[data-tour='6'] .rail {
     bottom: 50%;
     right: auto;
   }
+}
+
+/* The header's words give way to the mode chip, which is always there. */
+@media (width < 1000px) {
+  .brand {
+    flex: none;
+  }
 
   .brand-logo {
     width: 22px;
@@ -2831,6 +2838,12 @@ html[data-tour='6'] .rail {
     display: none;
   }
 
+  /* "Rekaman jam sibuk" takes two lines where the header has no room for one. */
+  .mode-label {
+    line-height: 16px;
+    white-space: normal;
+  }
+
   /* The popover is wider than the space left of the clock: it hangs from the header's right edge instead. */
   .clock-root {
     position: static;
@@ -2842,7 +2855,8 @@ html[data-tour='6'] .rail {
   }
 }
 
-@media (width < 600px) {
+/* The header's tools go into its menu; wider than a phone, because the mode chip needs the room. */
+@media (width < 720px) {
   .header {
     gap: var(--space-1);
     padding: 0 var(--space-2) 0 var(--space-3);
@@ -3129,6 +3143,11 @@ html[data-tour='6'] .rail {
 @media (width < 390px) {
   .mode-dot {
     display: none;
+  }
+
+  .mode-label {
+    font-stretch: 82%;
+    font-variation-settings: 'wdth' var(--wdth-condensed);
   }
 }
 

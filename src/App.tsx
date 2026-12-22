@@ -178,7 +178,7 @@ export function App({ config, store: liveStore, client, auth = null }: {
           </ModePopoverProvider>
         </ControlsProvider>
       </StoreProvider>
-      {/* Outside the part that starts afresh: "Putar rekaman" is one of its steps. */}
+      {/* Outside the part that starts afresh: "Lihat jam sibuk" is one of its steps. */}
       {tour.open ? <Tour onClose={tour.close} /> : null}
     </AppContextProvider>
   );

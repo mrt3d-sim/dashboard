@@ -93,7 +93,7 @@ for (const width of [390, 360]) {
       await page.goto('/');
       await waitPopulated(page);
       const t = JSON.parse(readFileSync(`src/i18n/${lang}.json`, 'utf8')) as Record<string, string>;
-      for (const text of [t['mode.recording']!, t['mode.paused']!, t['mode.disconnected']!, t['mode.simulated']!.replace('{n}', '60')]) {
+      for (const text of [t['mode.recording']!, t['mode.realtime']!, t['mode.paused']!, t['mode.disconnected']!, t['mode.simulated']!.replace('{n}', '60')]) {
         const label = page.locator('.mode-label');
         const whole = await label.evaluate((el, word) => {
           el.textContent = word;

@@ -26,7 +26,7 @@ test('mock mode replays the recording; cleared alerts stay', async ({ page }) =>
   await setLang(page, 'id');
   await page.goto('/?mockRate=600');
   await waitPopulated(page);
-  await expect(page.locator('.mode-chip')).toHaveText('Rekaman');
+  await expect(page.locator('.mode-chip')).toHaveText('Rekaman jam sibuk');
   const first = toSeconds(await clockTime(page));
 
   const alerts = page.locator('[data-area=alerts]');
@@ -67,6 +67,6 @@ test('mock mode: the controls act on the playback, with no live stream or accoun
   await panel.getByRole('button', { name: 'Insiden' }).click();
   expect(await clockTime(page)).toMatch(/^07:04:5/);
   await expect(panel.getByRole('button', { name: 'Jeda' })).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Kembali ke langsung' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Lihat waktu nyata' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Masuk' })).toHaveCount(0);
 });

@@ -70,16 +70,16 @@ describe('App header', () => {
   it('shows one clock in WIB, named once a minute, and the day type under the view name', () => {
     setup();
     expect(clockButton()).toHaveTextContent('06.55.00 WIB');
-    expect(clockButton()).toHaveAccessibleName('Jam 06.55 WIB, Rekaman');
+    expect(clockButton()).toHaveAccessibleName('Jam 06.55 WIB, Rekaman jam sibuk');
     expect(screen.getByRole('heading', { level: 1, name: id['nav.station'] })).toBeTruthy();
     expect(screen.getByText(id['daytype.weekday'], { selector: '.page-daytype' })).toBeTruthy();
   });
 
   it.each([
-    ['realtime', { mode: 'realtime' as const }, 'connected' as const, null],
+    ['realtime', { mode: 'realtime' as const }, 'connected' as const, 'Waktu nyata'],
     ['simulated', { mode: 'simulated' as const, multiplier: 60 as const }, 'connected' as const, 'Simulasi 60×'],
     ['paused', { mode: 'simulated' as const, paused: true }, 'connected' as const, 'Dijeda'],
-    ['a recording, even paused', { mode: 'recording' as const, paused: true }, 'connected' as const, 'Rekaman'],
+    ['a recording, even paused', { mode: 'recording' as const, paused: true }, 'connected' as const, 'Rekaman jam sibuk'],
     ['disconnected beats every mode', { mode: 'recording' as const }, 'disconnected' as const, 'Terputus· mencoba lagi'],
     ['connecting', { mode: 'realtime' as const }, 'connecting' as const, 'Menghubungkan'],
   ])('mode chip: %s', (_name, clock, connection, text) => {
@@ -88,8 +88,7 @@ describe('App header', () => {
       store.receive(makeDelta(firstSnapshot.seq + 1, { clock: { ...firstSnapshot.clock, ...clock } }));
       store.setConnection(connection);
     });
-    if (text === null) expect(chip()).toBeNull();
-    else expect(chip()).toHaveTextContent(text);
+    expect(chip()).toHaveTextContent(text);
   });
 
   it('clock and chip open one popover with mode, day type and the return to real time', async () => {

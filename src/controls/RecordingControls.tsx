@@ -11,7 +11,7 @@ import { useStation } from '../state/StoreProvider';
 import { PauseButton } from './Pause';
 import { SPEEDS } from './TimeControls';
 
-/** "Kembali ke langsung"; a mock build has no live stream to go back to. */
+/** "Lihat waktu nyata"; a mock build has no live stream to go back to. */
 export function BackToLive() {
   const { t } = useI18n();
   const { config, live } = useAppContext();

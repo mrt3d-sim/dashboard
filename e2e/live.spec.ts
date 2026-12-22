@@ -15,7 +15,6 @@ const PLATFORM_DIR = process.env['PLATFORM_DIR'] ?? fileURLToPath(new URL('../..
 test.use({ viewport: { width: 1280, height: 800 } });
 
 const chip = (page: Page) => page.locator('.mode-chip');
-/** Real time has no chip at all. */
 const offline = (page: Page) => chip(page).filter({ hasText: /Terputus|Menghubungkan/ });
 const dayType = (page: Page) => page.locator('.page-daytype');
 
@@ -76,7 +75,7 @@ test.describe('live api', () => {
     const back = page.locator('[data-area=controls]').getByRole('button', { name: 'Kembali ke waktu nyata' });
     await back.click();
     await expect(ack(page)).toBeVisible();
-    await expect(chip(page)).toHaveCount(0);
+    await expect(chip(page)).toHaveText('Waktu nyata');
     await expect(back).toHaveAttribute('aria-disabled', 'true');
     expect((await getState()).clock.mode).toBe('realtime');
     await resetDemo();
@@ -236,7 +235,7 @@ test('reconnect after api restart (DASH-12)', async ({ page }) => {
 test('replay mode: every control is off, with the reason', async ({ page }) => {
   test.skip(step !== 'replay');
   await open(page);
-  await expect(chip(page)).toHaveText('Rekaman');
+  await expect(chip(page)).toHaveText('Rekaman jam sibuk');
   const controls = page.locator('[data-area=controls]');
   await expect(controls.getByText('Kontrol nonaktif pada mode rekaman')).toBeVisible();
   for (const el of await controls.locator('button, input').all()) await expect(el).toBeDisabled();
