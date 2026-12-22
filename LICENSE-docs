@@ -11,6 +11,6 @@ Legal code: https://creativecommons.org/licenses/by/4.0/legalcode
 
 Third-party material keeps its own licence: cited public sources (jakartamrt.co.id) are credited
 where they are referenced, including the source URL of the timetable reference data, and the
-Archivo font, bundled with the app and used to draw the project mark, keeps the SIL Open Font
+bundled fonts, Archivo (also used to draw the project mark) and Sometype Mono, keep the SIL Open Font
 License. MRT Jakarta names and station names belong to their owners; this project is a
 concept/demo — not an official MRT Jakarta product. All operational data is simulated.
