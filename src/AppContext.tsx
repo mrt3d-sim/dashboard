@@ -3,11 +3,13 @@ import type { ApiClient } from './api/client';
 import type { AppConfig } from './config';
 import type { SessionView } from './session/useSession';
 import type { Stream } from './source/useStream';
+import type { TourState } from './tour/useTour';
 
 export interface AppContextValue extends Stream {
   config: AppConfig;
   client: ApiClient;
   session: SessionView;
+  tour: TourState;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);

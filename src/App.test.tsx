@@ -52,6 +52,7 @@ function setup(opts: { seeded?: boolean; lang?: Lang; config?: Partial<AppConfig
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.setItem('splashSeen', '1');
+  localStorage.setItem('tour', 'seen');
   location.hash = '';
   session.view = makeSession();
 });
@@ -392,7 +393,8 @@ describe('pause shortcut', () => {
       // Named keys keep working.
       await user.keyboard('{Escape}');
       expect(screen.queryByRole('dialog')).toBeNull();
-      await user.keyboard('{Enter}{Tab} ');
+      // The tour's button comes first.
+      await user.keyboard('{Enter}{Tab}{Tab} ');
       expect(screen.getByRole('switch')).toBeChecked();
       expect(localStorage.getItem('shortcuts')).toBe('on');
       await user.keyboard('p');

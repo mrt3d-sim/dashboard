@@ -2625,6 +2625,78 @@ p.control-hint {
   border-left: 0;
 }
 
+/* ---------- guided tour (DESIGN "Guided tour"): one card in one place, no overlay ---------- */
+.tour {
+  position: fixed;
+  left: calc(var(--space-4) + env(safe-area-inset-left));
+  bottom: calc(var(--disc-h, 32px) + var(--rail-h, 0px) + var(--space-4));
+  z-index: var(--z-sheet);
+  width: min(400px, calc(100% - 2 * var(--space-3)));
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border: var(--hairline) solid var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.tour :is(h2, p) {
+  margin: 0;
+}
+
+.tour h2 {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-lg);
+  line-height: 26px;
+  font-weight: 650;
+}
+
+.tour-step {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 18px;
+}
+
+.tour-buttons {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.tour-buttons > button {
+  min-height: var(--target-min);
+}
+
+.tour-skip {
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tour-skip:hover {
+  color: var(--text);
+}
+
+/* What the step talks about (Tour `TOUR_TARGETS`). */
+html[data-tour='1'] :is(.kpis, .closed),
+html[data-tour='2'] :is(.occupancy, .closed),
+html[data-tour='3'] .panel[data-area='alerts'],
+html[data-tour='4'] .panel[data-area='controls'],
+html[data-tour='5'] .clock {
+  outline: 3px solid var(--accent);
+  outline-offset: 6px;
+}
+
+html[data-tour='6'] .rail {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
 /* ---------- responsive ---------- */
 @media (width >= 1200px) {
   .rail {
@@ -2898,6 +2970,22 @@ p.control-hint {
     flex-direction: column;
   }
 
+  .tour {
+    left: var(--space-3);
+    bottom: calc(var(--disc-h, 32px) + var(--rail-h, 56px) + var(--space-3));
+  }
+
+  /* Kontrol is a tab here. */
+  html[data-tour='4'] .rail-item[href='#controls'] {
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
+  }
+
+  html[data-tour='2'] .occupancy,
+  html[data-tour] .closed {
+    outline-offset: -3px;
+  }
+
   .page {
     padding: var(--space-3) var(--space-3) calc(var(--rail-h, 56px) + var(--space-4));
   }
@@ -3019,7 +3107,8 @@ p.control-hint {
     margin-inline: -11px;
   }
 
-  .alert-text a {
+  .alert-text a,
+  .table-note > a {
     display: inline-flex;
     align-items: center;
     min-height: var(--target-min);

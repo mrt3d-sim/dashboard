@@ -21,6 +21,7 @@ export const makeApp = (over: Partial<AppContextValue> = {}): AppContextValue =>
   config: readConfig({ VITE_AUTH_URL: 'http://auth.test' }, ''),
   client: {} as ApiClient,
   session: makeSession(),
+  tour: { open: false, start: () => {}, close: () => {} },
   player: null,
   play: () => Promise.resolve(true),
   live: () => {},

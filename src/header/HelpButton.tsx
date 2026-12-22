@@ -1,5 +1,6 @@
 import { CircleHelp } from 'lucide-react';
 import { useCallback, useId, useRef, useState } from 'react';
+import { useAppContext } from '../AppContext';
 import { PAUSE_KEY, VIEW_KEYS } from '../controls/Pause';
 import { setShortcuts, useShortcutsOn } from '../controls/shortcuts';
 import { useI18n } from '../i18n/I18nProvider';
@@ -13,6 +14,7 @@ const focusOnOpen = (el: HTMLElement | null) => el?.focus();
 export function HelpButton() {
   const { t } = useI18n();
   const keysOn = useShortcutsOn();
+  const { tour } = useAppContext();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -42,6 +44,19 @@ export function HelpButton() {
           <h2 id={`${id}-title`} className="popover-title">
             {t('help.title')}
           </h2>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              // The tour gives the focus back to where it was.
+              button.current?.focus();
+              close();
+              location.hash = 'station';
+              tour.start();
+            }}
+          >
+            {t('tour.open')}
+          </button>
           <dl>
             {TERMS.map((term) => (
               <div key={term}>

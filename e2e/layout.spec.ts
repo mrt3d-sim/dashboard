@@ -173,7 +173,8 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     await expect(page.getByRole('heading', { level: 1, name: 'Stasiun' })).toBeVisible();
     expect(sent).toEqual([]);
     await openHelp();
-    await page.keyboard.press('Tab');
+    // The tour's button comes first.
+    for (let n = 0; n < 2; n++) await page.keyboard.press('Tab');
     await expect(toggle).toBeFocused();
     await page.keyboard.press('Space');
     await expect(toggle).toBeChecked();

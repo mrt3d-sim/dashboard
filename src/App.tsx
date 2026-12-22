@@ -34,6 +34,8 @@ import { useSplashGate } from './splash/useSplashGate';
 import { isClosed } from './state/simTime';
 import type { StationStore } from './state/store';
 import { StoreProvider, useStation } from './state/StoreProvider';
+import { Tour } from './tour/Tour';
+import { useTour } from './tour/useTour';
 
 interface PanelSpec {
   titleKey: MessageKey;
@@ -127,7 +129,8 @@ export function App({ config, store: liveStore, client, auth = null }: {
   const gate = useSplashGate();
   const view = useView();
   const phone = usePhone();
-  const value = useMemo(() => ({ config, client, session, ...stream }), [config, client, session, stream]);
+  const tour = useTour(store, !gate.open);
+  const value = useMemo(() => ({ config, client, session, tour, ...stream }), [config, client, session, tour, stream]);
   const { t } = useI18n();
   const main = useRef<HTMLElement>(null);
   const shown = useRef(store);
@@ -175,6 +178,8 @@ export function App({ config, store: liveStore, client, auth = null }: {
           </ModePopoverProvider>
         </ControlsProvider>
       </StoreProvider>
+      {/* Outside the part that starts afresh: "Putar rekaman" is one of its steps. */}
+      {tour.open ? <Tour onClose={tour.close} /> : null}
     </AppContextProvider>
   );
 }
