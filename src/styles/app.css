@@ -2838,10 +2838,6 @@ html[data-tour='6'] .rail {
     display: none;
   }
 
-  .mode-chip {
-    padding-inline: var(--space-2);
-  }
-
   /* "Rekaman jam sibuk" takes two lines where the header has no room for one. */
   .mode-label {
     line-height: 16px;
@@ -2859,15 +2855,24 @@ html[data-tour='6'] .rail {
   }
 }
 
-/* The header's tools go into its menu; wider than a phone, because the mode chip needs the room. */
-@media (width < 720px) {
+/* Every tool is still in the header here, and "Masuk" with them. */
+@media (width < 760px) {
   .header {
     gap: var(--space-1);
-    padding: 0 var(--space-2) 0 var(--space-3);
   }
 
   .clock {
     padding-inline: var(--space-1);
+  }
+}
+
+/* The header's tools go into its menu; wider than a phone, because the mode chip needs the room. */
+@media (width < 720px) {
+  .header {
+    padding: 0 var(--space-2) 0 var(--space-3);
+  }
+
+  .clock {
     font-size: var(--text-md);
     line-height: 20px;
   }
