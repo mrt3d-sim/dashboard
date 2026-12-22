@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { devices } from '@playwright/test';
 import { expect, expectDisclaimer, setLang, skipSplash, test, waitPopulated } from './helpers';
 
@@ -81,4 +82,26 @@ for (const name of ['iPhone 15', 'Pixel 7']) {
       await expect.poll(() => cut('.g-head, .g-axis, .g-inc-lbl')).toEqual([]);
     });
   });
+}
+
+for (const width of [390, 360]) {
+  for (const lang of ['id', 'en'] as const) {
+    test(`${width} px: the mode chip shows the whole word and the speed (${lang})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 780 });
+      await skipSplash(page);
+      await setLang(page, lang);
+      await page.goto('/');
+      await waitPopulated(page);
+      const t = JSON.parse(readFileSync(`src/i18n/${lang}.json`, 'utf8')) as Record<string, string>;
+      for (const text of [t['mode.recording']!, t['mode.paused']!, t['mode.disconnected']!, t['mode.simulated']!.replace('{n}', '60')]) {
+        const label = page.locator('.mode-label');
+        const whole = await label.evaluate((el, word) => {
+          el.textContent = word;
+          return el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight;
+        }, text);
+        expect(whole, text).toBe(true);
+      }
+      expect(await page.locator('.header').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    });
+  }
 }
