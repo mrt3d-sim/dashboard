@@ -1,5 +1,6 @@
 import './styles/tokens.css';
 import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource-variable/sometype-mono';
 import './styles/app.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

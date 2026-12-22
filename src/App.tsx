@@ -20,15 +20,18 @@ import { useView, type ViewId } from './nav/views';
 import { occupancyBufferFor } from './occupancy/occupancy';
 import { OccupancyChart } from './occupancy/OccupancyChart';
 import { AlertAnnouncer, AlertCenter } from './panels/AlertCenter';
+import { ClosedStation } from './panels/ClosedStation';
 import { HeadwayPanel } from './panels/HeadwayPanel';
 import { LineMap, LiveStation } from './panels/network';
 import { FacilityTable, TabbedTable, TrainTable } from './panels/tables';
+import { TimetablePanel } from './panels/TimetablePanel';
 import { LINE, LIVE_STATION } from './reference/stations';
 import type { SessionClient } from './session/session';
 import { useSession } from './session/useSession';
 import { useStream } from './source/useStream';
 import { Splash } from './splash/Splash';
 import { useSplashGate } from './splash/useSplashGate';
+import { isClosed } from './state/simTime';
 import type { StationStore } from './state/store';
 import { StoreProvider, useStation } from './state/StoreProvider';
 
@@ -40,6 +43,7 @@ interface PanelSpec {
 
 const PANELS = {
   headway: { titleKey: 'panel.headway', body: HeadwayPanel },
+  timetable: { titleKey: 'panel.timetable', body: TimetablePanel },
   details: { titleKey: 'panel.details', body: TabbedTable, quiet: true },
   trains: { titleKey: 'panel.trains', body: TrainTable },
   facilities: { titleKey: 'panel.facilities', body: FacilityTable },
@@ -52,9 +56,9 @@ const PANELS = {
 
 type Area = keyof typeof PANELS | 'kpis' | 'occupancy';
 
-/** What each rail item shows. Kontrol keeps chart, alerts and facilities beside the controls, so an action's effect is in view. */
+/** What each rail item shows: what to act on at the left, the data at the right. Kontrol keeps chart, alerts and facilities beside the controls, so an action's effect is in view. */
 const LAYOUT: Record<ViewId, [Area, Span][]> = {
-  station: [['kpis', 12], ['occupancy', 8], ['alerts', 4], ['details', 8], ['controls', 4], ['headway', 8]],
+  station: [['kpis', 12], ['occupancy', 12], ['alerts', 4], ['details', 8], ['controls', 4], ['timetable', 8], ['headway', 8]],
   trains: [['occupancy', 12], ['trains', 8], ['headway', 4], ['alerts', 8]],
   facilities: [['facilities', 8], ['alerts', 4]],
   incidents: [['alerts', 8], ['incidents', 4]],
@@ -84,8 +88,9 @@ function Section({ area, span, view }: { area: Area; span: Span; view: ViewId })
   // The way to the recording must not wait for a simulator that may never answer.
   const gate = useControlsOff() === 'denied' && !player && (area === 'controls' || area === 'incidents');
   const waiting = useStation((s) => s.station === null) && area !== 'line' && !gate;
+  const closed = useStation((s) => s.station !== null && isClosed(s.station.snapshot));
   if (area === 'kpis') return <KpiCards />;
-  if (area === 'occupancy') return <OccupancyChart span={span} />;
+  if (area === 'occupancy') return closed && view === 'station' ? <ClosedStation /> : <OccupancyChart span={span} />;
   const { titleKey, body: Body, quiet = false }: PanelSpec = PANELS[area];
   return (
     <Panel

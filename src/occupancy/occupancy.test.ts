@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Train } from '../contracts/types';
 import { makeSnapshot } from '../state/testMessages';
 import { formatDuration } from '../panels/format';
-import { chartModel, createOccupancyBuffer, departure, DWELL_S, placeLabels, recordRuns } from './occupancy';
+import { smoothPath } from './curve';
+import { chartModel, createOccupancyBuffer, departure, DWELL_S, placeLabels, recordRuns, scaleTop } from './occupancy';
 
 const h = (t: string) => t.split(':').reduce((a, x, i) => a + Number(x) * [3600, 60, 1][i]!, 0);
 const train = (id: string, sd: string, state: Train['state'], delay_s = 0, track: 1 | 2 = 1): Train => ({
@@ -128,36 +129,56 @@ describe('occupancy buffer', () => {
     expect(m.to).toBe(h('07:20:00'));
     expect(m.runs.map((r) => r.train)).toEqual(['TS-10', 'TS-11', 'TS-13']);
     expect(m.headways.map((x) => formatDuration(x.s))).toEqual(['7′20″', '12′20″']);
-    expect(m.incidents).toEqual([{ id: 'I1', at: h('07:05:00'), type: 'facility_out_of_service', facility: 'ESC-P2' }]);
+    expect(m.incidents).toEqual([{ id: 'I1', at: h('07:05:00'), to: null, type: 'facility_out_of_service', facility: 'ESC-P2' }]);
     expect(buf.runs.has('TS-01|05:00:00')).toBe(false);
     const wide = chartModel(buf, s, 120);
     expect([wide.from, wide.to]).toEqual([h('05:20:00'), h('07:20:00')]);
     expect(wide.runs.map((r) => r.train)).toEqual(['TS-02', 'TS-10', 'TS-11', 'TS-13']);
     expect(chartModel(buf, s, 30).from).toBe(h('06:50:00'));
   });
+
+  it('counts the people of each side every 15 s, those of now last', () => {
+    const buf = createOccupancyBuffer();
+    const at = (sim_time: string, a: number, b: number) =>
+      makeSnapshot(1, { sim_time, platforms: [{ track: 2, waiting: 0, occupancy: b, crowd_level: 'normal' }, { track: 1, waiting: 0, occupancy: a, crowd_level: 'normal' }] });
+    for (const s of [at('07:00:00', 0.1, 0), at('07:00:05', 0.9, 0), at('07:00:15', 0.4, 0.25)]) recordRuns(buf, s);
+    const m = chartModel(buf, at('07:00:20', 0.5, 0.3), 45);
+    expect(m.people).toEqual([
+      { t: h('07:00:00'), n: [10, 0] },
+      { t: h('07:00:15'), n: [40, 25] },
+      { t: h('07:00:20'), n: [50, 30] },
+    ]);
+  });
+
+  it('an incident ends when the stream no longer lists it, and stays in the window', () => {
+    const buf = createOccupancyBuffer();
+    const incidents = [{ id: 'I1', type: 'train_delay' as const, train_id: 'TS-12', started_at: '07:05:00' }];
+    recordRuns(buf, makeSnapshot(1, { sim_time: '07:06:00', incidents }));
+    const s = makeSnapshot(2, { sim_time: '07:12:00' });
+    recordRuns(buf, s);
+    recordRuns(buf, makeSnapshot(3, { sim_time: '07:13:00' }));
+    expect(chartModel(buf, s, 30).incidents).toMatchObject([{ at: h('07:05:00'), to: h('07:12:00'), train: 'TS-12' }]);
+  });
 });
 
-describe('chart labels', () => {
-  it('an incident label sits left of its line, right of it at the plot edge; headways give way to it and to the now label', () => {
-    const p = placeLabels({
-      left: 0,
-      right: 600,
-      now: { x: 450, w: 30 },
-      incidents: [{ x: 300, w: 100 }, { x: 20, w: 100 }],
-      headways: [{ x: 60, w: 30 }, { x: 170, w: 30 }, { x: 195, w: 30 }, { x: 250, w: 30 }, { x: 330, w: 30 }, { x: 470, w: 30 }],
-    });
-    expect(p.incidents).toEqual([196, 24]);
-    expect(p.headways).toEqual([false, true, false, false, true, false]);
+describe('drawing', () => {
+  it('labels stay whole inside the view, clear of what is taken and of each other', () => {
+    const labels = [{ x: 10, w: 30 }, { x: 60, w: 30 }, { x: 80, w: 30 }, { x: 150, w: 30 }, { x: 290, w: 30 }];
+    expect(placeLabels({ left: 0, right: 300, taken: [{ x: 160, w: 12 }], labels })).toEqual([false, true, false, false, false]);
   });
 
-  it('an incident label with no free side is left out; its line stays', () => {
-    const p = placeLabels({ left: 0, right: 400, now: { x: 60, w: 30 }, incidents: [{ x: 50, w: 100 }], headways: [] });
-    expect(p.incidents).toEqual([null]);
+  it('the scale holds the highest count on a round step', () => {
+    expect([0, 50, 51, 180].map(scaleTop)).toEqual([50, 50, 100, 200]);
   });
 
-  it('a scrolled plot: labels the left edge of the view would cut are left out', () => {
-    const p = placeLabels({ left: 330, right: 600, now: { x: 554, w: 30 }, incidents: [{ x: 340, w: 60 }], headways: [{ x: 338, w: 29 }, { x: 450, w: 29 }] });
-    expect(p.incidents).toEqual([344]);
-    expect(p.headways).toEqual([false, true]);
+  it('the curve goes through every point, flat at the peaks, so it never overshoots', () => {
+    const ys = (d: string) => [...d.matchAll(/-?[\d.]+ (-?[\d.]+)/g)].map((m) => Number(m[1]));
+    const points = [[0, 100], [10, 100], [20, 20], [30, 20], [40, 90]] as const;
+    const d = smoothPath(points);
+    for (const [x, y] of points) expect(d).toContain(`${x} ${y}`);
+    expect(Math.min(...ys(d))).toBe(20);
+    expect(Math.max(...ys(d))).toBe(100);
+    // Drawn from right to left it is the same curve: the lower edge of a stacked area closes on it.
+    expect(smoothPath(points.toReversed())).toMatch(/^M40 90/);
   });
 });

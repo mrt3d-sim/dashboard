@@ -5,7 +5,8 @@ import { createKpiBuffer, facilitiesDown, kpis, recordKpis } from './kpis';
 import { isClosed } from '../state/simTime';
 
 const dep = (id: string, scheduled: string, actual = scheduled, track: 1 | 2 = 1): Departure => ({ train_id: id, track, scheduled, actual });
-const plat = (track: 1 | 2, waiting: number): Platform => ({ track, waiting, occupancy: 0.1, crowd_level: 'normal' });
+/** `people` on a platform side that holds 100; `waiting` of them want to board. */
+const plat = (track: 1 | 2, people: number, waiting = 0): Platform => ({ track, waiting, occupancy: people / 100, crowd_level: 'normal' });
 const train = (id: string, scheduled_departure: string, state: Train['state'] = 'boarding'): Train => ({
   id,
   state,
@@ -21,7 +22,7 @@ describe('station KPIs', () => {
     const buf = createKpiBuffer();
     const s = makeSnapshot(1, {
       sim_time: '07:50:00',
-      platforms: [plat(1, 20), plat(2, 42)],
+      platforms: [plat(1, 20, 3), plat(2, 42, 4)],
       recent_departures: [
         dep('TS-01', '06:49:00'),
         dep('TS-02', '07:00:00', '07:01:00'),
@@ -32,9 +33,7 @@ describe('station KPIs', () => {
     });
     recordKpis(buf, s);
     const k = kpis(buf, s);
-    expect(k.waiting).toBe(62);
-    expect(k.waitingDelta).toBeNull();
-    expect(k.deltaFrom).not.toBeNull();
+    expect(k).toMatchObject({ people: 62, waiting: 7, peak: { t: 7 * 3600 + 50 * 60, n: 62 } });
     expect(k.departed).toBe(3);
     // TS-02..04 plus the overdue TS-05; TS-06 is later, TS-01 before the hour.
     expect(k.scheduled).toBe(4);
@@ -44,16 +43,15 @@ describe('station KPIs', () => {
     expect(k.partialFrom).toBeNull();
   });
 
-  it('the waiting delta appears once the buffer covers 15 minutes', () => {
+  it('the peak is the fullest moment of the last hour, on both sides together', () => {
     const buf = createKpiBuffer();
-    const at = (t: string, n: number) => makeSnapshot(1, { sim_time: t, platforms: [plat(1, n)] });
-    recordKpis(buf, at('07:00:00', 10));
-    recordKpis(buf, at('07:10:00', 20));
-    expect(kpis(buf, at('07:10:00', 20)).waitingDelta).toBeNull();
-    recordKpis(buf, at('07:15:00', 28));
-    expect(kpis(buf, at('07:15:00', 28)).waitingDelta).toBe(18);
-    recordKpis(buf, at('07:26:00', 30));
-    expect(kpis(buf, at('07:26:00', 30)).waitingDelta).toBe(10);
+    const at = (t: string, a: number, b: number) => makeSnapshot(1, { sim_time: t, platforms: [plat(1, a), plat(2, b)] });
+    for (const s of [at('07:00:00', 80, 10), at('07:08:00', 40, 60), at('07:10:00', 0, 5)]) recordKpis(buf, s);
+    expect(kpis(buf, at('07:10:00', 0, 5))).toMatchObject({ people: 5, peak: { t: 7 * 3600 + 8 * 60, n: 100 } });
+    for (const t of ['07:22:00', '07:36:00', '07:50:00', '08:04:00']) recordKpis(buf, at(t, 0, 5));
+    expect(kpis(buf, at('08:04:00', 0, 5)).peak.n).toBe(100);
+    recordKpis(buf, at('08:09:00', 0, 5));
+    expect(kpis(buf, at('08:09:00', 0, 5)).peak.n).toBe(5);
   });
 
   it('a clock that runs backwards starts over; departures are counted once', () => {
@@ -68,14 +66,14 @@ describe('station KPIs', () => {
     expect(kpis(buf, restart).partialFrom).toBe(7 * 3600);
   });
 
-  it('the hour and the 15-minute delta run across midnight', () => {
+  it('the hour runs across midnight', () => {
     const buf = createKpiBuffer();
     const recent_departures = [dep('TS-01', '23:20:00'), dep('TS-02', '23:31:30', '23:33:30')];
     recordKpis(buf, makeSnapshot(1, { sim_time: '23:50:00', platforms: [plat(1, 12)], recent_departures }));
     recordKpis(buf, makeSnapshot(2, { sim_time: '23:59:59', platforms: [plat(1, 6)], recent_departures }));
     const s = makeSnapshot(3, { sim_time: '00:06:00', platforms: [plat(1, 2)], recent_departures });
     recordKpis(buf, s);
-    expect(kpis(buf, s)).toMatchObject({ waitingDelta: -10, departed: 2, scheduled: 2, onTime: 1, partialFrom: 23 * 3600 + 20 * 60 });
+    expect(kpis(buf, s)).toMatchObject({ peak: { n: 12 }, departed: 2, scheduled: 2, onTime: 1, partialFrom: 23 * 3600 + 20 * 60 });
   });
 
   it('a jump forward or the return to real time starts over', () => {
@@ -84,9 +82,9 @@ describe('station KPIs', () => {
     recordKpis(buf, makeSnapshot(1, { sim_time: '07:00:00', platforms: [plat(1, 50)], recent_departures: [dep('TS-01', '06:50:00')] }));
     const jumped = makeSnapshot(2, { sim_time: '14:30:00', platforms: [plat(1, 5)], clock: { ...clock, mode: 'simulated' } });
     recordKpis(buf, jumped);
-    expect(kpis(buf, jumped)).toMatchObject({ waitingDelta: null, partialFrom: 14.5 * 3600 });
+    expect(kpis(buf, jumped)).toMatchObject({ peak: { n: 5 }, partialFrom: 14.5 * 3600 });
     recordKpis(buf, makeSnapshot(3, { sim_time: '14:32:00', clock: { ...clock, multiplier: 1, mode: 'realtime' } }));
-    expect(buf.waiting.map((w) => w.t)).toEqual([14 * 3600 + 32 * 60]);
+    expect(buf.people.map((p) => p.t)).toEqual([14 * 3600 + 32 * 60]);
   });
 
   it('closed: no trains and no next departure on any platform', () => {
@@ -113,31 +111,24 @@ describe('station KPIs', () => {
     expect(kpis(fresh, first).onTimeDelta).toBeNull();
   });
 
-  it('samples the waiting count at most every 15 s of sim time and keeps one hour', () => {
+  it('counts the people at most every 15 s of sim time and keeps one hour', () => {
     const buf = createKpiBuffer();
     for (let i = 0; i < 2 * 3600; i++) {
       const t = 6 * 3600 + i;
       const hms = [t / 3600, (t / 60) % 60, t % 60].map((x) => String(Math.floor(x)).padStart(2, '0')).join(':');
       recordKpis(buf, makeSnapshot(i, { sim_time: hms, platforms: [plat(1, i)] }));
     }
-    expect(buf.waiting.length).toBeLessThanOrEqual(242);
-    expect(buf.waiting.length).toBeGreaterThan(235);
+    expect(buf.people.length).toBeLessThanOrEqual(242);
+    expect(buf.people.length).toBeGreaterThan(235);
   });
 
-  it('marks incident onsets and names the facilities that are down with their onset', () => {
-    const buf = createKpiBuffer();
+  it('names the facilities that are down with the onset of their incident', () => {
     const incidents = [{ id: 'i1', type: 'facility_out_of_service' as const, facility_id: 'ESC-P2' as const, started_at: '07:05:00' }];
     const s = makeSnapshot(1, {
       sim_time: '07:06:00',
       incidents,
       facilities: [{ id: 'ESC-P1', status: 'in_service' }, { id: 'ESC-P2', status: 'out_of_service', incident_id: 'i1' }],
     });
-    recordKpis(buf, s);
-    expect(kpis(buf, s).series.incidents).toEqual([7 * 3600 + 300]);
     expect(facilitiesDown(s)).toEqual([{ id: 'ESC-P2', since: '07:05:00' }]);
-    // A cleared incident keeps its marker for the hour.
-    const after = makeSnapshot(2, { sim_time: '07:12:00' });
-    recordKpis(buf, after);
-    expect(kpis(buf, after).series.incidents).toHaveLength(1);
   });
 });

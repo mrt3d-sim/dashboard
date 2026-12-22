@@ -37,7 +37,7 @@ export function PlatformTable() {
     {
       label: 'platform.next_departure',
       num: true,
-      cell: (p) => (closed ? t('closed.title') : p.next_departure ? formatHm(p.next_departure, lang, true) : EMPTY),
+      cell: (p) => (closed ? <span className="words">{t('closed.title')}</span> : p.next_departure ? formatHm(p.next_departure, lang, true) : EMPTY),
     },
   ];
   return (

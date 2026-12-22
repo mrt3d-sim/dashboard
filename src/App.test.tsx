@@ -146,6 +146,13 @@ describe('App header', () => {
     act(() =>
       store.receive({ ...firstSnapshot, sim_time: '01:30:00', trains: [], platforms: [{ track: 1, waiting: 0, occupancy: 0, crowd_level: 'normal' }] }),
     );
+    // No row of zeros and no empty chart: when it opens, and the way to the recording.
+    const closed = screen.getByRole('region', { name: id['closed.title'] });
+    expect(closed).toHaveTextContent('Kereta pertama 05.06');
+    expect(within(closed).getByRole('button', { name: id['recording.play'] })).toBeEnabled();
+    expect(screen.queryByRole('region', { name: id['kpi.title'] })).toBeNull();
+    expect(areas()).toEqual(['closed', 'alerts', 'details', 'controls', 'timetable', 'headway']);
+    go('#trains');
     expect(document.querySelector('.page-head')).toHaveTextContent(id['closed.title']);
     act(() => store.setConnection('disconnected'));
     expect(screen.getByText('Data berhenti pada 01.30.00. Dasbor mencoba menyambung lagi.')).toBeTruthy();
@@ -217,7 +224,7 @@ describe('App shell', () => {
 
   it('Stasiun is the overview; no waiting text once seeded', () => {
     setup();
-    expect(areas()).toEqual(['occupancy', 'alerts', 'details', 'controls', 'headway']);
+    expect(areas()).toEqual(['occupancy', 'alerts', 'details', 'controls', 'timetable', 'headway']);
     expect(screen.getByRole('region', { name: id['kpi.title'] })).toBeTruthy();
     expect(screen.queryByText(id['panel.waiting'])).toBeNull();
   });

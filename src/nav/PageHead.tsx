@@ -7,7 +7,7 @@ import { isClosed } from '../state/simTime';
 import { useStation } from '../state/StoreProvider';
 import type { ViewId } from './views';
 
-/** View name, day type in every mode (decision 113), "Stasiun tutup", and how old the data is while disconnected. */
+/** View name, day type in every mode (decision 113), "Stasiun tutup" where the view itself does not say it, and how old the data is while disconnected. */
 export function PageHead({ view }: { view: ViewId }) {
   const { t, lang } = useI18n();
   const dayType = useStation((s) => s.station?.snapshot.clock.day_type ?? null);
@@ -18,7 +18,7 @@ export function PageHead({ view }: { view: ViewId }) {
     <div className="page-head">
       <h1>{t(`nav.${view}`)}</h1>
       {dayType ? <span className="page-daytype">{t(`daytype.${dayType}`)}</span> : null}
-      {closed ? <StatusBadge tone="muted" icon={DoorClosed} label={t('closed.title')} /> : null}
+      {closed && view !== 'station' ? <StatusBadge tone="muted" icon={DoorClosed} label={t('closed.title')} /> : null}
       <ControlResult group="shortcut" />
       {stale !== null ? (
         <p className="page-stale" role="status">

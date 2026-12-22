@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { CROWD_ICON, CROWD_TONE } from '../components/CrowdMeter';
 import { PillRadioGroup } from '../components/PillRadioGroup';
 import type { Span } from '../components/Panel';
@@ -10,21 +10,34 @@ import { EMPTY, formatDuration, formatHm } from '../panels/format';
 import { useFacilityName } from '../reference/facilityName';
 import { isClosed } from '../state/simTime';
 import { useStation, useStationStore, useStationThrottled } from '../state/StoreProvider';
-import { DWELL_S, RANGES, chartModel, departure, occupancyBufferFor, placeLabels, type ChartIncident, type ChartModel, type RangeMin, type Run } from './occupancy';
+import { smoothPath, type Point } from './curve';
+import {
+  DWELL_S, PLATFORM_CAPACITY, RANGES, chartModel, departure, occupancyBufferFor, placeLabels, scaleTop,
+  type ChartIncident, type ChartModel, type PeopleSample, type RangeMin, type Run,
+} from './occupancy';
 
 const KEY = 'occupancyRange';
 const TRACKS: Track[] = [1, 2];
 /** Redrawn per sim tick at most four times a second, never per frame. */
 const REDRAW_MS = 250;
-const TOP_H = 20;
-const AXIS_H = 18;
+/** Bands from top to bottom, in pixels; the labels beside the plot stand in a grid of the same rows. */
+const BAND = { now: 18, track: 42, gap: 14, people: 72, departures: 30, incidents: 24, axis: 20 } as const;
+const PEOPLE_Y = BAND.now + 2 * BAND.track + BAND.gap;
+const DEPARTURES_Y = PEOPLE_Y + BAND.people;
+const INCIDENTS_Y = DEPARTURES_Y + BAND.departures;
+const BASE = INCIDENTS_Y + BAND.incidents;
+const HEIGHT = BASE + BAND.axis;
+const ROWS = `${BAND.now}px ${BAND.track}px ${BAND.track}px ${BAND.gap}px ${BAND.people}px ${BAND.departures}px ${BAND.incidents}px ${BAND.axis}px`;
+const BLOCK = 28;
+/** Minutes between two times on the axis: the first that leaves room for them. */
+const GRID_MIN = [5, 10, 15, 30];
 /** Text needs this much of a block to sit inside it. */
-const LABEL_MIN_W = 40;
+const LABEL_MIN_W = 44;
 /** Below this the plot scrolls instead of squeezing a seven-minute block under its train id. */
 const minWidth = (range: RangeMin): number => range * (range === 120 ? 5 : 8);
-/** Widths of the 12 px labels per character, condensed and normal. shortcut: estimated, measure the text if a label font changes. */
-const CHAR_W = 5.8;
-const CHAR_W_NORMAL = 6.8;
+/** Widths of the 12 px labels per character, figures and text. shortcut: estimated, measure the text if a label font changes. */
+const CHAR_W = 6.9;
+const CHAR_W_TEXT = 6.6;
 
 function storedRange(): RangeMin {
   try {
@@ -35,101 +48,111 @@ function storedRange(): RangeMin {
   }
 }
 
-/** Width and height of an element, followed on resize; the SVG is drawn in real pixels so text never scales. */
-function useSize(ref: RefObject<HTMLElement | null>): { w: number; h: number } {
-  const [size, setSize] = useState({ w: 0, h: 0 });
+/** Width of an element, followed on resize; the SVG is drawn in real pixels so text never scales. */
+function useWidth(ref: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const read = () => setSize((s) => (s.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }));
+    const read = () => setWidth(el.clientWidth);
     read();
     if (typeof ResizeObserver !== 'function') return;
     const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
   }, [ref]);
-  return size;
+  return width;
+}
+
+/** The people of both tracks, one stacked on the other: a flat fill under a line, so a peak reads at its real height. */
+function PeopleArea({ people, x, top }: { people: PeopleSample[]; x(t: number): number; top: number }) {
+  const base = PEOPLE_Y + BAND.people;
+  const y = (n: number) => base - (Math.min(n, top) / top) * (BAND.people - 6);
+  const lower = people.map((p): Point => [x(p.t), y(p.n[0])]);
+  const upper = people.map((p): Point => [x(p.t), y(p.n[0] + p.n[1])]);
+  const [from, to] = [lower[0]![0], lower.at(-1)![0]];
+  const lowerLine = smoothPath(lower);
+  const upperLine = smoothPath(upper);
+  return (
+    <>
+      <path className="g-area" data-track={2} d={`${upperLine}L${smoothPath(lower.toReversed()).slice(1)}Z`} />
+      <path className="g-area" data-track={1} d={`${lowerLine}L${to} ${base}L${from} ${base}Z`} />
+      <path className="g-line" data-track={2} d={upperLine} />
+      <path className="g-line" data-track={1} d={lowerLine} />
+    </>
+  );
 }
 
 /** `left`, `right`: the part of the plot in view; labels it would cut are left out. */
-function Graph({ m, w, h, left, right, range, incidentLabel }: { m: ChartModel; w: number; h: number; left: number; right: number; range: RangeMin; incidentLabel(i: ChartIncident): string }) {
+function Graph({ m, w, left, right, top, incidentLabel }: { m: ChartModel; w: number; left: number; right: number; top: number; incidentLabel(i: ChartIncident): string }) {
   const { t, lang } = useI18n();
-  const rowH = (h - TOP_H - AXIS_H) / 2;
-  const base = h - AXIS_H;
   const x = (s: number) => ((s - m.from) / (m.to - m.from)) * w;
-  const y = (track: Track) => TOP_H + (track - 1) * rowH;
-  const block = Math.min(36, rowH * 0.6);
-  const gridS = (range === 120 ? 15 : 5) * 60;
+  const y = (track: Track) => BAND.now + (track - 1) * BAND.track + (BAND.track - BLOCK) / 2;
+  const gridS = GRID_MIN.find((n) => x(m.from + n * 60) >= 56)! * 60;
   const out: ReactNode[] = [];
 
-  if (m.since > m.from) {
-    const label = t('chart.unrecorded');
-    out.push(<rect key="since" className="g-unknown" x={0} y={TOP_H} width={x(m.since)} height={base - TOP_H} />);
-    // Without runs the reason text stands here instead.
-    if (m.runs.length > 0 && x(m.since) > label.length * CHAR_W_NORMAL + 12) {
-      out.push(
-        <text key="sincel" className="g-axis" x={x(m.since) / 2} y={TOP_H + rowH + 4} textAnchor="middle">
-          {label}
-        </text>,
-      );
-    }
-  }
   for (let g = Math.ceil(m.from / gridS) * gridS; g <= m.to; g += gridS) {
-    out.push(<line key={`g${g}`} className="g-grid" x1={x(g)} x2={x(g)} y1={TOP_H - 4} y2={base} />);
+    out.push(<line key={`g${g}`} className="g-grid" x1={x(g)} x2={x(g)} y1={BAND.now} y2={BASE} />);
     const label = formatHm(g, lang);
     const half = (label.length * CHAR_W) / 2;
     // A label the edge of the view would cut is left out; its grid line stays.
     if (x(g) - half < left || x(g) + half > right) continue;
     out.push(
-      <text key={`a${g}`} className="g-axis" x={x(g)} y={h - 4} textAnchor="middle">
+      <text key={`a${g}`} className="g-axis" x={x(g)} y={HEIGHT - 5} textAnchor="middle">
         {label}
       </text>,
     );
   }
-  out.push(<line key="row" className="g-grid" x1={0} x2={w} y1={TOP_H + rowH} y2={TOP_H + rowH} />);
-  out.push(<line key="base" className="g-grid" x1={0} x2={w} y1={base} y2={base} />);
+  for (const at of [BAND.now, BAND.now + BAND.track, BAND.now + 2 * BAND.track, DEPARTURES_Y, INCIDENTS_Y, BASE]) {
+    out.push(<line key={`r${at}`} className="g-row" x1={0} x2={w} y1={at} y2={at} />);
+  }
+
+  const unknown = (key: string, since: number, from: number, height: number) => {
+    if (since <= m.from) return;
+    const label = t('chart.unrecorded');
+    out.push(<rect key={key} className="g-unknown" x={0} y={from + 1} width={x(since)} height={height - 1} />);
+    // Without runs the reason text stands here instead.
+    if (m.runs.length === 0 || x(since) - left < label.length * CHAR_W_TEXT + 12) return;
+    out.push(
+      <text key={`${key}l`} className="g-note" x={(x(since) + left) / 2} y={from + height / 2 + 4} textAnchor="middle">
+        {label}
+      </text>,
+    );
+  };
+  unknown('since', m.since, BAND.now, 2 * BAND.track);
+  unknown('counted', m.people[0]!.t, PEOPLE_Y, BAND.people);
+  out.push(<PeopleArea key="people" people={m.people} x={x} top={top} />);
 
   const at = (s: number | null) => (s === null ? EMPTY : formatHm(s, lang, true));
   const hover = (r: Run) =>
     t('chart.run', { train: r.train, track: r.track, sched: `${at(r.schedArr)}–${at(r.schedDep)}`, actual: `${at(r.actArr)}–${at(r.actDep)}` });
 
   const ids: ReactNode[] = [];
+  const id = (r: Run, from: number, className: string) =>
+    ids.push(
+      <text key={r.key} className={className} x={from + 6} y={y(r.track) + BLOCK / 2 + 4}>
+        {r.train}
+      </text>,
+    );
   for (const r of m.runs) {
-    const top = y(r.track) + (rowH - block) / 2;
+    const y0 = y(r.track);
     const sx = x(r.schedArr);
     const end = r.actDep ?? m.now;
     const marks: ReactNode[] = [];
     // The dashed timetable block shows only where it differs from the actual one (it would outline it otherwise).
     const inTime = r.actArr === r.schedArr;
     const planX = inTime && r.actDep === null && m.now < r.schedDep ? x(m.now) : sx;
-    if (!inTime || r.actDep !== r.schedDep) marks.push(<rect key="s" className="g-sched" x={planX} y={top} width={Math.max(2, x(r.schedDep) - planX)} height={block} rx={2} />);
+    if (!inTime || r.actDep !== r.schedDep) marks.push(<rect key="s" className="g-sched" x={planX} y={y0} width={Math.max(2, x(r.schedDep) - planX)} height={BLOCK} rx={2} />);
     const leaves = departure(r, m.now);
-    if (leaves > r.schedDep) marks.push(<rect key="d" className="g-late" x={x(r.schedDep)} y={top + block + 3} width={x(leaves) - x(r.schedDep)} height={4} />);
+    if (leaves > r.schedDep) marks.push(<rect key="d" className="g-late" x={x(r.schedDep)} y={y0 + BLOCK + 1} width={x(leaves) - x(r.schedDep)} height={3} />);
     if (r.actArr !== null) {
       const ax = x(r.actArr);
-      marks.push(<rect key="a" className="g-run" data-track={r.track} x={ax} y={top} width={Math.max(2, x(end) - ax)} height={block} rx={2} />);
-      if (r.actArr > r.schedArr) marks.push(<rect key="l" className="g-late" x={sx} y={top + block + 3} width={ax - sx} height={4} />);
+      marks.push(<rect key="a" className="g-run" data-track={r.track} x={ax} y={y0} width={Math.max(2, x(end) - ax)} height={BLOCK} rx={2} />);
+      if (r.actArr > r.schedArr) marks.push(<rect key="l" className="g-late" x={sx} y={y0 + BLOCK + 1} width={ax - sx} height={3} />);
       const lx = Math.max(ax, 0);
-      if (Math.min(x(end), w) - lx > LABEL_MIN_W) {
-        ids.push(
-          <text key={r.key} className="g-id" x={lx + 5} y={top + block / 2 + 4}>
-            {r.train}
-          </text>,
-        );
-      } else if (r.actDep === null && Math.min(x(r.schedDep), w) - x(m.now) > LABEL_MIN_W) {
-        ids.push(
-          <text key={r.key} className="g-id-sched" x={x(m.now) + 5} y={top + block / 2 + 4}>
-            {r.train}
-          </text>,
-        );
-      }
-    } else if (Math.min(x(r.schedDep), w) - Math.max(sx, 0) > LABEL_MIN_W) {
-      ids.push(
-        <text key={r.key} className="g-id-sched" x={Math.max(sx, 0) + 5} y={top + block / 2 + 4}>
-          {r.train}
-        </text>,
-      );
-    }
+      if (Math.min(x(end), w) - lx > LABEL_MIN_W) id(r, lx, 'g-id');
+      else if (r.actDep === null && Math.min(x(r.schedDep), w) - x(m.now) > LABEL_MIN_W) id(r, x(m.now), 'g-id-sched');
+    } else if (Math.min(x(r.schedDep), w) - Math.max(sx, 0) > LABEL_MIN_W) id(r, Math.max(sx, 0), 'g-id-sched');
     out.push(
       <g key={r.key}>
         <title>{hover(r)}</title>
@@ -137,56 +160,101 @@ function Graph({ m, w, h, left, right, range, incidentLabel }: { m: ChartModel; 
       </g>,
     );
   }
+  out.push(<g key="ids">{ids}</g>);
 
-  const nx = x(m.now);
-  const nowLabel = formatHm(m.now, lang);
-  const incidents = m.incidents.map((i) => ({ i, label: incidentLabel(i) }));
-  const places = placeLabels({
+  // Departures as dots, and between two of them the time that passed: a gap is read where it is.
+  const dotY = DEPARTURES_Y + BAND.departures / 2;
+  const left1 = m.runs.filter((r) => r.actDep !== null && r.actDep >= m.from);
+  const next = m.runs.filter((r) => r.actDep === null && departure(r, m.now) <= m.to);
+  const headways = placeLabels({
     left,
     right,
-    now: { x: nx, w: nowLabel.length * CHAR_W_NORMAL },
-    incidents: incidents.map(({ i, label }) => ({ x: x(i.at), w: label.length * CHAR_W_NORMAL })),
-    headways: m.headways.map((hw) => ({ x: x(hw.at), w: formatDuration(hw.s).length * CHAR_W })),
+    taken: [...left1, ...next].map((r) => ({ x: x(departure(r, m.now)), w: 12 })),
+    labels: m.headways.map((hw) => ({ x: x(hw.at), w: formatDuration(hw.s).length * CHAR_W })),
   });
   m.headways.forEach((hw, n) => {
-    if (!places.headways[n]) return;
+    if (!headways[n]) return;
     out.push(
-      <text key={`h${hw.at}`} className="g-head" x={x(hw.at)} y={TOP_H - 7} textAnchor="middle">
+      <text key={`h${hw.at}`} className="g-head" x={x(hw.at)} y={dotY + 4} textAnchor="middle">
         {formatDuration(hw.s)}
       </text>,
     );
   });
-  incidents.forEach(({ i, label }, n) => {
-    const ix = x(i.at);
-    const from = places.incidents[n] ?? null;
-    out.push(<line key={`n${i.id}`} className="g-inc" x1={ix} x2={ix} y1={TOP_H - 4} y2={base} />);
-    if (from === null) return;
+  for (const r of left1) out.push(<circle key={`d${r.key}`} className="g-dot" data-track={r.track} cx={x(r.actDep!)} cy={dotY} r={4.5} />);
+  for (const r of next) out.push(<circle key={`p${r.key}`} className="g-dot-sched" cx={x(departure(r, m.now))} cy={dotY} r={4} />);
+
+  const incY = INCIDENTS_Y + BAND.incidents / 2;
+  let free = -Infinity;
+  for (const i of m.incidents) {
+    const [a, b] = [Math.max(x(i.at), 0), x(i.to ?? m.now)];
+    const label = incidentLabel(i);
+    const width = label.length * CHAR_W_TEXT;
+    const after = b + 8 + width <= right;
+    const from = after ? b + 8 : a - 10 - width;
     out.push(
-      <text key={`nl${i.id}`} className="g-inc-lbl" x={from < ix ? ix - 4 : from} y={TOP_H - 7} textAnchor={from < ix ? 'end' : 'start'}>
+      <g key={`i${i.id}`} className="g-inc" data-active={i.to === null}>
+        <line x1={a} x2={b} y1={incY} y2={incY} />
+        <path d={`M${a} ${incY - 5.5}l5.5 5.5l-5.5 5.5l-5.5 -5.5Z`} />
+        {i.to === null ? null : <circle cx={b} cy={incY} r={3.5} />}
+      </g>,
+    );
+    if (from < Math.max(left, free) || from + width > right) continue;
+    out.push(
+      <text key={`il${i.id}`} className="g-inc-lbl" x={from} y={incY + 4}>
         {label}
       </text>,
     );
-  });
-  // Over the incident lines, so an onset never crosses out a train id.
-  out.push(<g key="ids">{ids}</g>);
-  out.push(<line key="now" className="g-now" x1={nx} x2={nx} y1={TOP_H - 8} y2={base} />);
+    free = from + width + 8;
+  }
+
+  const nx = x(m.now);
+  out.push(<line key="now" className="g-now" x1={nx} x2={nx} y1={2} y2={BASE} />);
   out.push(
-    <text key="nowl" className="g-now-lbl" x={nx + 4} y={TOP_H - 7}>
-      {nowLabel}
+    <text key="nowl" className="g-now-lbl" x={nx + 5} y={12}>
+      {formatHm(m.now, lang)}
     </text>,
   );
   return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" focusable="false">
+    <svg width={w} height={HEIGHT} viewBox={`0 0 ${w} ${HEIGHT}`} aria-hidden="true" focusable="false">
       {out}
     </svg>
   );
 }
 
-/** The same rows as text (DESIGN "Track-occupancy graph": a visually hidden table). */
+const countAt = (m: ChartModel, t: number): PeopleSample | undefined => m.people.findLast((p) => p.t <= t);
+const trainAt = (m: ChartModel, track: Track, t: number): Run | undefined =>
+  m.runs.find((r) => r.track === track && r.actArr !== null && r.actArr <= t && departure(r, m.now) >= t);
+
+/** What stood at the platform under the pointer. The same figures are in the tables for assistive tech. */
+function Readout({ m, w, at }: { m: ChartModel; w: number; at: number }) {
+  const { t, lang } = useI18n();
+  const x = ((at - m.from) / (m.to - m.from)) * w;
+  const people = countAt(m, at);
+  return (
+    <div className="chart-readout" aria-hidden="true" style={{ left: x }} data-side={x > w / 2 ? 'left' : 'right'}>
+      <div>
+        <b className="num">{formatHm(at, lang)}</b>
+        {TRACKS.map((track) => (
+          <p key={track}>
+            <TrackName track={track} />
+            <span className="num">{trainAt(m, track, at)?.train ?? EMPTY}</span>
+            <span className="num">{people ? t('chart.people.n', { n: people.n[track - 1]! }) : EMPTY}</span>
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The same rows as text (DESIGN "Track-occupancy graph": a visually hidden table), and the people every five minutes. */
 function RowsTable({ m }: { m: ChartModel }) {
   const { t, lang } = useI18n();
   const at = (s: number | null) => (s === null ? EMPTY : formatHm(s, lang, true));
+  const step = 5 * 60;
+  const times = [];
+  for (let g = Math.ceil(m.people[0]!.t / step) * step; g < m.now; g += step) times.push(g);
   return (
+    <>
     <table>
       <caption>{t('chart.table.caption')}</caption>
       <thead>
@@ -212,12 +280,32 @@ function RowsTable({ m }: { m: ChartModel }) {
         ))}
       </tbody>
     </table>
+    <table>
+      <caption>{t('chart.people')}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{t('chart.col.time')}</th>
+          {TRACKS.map((track) => (
+            <th key={track} scope="col">{t('track.label', { track })}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {[...times, m.now].map((g) => (
+          <tr key={g}>
+            <th scope="row">{formatHm(g, lang)}</th>
+            {countAt(m, g)!.n.map((n, track) => <td key={track}>{n}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    </>
   );
 }
 
 /**
- * Track-occupancy chart (DESIGN direction B signature): Jalur 1 / Jalur 2 against sim time, actual blocks over dashed
- * timetable blocks, lateness bars, headways, incident onsets and a now line. Same data rules as the viewer's strip.
+ * Track-occupancy chart (DESIGN direction B signature): one time axis for the trains at Jalur 1 and Jalur 2, the people
+ * on the platform, the departures and the incidents. Same data rules as the viewer's strip.
  */
 export function OccupancyChart({ span }: { span: Span }) {
   const { t, lang } = useI18n();
@@ -228,10 +316,14 @@ export function OccupancyChart({ span }: { span: Span }) {
   const [range, setRange] = useState(storedRange);
   const id = useId();
   const scroller = useRef<HTMLDivElement>(null);
-  const { w: visible, h } = useSize(scroller);
+  const visible = useWidth(scroller);
   const [left, setLeft] = useState(0);
+  /** Where the pointer is, as a share of the plot: the chart moves on under it. */
+  const [pointer, setPointer] = useState<number | null>(null);
   const w = Math.max(visible, minWidth(range));
   const m = snapshot ? chartModel(buffer, snapshot, range) : null;
+  const top = m ? scaleTop(Math.max(...m.people.map((p) => p.n[0] + p.n[1]))) : 0;
+  const at = m && pointer !== null ? m.from + pointer * (m.to - m.from) : null;
 
   // Now sits at a fixed place in the window, so one scroll per width and range keeps it in view.
   useEffect(() => {
@@ -254,6 +346,10 @@ export function OccupancyChart({ span }: { span: Span }) {
   };
   const incidentLabel = (i: ChartIncident) =>
     i.facility ? name(i.facility) : i.train ? t('chart.incident.train', { train: i.train }) : t('nav.incidents');
+  const follow = (e: PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setPointer(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)));
+  };
 
   return (
     <section className="panel occupancy" data-area="occupancy" data-span={span} aria-labelledby={`${id}-title`}>
@@ -272,10 +368,6 @@ export function OccupancyChart({ span }: { span: Span }) {
             <i className="lg-late" aria-hidden="true" />
             {t('chart.legend.late')}
           </li>
-          <li>
-            <i className="lg-inc" aria-hidden="true" />
-            {t('chart.legend.incident')}
-          </li>
         </ul>
         <PillRadioGroup
           labelKey="chart.range"
@@ -285,25 +377,35 @@ export function OccupancyChart({ span }: { span: Span }) {
         />
       </div>
       <div className="chart-body">
-        <div className="chart-rows">
+        <div className="chart-rows" style={{ gridTemplateRows: ROWS }}>
           {TRACKS.map((track) => {
             const p = snapshot?.platforms.find((x) => x.track === track);
             return (
-              <div key={track} className="chart-row">
+              <div key={track} className="chart-row" style={{ gridRow: track + 1 }}>
                 <TrackName track={track} />
                 {p ? <StatusBadge tone={CROWD_TONE[p.crowd_level]} icon={CROWD_ICON[p.crowd_level]} label={t(`crowd.${p.crowd_level}`)} /> : null}
               </div>
             );
           })}
+          <div className="chart-row chart-people" style={{ gridRow: 5 }}>
+            <span>{t('chart.people')}</span>
+            {m ? (
+              <span className="chart-scale num" aria-hidden="true">
+                <span>{top}</span>
+                <span>{top / 2}</span>
+                <span>0</span>
+              </span>
+            ) : null}
+          </div>
+          <div className="chart-row" style={{ gridRow: 6 }}>{t('chart.departures')}</div>
+          <div className="chart-row" style={{ gridRow: 7 }}>{t('nav.incidents')}</div>
         </div>
         <div className="chart-scroll" ref={scroller} onScroll={(e) => setLeft(e.currentTarget.scrollLeft)} {...(w > visible && visible > 0 ? { tabIndex: 0, role: 'group', 'aria-label': t('chart.scroll') } : {})}>
-          <div
-            className="chart-plot"
-            style={{ width: w }}
-            role="img"
-            aria-label={reason ?? (m ? t('chart.label', { from: formatHm(m.from, lang), to: formatHm(m.to, lang), n: m.runs.length }) : undefined)}
-          >
-            {m && visible > 0 && h > 0 ? <Graph m={m} w={w} h={h} left={left} right={left + visible} range={range} incidentLabel={incidentLabel} /> : null}
+          <div className="chart-plot" style={{ width: w, height: HEIGHT }} onPointerMove={follow} onPointerDown={follow} onPointerLeave={() => setPointer(null)}>
+            <div role="img" aria-label={reason ?? (m ? t('chart.label', { from: formatHm(m.from, lang), to: formatHm(m.to, lang), n: m.runs.length }) : undefined)}>
+              {m && visible > 0 ? <Graph m={m} w={w} left={left} right={left + visible} top={top} incidentLabel={incidentLabel} /> : null}
+            </div>
+            {m && at !== null && at <= m.now && at >= m.since ? <Readout m={m} w={w} at={at} /> : null}
           </div>
         </div>
         {reason ? <p className="chart-empty">{reason}</p> : null}
@@ -313,7 +415,7 @@ export function OccupancyChart({ span }: { span: Span }) {
           </div>
         ) : null}
       </div>
-      <p className="chart-note">{t('chart.note', { n: DWELL_S / 60 })}</p>
+      <p className="chart-note">{t('chart.note', { n: DWELL_S / 60, cap: PLATFORM_CAPACITY })}</p>
     </section>
   );
 }

@@ -5,6 +5,10 @@ import type { StationStore } from '../state/store';
 
 /** Dwell between arrival and departure: `assumption`, simulator `internal/config/assumptions.json` `dwell_s`. */
 export const DWELL_S = 420;
+/** People one platform side holds at 100 %: `assumption`, simulator `assumptions.json` `platform_capacity`. */
+export const PLATFORM_CAPACITY = 100;
+/** One count per 15 s of sim time, at any speed: a train empties a platform in about 90 s. */
+const SAMPLE_S = 15;
 /** Chart widths in minutes; the last ten lie ahead of now. */
 export const RANGES = [30, 45, 120] as const;
 export type RangeMin = (typeof RANGES)[number];
@@ -33,13 +37,22 @@ export interface Run {
 export interface ChartIncident {
   id: string;
   at: number;
+  /** When the stream no longer listed it; null while it is active. */
+  to: number | null;
   type: IncidentType;
   facility?: FacilityId;
   train?: string;
 }
 
+/** People on each platform side, those who just got off included. */
+export interface PeopleSample {
+  t: number;
+  n: [number, number];
+}
+
 export interface OccupancyBuffer {
   runs: Map<string, Run>;
+  people: PeopleSample[];
   incidents: Map<string, ChartIncident>;
   /** Start of what the stream has told us: the first run known, or the first message. */
   since: number | null;
@@ -49,7 +62,7 @@ export interface OccupancyBuffer {
 }
 
 export function createOccupancyBuffer(): OccupancyBuffer {
-  return { runs: new Map(), incidents: new Map(), since: null, last: null, prev: null };
+  return { runs: new Map(), people: [], incidents: new Map(), since: null, last: null, prev: null };
 }
 
 function run(buf: OccupancyBuffer, train: string, track: Track, scheduled: string, now: number): Run {
@@ -66,6 +79,11 @@ function run(buf: OccupancyBuffer, train: string, track: Track, scheduled: strin
 /** When it left, or when it is expected to: the timetable plus its known delay, never in the past. */
 export function departure(r: Run, now: number): number {
   return r.actDep ?? Math.max(r.schedDep + r.delay, now);
+}
+
+export function peopleOn(s: Snapshot): [number, number] {
+  const on = (track: Track) => Math.round((s.platforms.find((p) => p.track === track)?.occupancy ?? 0) * PLATFORM_CAPACITY);
+  return [on(1), on(2)];
 }
 
 /** The snapshot's time on the buffer's time line. */
@@ -96,11 +114,15 @@ export function recordRuns(buf: OccupancyBuffer, s: Snapshot): void {
       r.actArr = r.watched ? now : Math.min(now, r.schedDep + t.delay_s - DWELL_S);
     }
   }
+  const last = buf.people.at(-1);
+  if (!last || now - last.t >= SAMPLE_S) buf.people.push({ t: now, n: peopleOn(s) });
+  for (const i of buf.incidents.values()) if (i.to === null && !s.incidents.some((x) => x.id === i.id)) i.to = now;
   for (const i of s.incidents) {
     if (buf.incidents.has(i.id)) continue;
     buf.incidents.set(i.id, {
       id: i.id,
       at: near(i.started_at, now),
+      to: null,
       type: i.type,
       ...(i.facility_id ? { facility: i.facility_id } : {}),
       ...(i.train_id ? { train: i.train_id } : {}),
@@ -108,7 +130,8 @@ export function recordRuns(buf: OccupancyBuffer, s: Snapshot): void {
   }
   const keepFrom = now - HISTORY_S - DWELL_S;
   for (const [k, r] of buf.runs) if (departure(r, now) < keepFrom) buf.runs.delete(k);
-  for (const [k, i] of buf.incidents) if (i.at < keepFrom) buf.incidents.delete(k);
+  for (const [k, i] of buf.incidents) if ((i.to ?? now) < keepFrom) buf.incidents.delete(k);
+  while (buf.people.length > 0 && buf.people[0]!.t < keepFrom) buf.people.shift();
 }
 
 export interface ChartModel {
@@ -120,6 +143,8 @@ export interface ChartModel {
   /** Between consecutive departures (both tracks): the midpoint and the gap in seconds. */
   headways: { at: number; s: number }[];
   incidents: ChartIncident[];
+  /** Counts in the window, ending with the one of now. */
+  people: PeopleSample[];
 }
 
 export function chartModel(buf: OccupancyBuffer, s: Snapshot, range: RangeMin): ChartModel {
@@ -131,8 +156,9 @@ export function chartModel(buf: OccupancyBuffer, s: Snapshot, range: RangeMin): 
     .sort((a, b) => a.schedDep - b.schedDep);
   const deps = runs.map((r) => departure(r, now)).filter((t) => t >= from && t <= to).sort((a, b) => a - b);
   const headways = deps.slice(1).map((t, i) => ({ at: (t + deps[i]!) / 2, s: t - deps[i]! }));
-  const incidents = [...buf.incidents.values()].filter((i) => i.at >= from && i.at <= to);
-  return { from, to, now, since: buf.since ?? now, runs, headways, incidents };
+  const incidents = [...buf.incidents.values()].filter((i) => (i.to ?? now) >= from && i.at <= to);
+  const people = [...buf.people.filter((p) => p.t >= from && p.t < now), { t: now, n: peopleOn(s) }];
+  return { from, to, now, since: buf.since ?? now, runs, headways, incidents, people };
 }
 
 export interface LabelBox {
@@ -141,25 +167,21 @@ export interface LabelBox {
 }
 
 /**
- * Who gets the top band of the chart, in plot pixels: the now label, then incident labels (left of their line, or
- * right of it at the edge; null = no room, the line stays), then the headway figures that still fit between them.
- * `left`–`right`: the part of the plot in view, so a scrolled plot never cuts a label at its edge.
+ * Which centred labels fit, in plot pixels: whole inside the part of the plot in view (`left`–`right`), clear of what is
+ * `taken` and of each other, first come first served.
  */
-export function placeLabels(o: { left: number; right: number; now: LabelBox; incidents: LabelBox[]; headways: LabelBox[] }): {
-  incidents: (number | null)[];
-  headways: boolean[];
-} {
-  const taken: [number, number][] = [[o.now.x + 4, o.now.x + 4 + o.now.w]];
-  const take = (from: number, w: number): boolean => {
-    if (from < o.left || from + w > o.right || taken.some(([a, b]) => from < b + 4 && a < from + w + 4)) return false;
-    taken.push([from, from + w]);
+export function placeLabels(o: { left: number; right: number; taken: LabelBox[]; labels: LabelBox[] }): boolean[] {
+  const taken = o.taken.map((b): [number, number] => [b.x - b.w / 2, b.x + b.w / 2]);
+  return o.labels.map(({ x, w }) => {
+    const [from, to] = [x - w / 2, x + w / 2];
+    if (from < o.left || to > o.right || taken.some(([a, b]) => from < b + 3 && a < to + 3)) return false;
+    taken.push([from, to]);
     return true;
-  };
-  return {
-    incidents: o.incidents.map((i) => [i.x - 4 - i.w, i.x + 4].find((from) => take(from, i.w)) ?? null),
-    headways: o.headways.map((hw) => take(hw.x - hw.w / 2, hw.w)),
-  };
+  });
 }
+
+/** The top of a scale for a count: 50, 100, 150 or 200 people. */
+export const scaleTop = (max: number): number => Math.max(50, Math.ceil(max / 50) * 50);
 
 const buffers = new WeakMap<StationStore, OccupancyBuffer>();
 
