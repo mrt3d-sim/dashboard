@@ -247,7 +247,7 @@ describe('App shell', () => {
       go(hash);
       expect(areas()).toEqual(want);
       expect(within(rail).getByRole('link', { current: 'page' })).toHaveAttribute('href', hash);
-      expect(document.title).toMatch(new RegExp(`· ${id['app.title']}$`));
+      expect(document.title).toBe(`${id[`nav.${hash.slice(1)}` as keyof typeof id]} · Dasbor · MRT3D Sim`);
       expect(screen.getByText(id['disclaimer.id'])).toBeTruthy();
     }
     go('#unknown');

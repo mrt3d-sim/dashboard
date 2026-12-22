@@ -82,7 +82,7 @@ test('header fits at 1280x800 in ID', async ({ page }) => {
     page.getByRole('button', { name: /^Stasiun:/ }),
   ];
   // Decision 132: the mark only, no product label.
-  await expect(page.getByRole('banner').getByText('Simulasi Stasiun 3D')).toHaveCount(0);
+  await expect(page.getByRole('banner').getByText('Dasbor')).toHaveCount(0);
   for (const t of targets) await expect(t).toBeInViewport({ ratio: 1 });
 });
 
