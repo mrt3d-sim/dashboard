@@ -104,7 +104,7 @@ via `@fontsource-variable/archivo`), Lucide icons (ISC).
 
 Phase 1 complete and accepted live against the real `api` and simulator
 ([acceptance record](docs/acceptance/2026-11-21-m1.4.md)). Since then: light and dark theme,
-navigation rail (bottom bar on a phone), KPI cards, track-occupancy chart, alerts that open the row of
+navigation rail (bottom bar on a phone), key figures, one chart of trains, people, departures and incidents on the same time axis, the timetable as departures per hour, a guided tour on the first visit (again from Help), alerts that open the row of
 their cause, sortable platform / train / facility tables, all-stations view, a station menu in the
 header that lists the 13 North–South stations, sign-in for the live controls, an account menu, and
 "Putar rekaman" / "Play a recording" for everybody. Only Bundaran HI is simulated and can be opened.
