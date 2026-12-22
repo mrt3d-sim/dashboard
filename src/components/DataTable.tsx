@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { useRowTarget } from '../nav/views';
 
@@ -9,6 +9,49 @@ export interface Column<R> {
   /** Left out where an order means nothing. */
   sort?: (row: R) => string | number;
   cell: (row: R) => ReactNode;
+}
+
+/** Scrolls to the row the URL hash names and focuses it, once per link. */
+export function useTargetRow(body: RefObject<HTMLElement | null>): string | null {
+  const target = useRowTarget();
+  useEffect(() => {
+    const row = target ? body.current?.querySelector<HTMLElement>('[aria-current]') : null;
+    row?.scrollIntoView({ block: 'center' });
+    row?.focus({ preventScroll: true });
+  }, [body, target]);
+  return target;
+}
+
+/** A row, marked when it is the one the hash names, then with its `action` in a line of its own below it. */
+export function DataRow<R>({ row, id, columns, current, action }: {
+  row: R;
+  id: string;
+  columns: readonly Column<R>[];
+  current: boolean;
+  action?: ((row: R) => ReactNode) | undefined;
+}) {
+  return (
+    <>
+      <tr id={id} tabIndex={current ? -1 : undefined} aria-current={current || undefined}>
+        {columns.map((c, i) =>
+          i === 0 ? (
+            <th key={c.label} scope="row">
+              {c.cell(row)}
+            </th>
+          ) : (
+            <td key={c.label} className={c.num ? 'num' : undefined}>
+              {c.cell(row)}
+            </td>
+          ),
+        )}
+      </tr>
+      {current && action ? (
+        <tr className="row-action">
+          <td colSpan={columns.length}>{action(row)}</td>
+        </tr>
+      ) : null}
+    </>
+  );
 }
 
 /**
@@ -23,15 +66,9 @@ export function DataTable<R>({ caption, columns, rows, rowId, action }: {
   action?: (row: R) => ReactNode;
 }) {
   const { t } = useI18n();
-  const target = useRowTarget();
   const body = useRef<HTMLTableSectionElement>(null);
+  const target = useTargetRow(body);
   const [order, setOrder] = useState<{ by: number; dir: 1 | -1 } | null>(null);
-
-  useEffect(() => {
-    const row = target ? body.current?.querySelector<HTMLElement>('[aria-current]') : null;
-    row?.scrollIntoView({ block: 'center' });
-    row?.focus({ preventScroll: true });
-  }, [target]);
 
   const value = order ? columns[order.by]?.sort : undefined;
   const sorted = value
@@ -67,29 +104,7 @@ export function DataTable<R>({ caption, columns, rows, rowId, action }: {
       <tbody ref={body}>
         {sorted.map((r) => {
           const id = rowId(r);
-          const current = id === target;
-          return (
-            <Fragment key={id}>
-              <tr id={id} tabIndex={current ? -1 : undefined} aria-current={current || undefined}>
-                {columns.map((c, i) =>
-                  i === 0 ? (
-                    <th key={c.label} scope="row">
-                      {c.cell(r)}
-                    </th>
-                  ) : (
-                    <td key={c.label} className={c.num ? 'num' : undefined}>
-                      {c.cell(r)}
-                    </td>
-                  ),
-                )}
-              </tr>
-              {current && action ? (
-                <tr className="row-action">
-                  <td colSpan={columns.length}>{action(r)}</td>
-                </tr>
-              ) : null}
-            </Fragment>
-          );
+          return <DataRow key={id} row={r} id={id} columns={columns} current={id === target} action={action} />;
         })}
       </tbody>
     </table>
