@@ -5,30 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Simulasi Stasiun 3D</title>
-    <script>
-      // Before any CSS: language and theme on <html>, so the first paint is already right (NFR-09, decision 103).
-      // Decision 144: `?theme=&lang=` from another app win, are stored, and leave the address bar; other parameters stay.
-      (function () {
-        var d = document.documentElement;
-        var q = new URLSearchParams(location.search);
-        var t = q.get('theme');
-        var l = q.get('lang');
-        try {
-          if (t === 'light' || t === 'dark' || t === 'system') localStorage.setItem('theme', t);
-          else t = localStorage.getItem('theme');
-          if (l === 'id' || l === 'en') localStorage.setItem('lang', l);
-          else l = localStorage.getItem('lang');
-        } catch (e) {}
-        if (l === 'id' || l === 'en') d.lang = l;
-        if (t === 'light' || t === 'dark') d.dataset.theme = t;
-        if (q.has('theme') || q.has('lang')) {
-          q.delete('theme');
-          q.delete('lang');
-          var rest = q.toString();
-          history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
-        }
-      })();
-    </script>
+    <script src="/head.js"></script>
   </head>
   <body>
     <div id="root"></div>
