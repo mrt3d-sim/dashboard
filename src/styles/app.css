@@ -2838,6 +2838,10 @@ html[data-tour='6'] .rail {
     display: none;
   }
 
+  .mode-chip {
+    padding-inline: var(--space-2);
+  }
+
   /* "Rekaman jam sibuk" takes two lines where the header has no room for one. */
   .mode-label {
     line-height: 16px;
