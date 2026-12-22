@@ -68,6 +68,14 @@ for (const name of ['iPhone 15', 'Pixel 7']) {
         }, labels);
       expect(await scroller.evaluate((sc) => sc.scrollWidth > sc.clientWidth)).toBe(true);
       await expect.poll(() => cut('.g-head, .g-axis, .g-now-lbl, .g-inc-lbl')).toEqual([]);
+      const onNow = () =>
+        scroller.evaluate((sc) => {
+          const now = sc.querySelector('.g-now')!.getBoundingClientRect().left;
+          return Array.from(sc.querySelectorAll('.g-head, .g-inc-lbl'))
+            .filter((t) => t.getBoundingClientRect().left < now && t.getBoundingClientRect().right > now)
+            .map((t) => t.textContent);
+        });
+      await expect.poll(onNow).toEqual([]);
       // Scrolled back in time the now label may run off the right; headways and times never get cut.
       await scroller.evaluate((sc) => sc.scrollBy(-97, 0));
       await expect.poll(() => cut('.g-head, .g-axis, .g-inc-lbl')).toEqual([]);

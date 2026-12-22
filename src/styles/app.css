@@ -866,7 +866,7 @@ input {
   gap: 2px;
   color: var(--text-muted);
   font-size: var(--text-xs);
-  line-height: 16px;
+  line-height: 13px;
   font-weight: 500;
   font-stretch: 82%;
   font-variation-settings: 'wdth' var(--wdth-condensed);

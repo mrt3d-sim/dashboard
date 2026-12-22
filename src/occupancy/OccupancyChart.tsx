@@ -164,12 +164,13 @@ function Graph({ m, w, left, right, top, incidentLabel }: { m: ChartModel; w: nu
 
   // Departures as dots, and between two of them the time that passed: a gap is read where it is.
   const dotY = DEPARTURES_Y + BAND.departures / 2;
+  const nx = x(m.now);
   const left1 = m.runs.filter((r) => r.actDep !== null && r.actDep >= m.from);
   const next = m.runs.filter((r) => r.actDep === null && departure(r, m.now) <= m.to);
   const headways = placeLabels({
     left,
     right,
-    taken: [...left1, ...next].map((r) => ({ x: x(departure(r, m.now)), w: 12 })),
+    taken: [{ x: nx, w: 2 }, ...[...left1, ...next].map((r) => ({ x: x(departure(r, m.now)), w: 12 }))],
     labels: m.headways.map((hw) => ({ x: x(hw.at), w: formatDuration(hw.s).length * CHAR_W })),
   });
   m.headways.forEach((hw, n) => {
@@ -189,7 +190,8 @@ function Graph({ m, w, left, right, top, incidentLabel }: { m: ChartModel; w: nu
     const [a, b] = [Math.max(x(i.at), 0), x(i.to ?? m.now)];
     const label = incidentLabel(i);
     const width = label.length * CHAR_W_TEXT;
-    const after = b + 8 + width <= right;
+    // Behind the end of the line, unless the edge or the line of now is in the way.
+    const after = b + 8 + width <= right && (nx <= b || nx > b + 8 + width);
     const from = after ? b + 8 : a - 10 - width;
     out.push(
       <g key={`i${i.id}`} className="g-inc" data-active={i.to === null}>
@@ -207,7 +209,6 @@ function Graph({ m, w, left, right, top, incidentLabel }: { m: ChartModel; w: nu
     free = from + width + 8;
   }
 
-  const nx = x(m.now);
   out.push(<line key="now" className="g-now" x1={nx} x2={nx} y1={2} y2={BASE} />);
   out.push(
     <text key="nowl" className="g-now-lbl" x={nx + 5} y={12}>
