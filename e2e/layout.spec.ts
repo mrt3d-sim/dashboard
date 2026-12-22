@@ -81,7 +81,7 @@ test('an alert opens the row of its cause and offers the 3D view; bell and Insid
   const alerts = page.locator('[data-area=alerts]');
   const in3D = page.getByRole('link', { name: 'Lihat di 3D: Eskalator 2, peron (tab 3D)' });
   await expect(in3D).toHaveAttribute('target', 'mrt3d-viewer');
-  await expect(in3D).toHaveAttribute('href', /\/\?focus=ESC-P2&theme=system&lang=id$/);
+  await expect(in3D).toHaveAttribute('href', /\/\?focus=ESC-P2&replay=off&theme=system&lang=id$/);
   await alerts.getByRole('link', { name: 'Eskalator 2, peron tidak beroperasi', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Fasilitas' })).toBeVisible();
   const row = page.getByRole('row', { name: /Eskalator 2 Peron Tidak beroperasi/ });

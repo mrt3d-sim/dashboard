@@ -4,9 +4,7 @@ import { createStationStore, type StationStore } from '../state/store';
 import type { DataSource } from './dataSource';
 import { parseStreamMessage } from './streamMessage';
 
-/** Playback that falls further behind than this (hidden tab, sleep) resumes from where it is. */
-const MAX_LAG_MS = 2000;
-/** Messages applied by one timer at most, so that a very high rate cannot freeze the page. */
+/** Messages applied by one timer at most, so that a very high rate or a tab that was hidden cannot freeze the page. */
 const MAX_BATCH = 200;
 /** How long before the incident its preset starts. */
 const LEAD_S = 10;
@@ -43,8 +41,8 @@ export function incidentPreset(messages: readonly StreamMessage[]): Preset | nul
   return at === undefined ? null : { facility: incident.facility_id, at };
 }
 
-function gapMs(prev: StreamMessage, next: StreamMessage | undefined, rate: number): number {
-  const ms = (next ? Date.parse(next.emitted_at) - Date.parse(prev.emitted_at) : 1000) / rate;
+function gapMs(prev: StreamMessage, next: StreamMessage | undefined): number {
+  const ms = next ? Date.parse(next.emitted_at) - Date.parse(prev.emitted_at) : 1000;
   return Number.isFinite(ms) && ms > 0 ? ms : 0;
 }
 
@@ -59,6 +57,8 @@ export interface Player extends DataSource {
   /** First and last time in the recording. */
   range: { from: string; to: string };
   preset: Preset | null;
+  /** Unix seconds at which the first message would have played, had the playback come to its position at 1x (`?replay=`). */
+  t0(): number;
   getState(): PlayerState;
   subscribe(fn: () => void): () => void;
   pause(): void;
@@ -67,7 +67,8 @@ export interface Player extends DataSource {
   jump(time: string): void;
 }
 
-export function createPlayer(messages: readonly StreamMessage[], initialRate = 1): Player {
+/** `t0`: see `Player`; the recording starts there with its history, by default at the first message. */
+export function createPlayer(messages: readonly StreamMessage[], initialRate = 1, t0 = Date.now() / 1000): Player {
   const store = createStationStore();
   store.setConnection('mock');
   const listeners = new Set<() => void>();
@@ -75,36 +76,41 @@ export function createPlayer(messages: readonly StreamMessage[], initialRate = 1
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
   let next = 0;
-  // A schedule, not a chain of delays: timers that fire late on a busy page would slow the replay down.
-  let due = 0;
+
+  /** When each message plays, in ms from the first; the last entry is the length of one round. */
+  const at = [0];
+  messages.forEach((m, i) => at.push(at[i]! + gapMs(m, messages[i + 1])));
+  const length = at.at(-1)!;
+
+  // The position follows the wall clock, not a chain of timers: two tabs with one t0 stay together, also after one was hidden.
+  let since = Date.now();
+  const elapsed = (since - Math.round(t0 * 1000)) % length;
+  let base = elapsed < 0 ? elapsed + length : elapsed;
+  const position = (): number => (state.paused ? base : base + (Date.now() - since) * state.rate);
 
   const schedule = (): void => {
     clearTimeout(timer);
-    if (running && !state.paused) timer = setTimeout(step, Math.max(0, due - performance.now()));
+    if (running && !state.paused) timer = setTimeout(step, Math.max(0, (at[next]! - position()) / state.rate));
   };
 
-  function apply(): void {
-    const msg = messages[next]!;
-    store.receive(msg);
-    due += gapMs(msg, messages[next + 1], state.rate);
-    next = (next + 1) % messages.length;
-  }
-
-  function step(): void {
-    const now = performance.now();
-    if (now - due > MAX_LAG_MS) due = now;
-    let applied = 0;
-    do {
-      apply();
-      applied += 1;
-    } while (due < now && applied < MAX_BATCH);
+  function step(max = MAX_BATCH): void {
+    // Rounds nobody saw are left out.
+    base -= Math.max(0, Math.floor(position() / length) - 1) * length;
+    for (let applied = 0; applied < max && at[next]! <= position(); applied += 1) {
+      store.receive(messages[next]!);
+      next += 1;
+      if (next === messages.length) {
+        next = 0;
+        base -= length;
+      }
+    }
     schedule();
   }
 
-  const set = (change: Partial<PlayerState>): void => {
+  const set = (change: Partial<PlayerState>, from = position()): void => {
+    base = from;
+    since = Date.now();
     state = { ...state, ...change };
-    // The message that was due waits its full gap again: under a second, and at the new rate.
-    due = performance.now() + gapMs(messages.at(next - 1)!, messages[next || messages.length], state.rate);
     schedule();
     for (const fn of [...listeners]) fn();
   };
@@ -113,11 +119,11 @@ export function createPlayer(messages: readonly StreamMessage[], initialRate = 1
     store,
     range: { from: messages[0]!.sim_time, to: messages.at(-1)!.sim_time },
     preset: incidentPreset(messages),
+    t0: () => Math.round((Date.now() - position()) / 1000),
     start() {
       if (running) return;
       running = true;
-      due = performance.now();
-      if (!state.paused) step();
+      if (!state.paused) step(Infinity);
     },
     stop() {
       running = false;
@@ -135,7 +141,7 @@ export function createPlayer(messages: readonly StreamMessage[], initialRate = 1
       const [from, to] = seek(messages, next, time);
       for (next = from; next < to; next += 1) store.receive(messages[next]!);
       next %= messages.length;
-      set({});
+      set({}, at[to - 1]! - (next === 0 ? length : 0));
     },
   };
 }

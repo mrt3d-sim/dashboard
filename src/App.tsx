@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
 import type { ApiClient } from './api/client';
 import { AppContextProvider, useAppContext } from './AppContext';
 import { DisclaimerBar } from './components/DisclaimerBar';
@@ -119,10 +119,11 @@ export function App({ config, store: liveStore, client, auth = null }: {
 }) {
   const stream = useStream(config, liveStore);
   const session = useSession(auth);
-  const { player } = stream;
+  const { player, recording } = stream;
   const store = player?.store ?? liveStore;
   // History the stream does not repeat: recorded from the first message, whatever view or splash is on screen.
-  useEffect(() => {
+  // Before the source starts (an effect of useStream): the recording begins with all that came before its position.
+  useLayoutEffect(() => {
     kpiBufferFor(store);
     occupancyBufferFor(store);
   }, [store]);
@@ -133,12 +134,12 @@ export function App({ config, store: liveStore, client, auth = null }: {
   const value = useMemo(() => ({ config, client, session, tour, ...stream }), [config, client, session, tour, stream]);
   const { t } = useI18n();
   const main = useRef<HTMLElement>(null);
-  const shown = useRef(store);
+  const shown = useRef(recording);
   useEffect(() => {
     // The button that switched between the recording and the live stream is gone: the keyboard goes on in the page.
-    if (shown.current !== store && !config.mockMode) main.current?.focus({ preventScroll: true });
-    shown.current = store;
-  }, [store, config.mockMode]);
+    if (shown.current !== recording) main.current?.focus({ preventScroll: true });
+    shown.current = recording;
+  }, [recording]);
   useEffect(() => {
     // A link to a row scrolls to it instead (DataTable).
     if (!location.hash.includes('/')) document.documentElement.scrollTop = 0;
@@ -151,8 +152,8 @@ export function App({ config, store: liveStore, client, auth = null }: {
 
   return (
     <AppContextProvider value={value}>
-      {/* Each switch starts a fresh page, so nothing of the live station is left in the recording. Mock mode has nothing to leave: an open menu stays open when the recording arrives. */}
-      <StoreProvider key={player && !config.mockMode ? 'recording' : 'live'} store={store}>
+      {/* Each switch starts a fresh page, so nothing of the live station is left in the recording. A tab that starts with the recording has nothing to leave: an open menu stays open when it arrives. */}
+      <StoreProvider key={recording ? 'recording' : 'live'} store={store}>
         <ControlsProvider>
           <ModePopoverProvider>
             <button type="button" className="skip-link" onClick={() => main.current?.focus()}>

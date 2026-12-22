@@ -10,6 +10,8 @@ export interface AppConfig {
   authUrl: string;
   mockMode: boolean;
   mockRate: number;
+  /** `?replay=<unix seconds>`: start in the recording, whose first message would have played then; null: nothing asked for. */
+  replay: number | null;
 }
 
 const DEFAULT_API = 'http://localhost:8080';
@@ -30,6 +32,21 @@ function parseMockRate(search: string): number {
   return Number.isFinite(rate) && rate > 0 ? rate : 1;
 }
 
+function parseReplay(search: string): number | null {
+  const raw = new URLSearchParams(search).get('replay') ?? '';
+  return /^\d{1,12}$/.test(raw) ? Number(raw) : null;
+}
+
+/** What `replay` says: the live stream, or the recording from a moment on. The viewer reads the same parameter. */
+export type Replay = number | 'off';
+
+/** Puts what this tab shows in the address bar, for a reload and for sharing. */
+export function writeReplay(replay: Replay): void {
+  const url = new URL(location.href);
+  url.searchParams.set('replay', String(replay));
+  history.replaceState(history.state, '', url);
+}
+
 export function readConfig(env: Record<string, string | undefined>, search: string): AppConfig {
   const apiBaseUrl = nonEmpty(env['VITE_API_BASE_URL'], DEFAULT_API);
   const mockMode = env['VITE_MOCK_MODE'] === 'true';
@@ -41,6 +58,7 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
     authUrl: mockMode ? '' : (env['VITE_AUTH_URL'] ?? '').trim().replace(/\/+$/, ''),
     mockMode,
     mockRate: parseMockRate(search),
+    replay: parseReplay(search),
   };
 }
 
@@ -49,11 +67,11 @@ export const VIEWER_TAB = 'mrt3d-viewer';
 
 /**
  * A link to another app (viewer, web, auth, admin). Decision 144: it carries the current `theme` and `lang`, which the other app stores and
- * strips. `focus` opens the viewer on one facility or train: `<viewerUrl>/?focus=<id>` (viewer README "Deep link").
+ * strips. Only for the viewer (its README "Deep link"): `focus` opens it on one facility or train, `replay` on what this tab shows.
  */
-export function appUrl(base: string, theme: ThemePref, lang: Lang, focus?: string): string {
+export function appUrl(base: string, theme: ThemePref, lang: Lang, viewer: { focus?: string; replay?: Replay } = {}): string {
   const url = new URL(base, location.href);
-  if (focus !== undefined) url.searchParams.set('focus', focus);
+  for (const [key, value] of Object.entries(viewer)) url.searchParams.set(key, String(value));
   url.searchParams.set('theme', theme);
   url.searchParams.set('lang', lang);
   return url.href;

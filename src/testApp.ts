@@ -23,6 +23,7 @@ export const makeApp = (over: Partial<AppContextValue> = {}): AppContextValue =>
   session: makeSession(),
   tour: { open: false, start: () => {}, close: () => {} },
   player: null,
+  recording: false,
   play: () => Promise.resolve(true),
   live: () => {},
   ...over,

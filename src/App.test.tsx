@@ -19,7 +19,7 @@ import { createStationStore } from './state/store';
 import { makeSession, OPERATOR } from './testApp';
 import { setTheme } from './theme/theme';
 
-const stream = vi.hoisted(() => ({ player: null, play: () => Promise.resolve(true), live: () => {} }));
+const stream = vi.hoisted(() => ({ player: null, recording: false, play: () => Promise.resolve(true), live: () => {} }));
 const session = vi.hoisted(() => ({ view: null as SessionView | null }));
 vi.mock('./source/useStream', () => ({ useStream: () => stream }));
 vi.mock('./session/useSession', async (original) => ({ ...(await original<object>()), useSession: () => session.view }));
@@ -195,7 +195,7 @@ describe('App shell', () => {
     setup();
     const viewer = screen.getByRole('link', { name: id['link.viewer'] });
     const web = screen.getByRole('link', { name: /MRT3D Sim/, description: id['link.web'] });
-    expect(viewer.getAttribute('href')).toBe('http://viewer.test/?theme=system&lang=id');
+    expect(viewer.getAttribute('href')).toBe('http://viewer.test/?replay=off&theme=system&lang=id');
     // Decision 133: one named tab, reused; noopener would stop the browser from finding it again.
     expect(viewer.getAttribute('target')).toBe('mrt3d-viewer');
     expect(viewer.getAttribute('rel')).toBeNull();
@@ -211,7 +211,7 @@ describe('App shell', () => {
     await user.click(screen.getByRole('menuitemradio', { name: id['theme.dark'] }));
     await user.click(screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }));
     await user.click(screen.getByRole('menuitemradio', { name: 'English' }));
-    expect(screen.getByRole('link', { name: en['link.viewer'] })).toHaveAttribute('href', 'http://viewer.test/?theme=dark&lang=en');
+    expect(screen.getByRole('link', { name: en['link.viewer'] })).toHaveAttribute('href', 'http://viewer.test/?replay=off&theme=dark&lang=en');
     expect(screen.getByRole('link', { name: /MRT3D Sim/, description: en['link.web'] })).toHaveAttribute('href', 'http://web.test/?theme=dark&lang=en');
     act(() => setTheme('system'));
   });

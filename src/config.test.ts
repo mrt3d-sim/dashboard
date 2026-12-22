@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { appUrl, readConfig } from './config';
+import { afterEach, describe, expect, it } from 'vitest';
+import { appUrl, readConfig, writeReplay } from './config';
 
 describe('readConfig', () => {
   it('returns defaults for empty env', () => {
@@ -11,6 +11,7 @@ describe('readConfig', () => {
       authUrl: '',
       mockMode: false,
       mockRate: 1,
+      replay: null,
     });
   });
 
@@ -48,6 +49,34 @@ describe('readConfig', () => {
     expect(readConfig({}, '?mockRate=abc').mockRate).toBe(1);
     expect(readConfig({}, '?mockRate=0').mockRate).toBe(1);
   });
+
+  it.each([
+    ['?replay=1797900000', 1797900000],
+    ['?focus=ESC-P2&replay=0', 0],
+    ['?replay=off', null],
+    ['?replay=', null],
+    ['?replay=-5', null],
+    ['?replay=1.5', null],
+    ['?replay=1e9', null],
+    ['?replay=9999999999999999999999', null],
+    ['?replay=on', null],
+  ])('replay from %s', (search, want) => {
+    expect(readConfig({}, search).replay).toBe(want);
+  });
+});
+
+describe('writeReplay', () => {
+  afterEach(() => history.replaceState(null, '', '/'));
+
+  it('changes only its own parameter, without a step in the history', () => {
+    history.replaceState(null, '', '/?mockRate=10&replay=5#trains');
+    const steps = history.length;
+    writeReplay(1797900000);
+    expect(location.search + location.hash).toBe('?mockRate=10&replay=1797900000#trains');
+    writeReplay('off');
+    expect(location.search + location.hash).toBe('?mockRate=10&replay=off#trains');
+    expect(history.length).toBe(steps);
+  });
 });
 
 describe('appUrl', () => {
@@ -57,7 +86,12 @@ describe('appUrl', () => {
     ['http://h/v?mockRate=10&focus=LFT-1&theme=light#x', 'TS-11', 'http://h/v?mockRate=10&focus=TS-11&theme=dark&lang=en#x'],
     ['http://h/', 'A&b=1 #', 'http://h/?focus=A%26b%3D1+%23&theme=dark&lang=en'],
   ])('%s focused on %s carries theme and lang (decision 144)', (viewer, id, want) => {
-    expect(appUrl(viewer, 'dark', 'en', id)).toBe(want);
+    expect(appUrl(viewer, 'dark', 'en', { focus: id })).toBe(want);
+  });
+
+  it('takes the recording or the live stream along', () => {
+    expect(appUrl('http://h/', 'dark', 'en', { focus: 'TS-11', replay: 1797900000 })).toBe('http://h/?focus=TS-11&replay=1797900000&theme=dark&lang=en');
+    expect(appUrl('http://h/', 'dark', 'en', { replay: 'off' })).toBe('http://h/?replay=off&theme=dark&lang=en');
   });
 
   it('without a focus, only theme and lang', () => {

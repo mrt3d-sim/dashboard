@@ -80,32 +80,14 @@ describe('fixture source', () => {
 
   it('keeps the rate when a timer fires late', async () => {
     const { store, source } = setup(10, lines(8).join('\n'));
-    let stalled = 0;
-    const clock = vi.spyOn(performance, 'now').mockImplementation(() => Date.now() + stalled);
     source.start();
     await flush();
-    stalled = 450;
+    vi.setSystemTime(Date.now() + 450);
     await vi.advanceTimersByTimeAsync(100);
     expect(seq(store)).toBe(6);
     await vi.advanceTimersByTimeAsync(50);
     expect(seq(store)).toBe(7);
     source.stop();
-    clock.mockRestore();
-  });
-
-  it('resumes at the rate after a long stall instead of replaying it', async () => {
-    const { store, source } = setup(10, lines(8).join('\n'));
-    let stalled = 0;
-    const clock = vi.spyOn(performance, 'now').mockImplementation(() => Date.now() + stalled);
-    source.start();
-    await flush();
-    stalled = 60_000;
-    await vi.advanceTimersByTimeAsync(100);
-    expect(seq(store)).toBe(2);
-    await vi.advanceTimersByTimeAsync(100);
-    expect(seq(store)).toBe(3);
-    source.stop();
-    clock.mockRestore();
   });
 
   it('stop() cancels timers', async () => {
@@ -157,6 +139,77 @@ describe('playback controls', () => {
   });
 });
 
+const SHIPPED = parseRecording(readFileSync('public/mock/bhi-weekday-am-peak.ndjson', 'utf8'));
+const T0 = 1_797_900_000;
+/** 06:55:00 to 07:50:00, and a second until it starts again. */
+const ROUND_S = 3301;
+
+describe('t0 (?replay=)', () => {
+  const at = (now: number, t0 = T0) => {
+    vi.setSystemTime(now * 1000);
+    const player = createPlayer(SHIPPED, 1, t0);
+    player.start();
+    return player;
+  };
+  const time = (p: Player) => p.store.getState().station?.snapshot.sim_time;
+
+  it.each([
+    ['the first message', T0, '06:55:00'],
+    ['1700 s in', T0 + 1700, '07:23:20'],
+    ['the last message', T0 + ROUND_S - 1, '07:50:00'],
+    ['the second round', T0 + ROUND_S, '06:55:00'],
+    ['days later', T0 + 100 * ROUND_S + 600, '07:05:00'],
+    ['a t0 in the future', T0 - 11, '07:49:50'],
+  ])('%s', (_name, now, want) => {
+    const player = at(now);
+    expect(time(player)).toBe(want);
+    expect((((player.t0() - T0) % ROUND_S) + ROUND_S) % ROUND_S).toBe(0);
+    player.stop();
+  });
+
+  it('starts with the history up to there', () => {
+    const player = at(T0 + 1700);
+    const { station } = player.store.getState();
+    expect(station?.alertLog.some((l) => l.alert.key === 'alert.facility_out_of_service')).toBe(true);
+    expect(station?.snapshot.recent_departures.length).toBeGreaterThan(3);
+    player.stop();
+  });
+
+  it('two tabs show the same second, also after one of them was hidden for longer than a round', async () => {
+    const front = at(T0 + 1000);
+    const hidden = at(T0 + 1000.4);
+    await vi.advanceTimersByTimeAsync(5600);
+    expect([time(front), time(hidden)]).toEqual(['07:11:46', '07:11:46']);
+    front.stop();
+    vi.setSystemTime((T0 + 1006 + 2 * ROUND_S + 1200) * 1000);
+    const fresh = at(T0 + 1006 + 2 * ROUND_S + 1200);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect([time(hidden), time(fresh)]).toEqual(['07:31:48', '07:31:48']);
+    hidden.stop();
+    fresh.stop();
+  });
+
+  it('follows jump, pause and speed', async () => {
+    const player = at(T0 + 100);
+    expect(player.t0()).toBe(T0);
+    player.jump('07:05:00');
+    expect(player.t0()).toBe(T0 + 100 - 600);
+    player.pause();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(player.t0()).toBe(T0 + 130 - 600);
+    player.resume();
+    player.setRate(10);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(player.t0()).toBe(T0 + 140 - 700);
+    player.jump('07:50:00');
+    player.setRate(1);
+    expect(time(player)).toBe('07:50:00');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(time(player)).toBe('06:55:00');
+    player.stop();
+  });
+});
+
 const RECORDING = [
   makeSnapshot(1, { sim_time: '07:00:00', emitted_at: '2026-11-20T03:00:00Z' }),
   makeDelta(2, { sim_time: '07:00:01', emitted_at: '2026-11-20T03:00:01Z' }),
@@ -192,7 +245,6 @@ describe('incident preset', () => {
     expect(incidentPreset(RECORDING.slice(0, 4))).toBeNull();
   });
   it('finds the one in the shipped recording', () => {
-    const shipped = parseRecording(readFileSync('public/mock/bhi-weekday-am-peak.ndjson', 'utf8'));
-    expect(incidentPreset(shipped)).toEqual({ facility: 'ESC-P2', at: '07:04:50' });
+    expect(incidentPreset(SHIPPED)).toEqual({ facility: 'ESC-P2', at: '07:04:50' });
   });
 });

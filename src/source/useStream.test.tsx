@@ -14,6 +14,7 @@ const base: AppConfig = {
   authUrl: '',
   mockMode: false,
   mockRate: 1,
+  replay: null,
 };
 
 let stream: Stream;
@@ -26,7 +27,10 @@ function Probe({ config, store }: { config: AppConfig; store: ReturnType<typeof 
   return null;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  history.replaceState(null, '', '/');
+});
 
 describe('useStream', () => {
   it('live mode opens one socket and closes on unmount (StrictMode safe)', () => {
@@ -101,10 +105,39 @@ describe('useStream', () => {
     expect(made.map((m) => m.closed)).toEqual([true]);
     expect(stream.player?.store.getState()).toMatchObject({ connection: 'mock', station: { snapshot: { seq: 7 } } });
     expect(store.getState().station).toBeNull();
+    expect(location.search).toMatch(/^\?replay=\d{10}$/);
     act(() => stream.live());
+    expect(location.search).toBe('?replay=off');
     expect(stream.player).toBeNull();
     expect(made.map((m) => m.closed)).toEqual([true, false]);
     unmount();
+  });
+
+  it('?replay=<t0> starts with the recording: no socket, the address stays; the way back opens one', async () => {
+    const opened = vi.fn();
+    vi.stubGlobal('WebSocket', class { constructor() { opened(); } close() {} });
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(`${JSON.stringify(makeSnapshot(7))}\n`))));
+    const store = createStationStore();
+    render(<Probe config={{ ...base, replay: 1797900000 }} store={store} />);
+    expect(stream.recording).toBe(true);
+    await vi.waitFor(() => expect(stream.player?.store.getState().station?.snapshot.seq).toBe(7));
+    expect(opened).not.toHaveBeenCalled();
+    expect(location.search).toBe('');
+    act(() => stream.live());
+    expect(stream).toMatchObject({ player: null, recording: false });
+    expect(opened).toHaveBeenCalledOnce();
+    expect(store.getState().connection).toBe('connecting');
+  });
+
+  it('?replay=<t0> without a recording to load goes on with the live stream', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const opened = vi.fn();
+    vi.stubGlobal('WebSocket', class { constructor() { opened(); } close() {} });
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
+    render(<Probe config={{ ...base, replay: 1797900000 }} store={createStationStore()} />);
+    await vi.waitFor(() => expect(opened).toHaveBeenCalledOnce());
+    expect(stream).toMatchObject({ player: null, recording: false });
+    warn.mockRestore();
   });
 
   it('a recording that does not load leaves the live stream on', async () => {

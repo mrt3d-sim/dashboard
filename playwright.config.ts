@@ -27,12 +27,12 @@ export default defineConfig({
     : [
         {
           name: 'mock',
-          testIgnore: /(a11y|layout|live|session)\.spec\.ts/,
+          testIgnore: /(a11y|layout|live|replay|session)\.spec\.ts/,
           use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${MOCK_PORT}` },
         },
         {
           name: 'live',
-          testMatch: /(a11y|layout|session)\.spec\.ts/,
+          testMatch: /(a11y|layout|replay|session)\.spec\.ts/,
           use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${LIVE_PORT}` },
         },
       ],

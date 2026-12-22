@@ -1,7 +1,8 @@
 import { ExternalLink, Menu as MenuIcon, X } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { useAppContext } from '../AppContext';
-import { appUrl, VIEWER_TAB } from '../config';
+import { ViewerLink } from '../components/ViewerLink';
+import { appUrl } from '../config';
 import { LanguageMenu } from '../i18n/LanguageMenu';
 import { useI18n } from '../i18n/I18nProvider';
 import { activeAlertCount } from '../state/store';
@@ -64,18 +65,12 @@ export function Header() {
             <LanguageMenu />
             <ThemeMenu />
             <HelpButton />
-            <a
-              className="header-control viewer-link"
-              href={appUrl(config.viewerUrl, pref, lang)}
-              target={VIEWER_TAB}
-              aria-label={t('link.viewer')}
-              title={t('link.viewer.tab')}
-            >
+            <ViewerLink className="header-control viewer-link" aria-label={t('link.viewer')}>
               <ExternalLink size={18} aria-hidden="true" />
               <span className="tool-label" aria-hidden="true">
                 {t('link.viewer')}
               </span>
-            </a>
+            </ViewerLink>
             <Account />
           </div>
         </div>

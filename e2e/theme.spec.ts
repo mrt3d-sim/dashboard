@@ -44,16 +44,16 @@ test('links to the viewer and the landing page carry the current theme and langu
   await page.goto('/');
   const viewer = page.getByRole('link', { name: 'Buka tampilan 3D' });
   const web = page.locator('a.brand');
-  await expect(viewer).toHaveAttribute('href', 'http://localhost:5174/?theme=system&lang=id');
+  await expect(viewer).toHaveAttribute('href', /^http:\/\/localhost:5174\/\?replay=\d+&theme=system&lang=id$/);
   await expect(viewer).toHaveAttribute('target', 'mrt3d-viewer');
   await page.getByRole('button', { name: /^Tema/ }).click();
   await page.getByRole('menuitemradio', { name: 'Gelap' }).click();
   await page.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }).click();
   await page.getByRole('menuitemradio', { name: 'English' }).click();
-  await expect(page.getByRole('link', { name: 'Open 3D view' })).toHaveAttribute('href', 'http://localhost:5174/?theme=dark&lang=en');
+  await expect(page.getByRole('link', { name: 'Open 3D view' })).toHaveAttribute('href', /^http:\/\/localhost:5174\/\?replay=\d+&theme=dark&lang=en$/);
   await expect(web).toHaveAttribute('href', 'http://localhost:4321/?theme=dark&lang=en');
   await page.goto('/#facilities/ESC-P2');
-  await expect(page.getByRole('link', { name: /^Show in 3D/ }).first()).toHaveAttribute('href', /^http:\/\/localhost:5174\/\?focus=[\w-]+&theme=dark&lang=en$/);
+  await expect(page.getByRole('link', { name: /^Show in 3D/ }).first()).toHaveAttribute('href', /^http:\/\/localhost:5174\/\?focus=[\w-]+&replay=\d+&theme=dark&lang=en$/);
 });
 
 /** Records each view transition and the durations of its animations once they start. */
