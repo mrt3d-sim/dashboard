@@ -82,7 +82,7 @@ Owned (PRD `DASH`, `../platform/docs/PRD.md`):
 
 - DASH-01 headway panel: recent departures, current vs scheduled headway
 - DASH-02 platform load panel: waiting count and crowd level per track
-- DASH-03 facility status panel grouped by level
+- DASH-03 facility status panel: out of service first, the rest grouped by type, with search
 - DASH-04 alert feed, newest first, cleared alerts marked
 - DASH-05 train panel: state, track, load, delay
 - DASH-06 time controls: 1x/10x/30x/60x, pause/resume, jump, day type
