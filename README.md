@@ -71,10 +71,17 @@ Mono (SIL OFL 1.1, via `@fontsource-variable`), Lucide icons (ISC).
 - Live controls: a visitor reads that they need sign-in, a signed-in person without the permission
   that the account may not control. When the session runs out, the dashboard renews it once, then says
   that it has ended.
-- Recording: "Putar rekaman" / "Play a recording" in Kontrol switches this browser tab to the recording
-  (06:55 to 07:50, about 2 MB, loaded on request). Pause, speed, jump and the preset "Insiden" /
+- Mode chip beside the clock, always there: "Waktu nyata" / "Real time", "Simulasi 10×", "Dijeda",
+  "Rekaman jam sibuk" / "Peak-hour recording", or the state of the connection.
+- Recording: "Lihat jam sibuk" / "See the peak hour" in Kontrol switches this browser tab to the recording
+  (a weekday, 06:55 to 07:50, about 2 MB, loaded on request). Pause, speed, jump and the preset "Insiden" /
   "Incident", which goes to just before an escalator fails, act on the playback only; nothing is sent.
-  "Kembali ke langsung" / "Back to live" returns.
+  "Lihat waktu nyata" / "See real time" returns to the live stream.
+- `?replay=` in the address says what the tab shows, and the switch keeps it up to date. `replay=<unix seconds>`
+  plays the recording as if its first message had played at that moment, so two tabs with the same number, or this
+  dashboard and the viewer, show the same second; it goes round every 3301 seconds. `replay=off`, anything else and
+  no parameter mean the live stream. After pause, speed or a jump the address keeps its number; the links to the
+  viewer always carry the current one.
 - Demo fallback: mock mode plays the same recording at 1x (55 min, first alert after ~10 min).
   `/?mockRate=10` starts at 10x (first alert after ~1 min, full loop ~5.5 min).
 - Shortcuts on every view, except while typing: `P` pauses and resumes, `1` to `6` open the views in
@@ -86,9 +93,11 @@ Mono (SIL OFL 1.1, via `@fontsource-variable`), Lucide icons (ISC).
 - "Lihat di 3D" on an alert, and on the row it leads to, opens
   `<VITE_VIEWER_URL>/?focus=<facility id | train id>` in the one 3D tab `mrt3d-viewer`. A crowded
   platform has no focus id, so its alert has no such link.
+- Links to the viewer also carry `replay=`, worked out at the moment of the press.
 - Links to the viewer and the landing page add `theme=<light|dark|system>&lang=<id|en>`; arriving
   with those parameters, the dashboard stores them in `localStorage` before first paint and removes
-  them from the address bar (other parameters stay).
+  them from the address bar (other parameters stay). `public/head.js` does this; it is a file, not an inline
+  script, so the page works under a policy without `'unsafe-inline'` for scripts (`e2e/csp.spec.ts`).
 
 ## Development
 
@@ -107,4 +116,4 @@ Phase 1 complete and accepted live against the real `api` and simulator
 navigation rail (bottom bar on a phone), key figures, one chart of trains, people, departures and incidents on the same time axis, the timetable as departures per hour, a guided tour on the first visit (again from Help), alerts that open the row of
 their cause, sortable platform / train / facility tables, all-stations view, a station menu in the
 header that lists the 13 North–South stations, sign-in for the live controls, an account menu, and
-"Putar rekaman" / "Play a recording" for everybody. Only Bundaran HI is simulated and can be opened.
+"Lihat jam sibuk" / "See the peak hour" for everybody. Only Bundaran HI is simulated and can be opened.

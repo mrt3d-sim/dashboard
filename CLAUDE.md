@@ -50,7 +50,8 @@ bash ../platform/scripts/check-secrets.sh .
 
 Mock / standalone mode: with the mock flag set the dashboard plays the recorded fixture and needs no
 API; its controls act on the playback in this browser (DASH-11, ARCHITECTURE standalone modes). The
-live build loads the same recording when a visitor asks for it (decision 232).
+live build loads the same recording when a visitor asks for it (decision 232) or the address does:
+`?replay=<unix seconds>` (README "Views and behaviour"; the viewer reads the same parameter).
 
 Docs (private companion repo `platform`, members only): [PRD](../platform/docs/PRD.md),
 [ARCHITECTURE](../platform/docs/ARCHITECTURE.md), [DESIGN](../platform/docs/DESIGN.md),
@@ -88,7 +89,7 @@ Owned (PRD `DASH`, `../platform/docs/PRD.md`):
 - DASH-07 incident controls: facility_out_of_service, train_delay, clear
 - DASH-08 every control shows API result (ack, reject, timeout)
 - DASH-09 header: sim time, day type, speed, connection status
-- DASH-10 link to 3D viewer (configurable URL) and back to landing page
+- DASH-10 link to 3D viewer (configurable URL), on the same recording second or live, and back to landing page
 - DASH-11 mock mode plays recorded fixture; its controls act on the playback, with a notice
 - DASH-12 auto-reconnect and resync from snapshot
 - DASH-13 station selector (Phase 2)
