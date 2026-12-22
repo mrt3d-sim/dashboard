@@ -11,6 +11,7 @@ const FILES = [
   },
   { from: resolve(root, '../platform/design/tokens.css'), to: resolve(root, 'src/styles/tokens.css') },
   { from: resolve(root, '../platform/reference/stations.json'), to: resolve(root, 'src/data/stations.json') },
+  { from: resolve(root, '../platform/reference/timetable-bhi.json'), to: resolve(root, 'src/data/timetable-bhi.json') },
   ...(['light', 'dark'] as const).map((theme) => ({
     from: resolve(root, `../assets/dist/brand/logo-${theme}.png`),
     to: resolve(root, `src/assets/brand/logo-${theme}.png`),
