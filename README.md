@@ -111,9 +111,12 @@ Mono (SIL OFL 1.1, via `@fontsource-variable`), Lucide icons (ISC).
   `<VITE_VIEWER_URL>/?focus=<facility id | train id>` in the one 3D tab `mrt3d-viewer`. A crowded
   platform has no focus id, so its alert has no such link.
 - Links to the viewer also carry `replay=`, worked out at the moment of the press.
-- Links to the viewer and the landing page add `theme=<light|dark|system>&lang=<id|en>`; arriving
-  with those parameters, the dashboard stores them in `localStorage` before first paint and removes
-  them from the address bar (other parameters stay). `public/head.js` does this; it is a file, not an inline
+- Theme and language hold in every app of the project. A choice in a menu goes into the cookie `mrt3d_prefs`, for
+  example `theme=dark&lang=en`, which all of them read. Every link to another app and the sign-out form also carry
+  `theme=<light|dark|system>&lang=<id|en>`, for browsers that keep no cookies.
+- When the dashboard opens, this counts, in this order: `theme` and `lang` in the address (once: they go into the
+  cookie and leave the address bar, other parameters stay), the cookie, the dashboard's own copy in `localStorage`,
+  then the system theme and Bahasa Indonesia. `public/head.js` does this before first paint; it is a file, not an inline
   script, so the page works under a policy without `'unsafe-inline'` for scripts (`e2e/csp.spec.ts`).
 
 ## Development
