@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import { lessMotion } from '../a11y/a11y';
 import { useI18n } from '../i18n/I18nProvider';
-import { prefersReducedMotion } from '../splash/useSplashGate';
 
 const STEPS = [1, 2, 3, 4, 5, 6] as const;
 type Step = (typeof STEPS)[number];
@@ -40,7 +40,7 @@ export function Tour({ onClose }: { onClose(): void }) {
     root.dataset.tour = String(step);
     const target = TOUR_TARGETS[step].map((s) => document.querySelector(s)).find(visible);
     // The key figures are at the top: "center" shows the page from its title.
-    if (target?.closest('main')) target.scrollIntoView({ block: step === 1 ? 'center' : 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    if (target?.closest('main')) target.scrollIntoView({ block: step === 1 ? 'center' : 'start', behavior: lessMotion() ? 'auto' : 'smooth' });
     return () => {
       delete root.dataset.tour;
     };
