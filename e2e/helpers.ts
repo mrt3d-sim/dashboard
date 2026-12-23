@@ -57,6 +57,62 @@ export async function expectDisclaimer(scope: Locator, lang: 'id' | 'en'): Promi
   expect(geo).toEqual({ height: 32, lines: 1, inside: true });
 }
 
+/** Choices of the accessibility panel, as another app left them in the cookie of all apps. */
+export async function choose(page: Page, prefs: string): Promise<void> {
+  await page.context().addCookies([{ name: 'mrt3d_prefs', value: prefs, domain: 'localhost', path: '/' }]);
+}
+
+/** Text that is cut off, stands out of its box or lies over other text, and a page wider than the window: one line each. */
+export async function layoutFaults(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out = new Set<string>();
+    const over = document.documentElement.scrollWidth - innerWidth;
+    if (over > 0) out.add(`the page is ${over} px too wide`);
+    const seen: { text: string; layer: Element | null; l: number; r: number; t: number; b: number }[] = [];
+    const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+      const el = node.parentElement!;
+      const text = node.nodeValue!.trim().slice(0, 40);
+      if (!text || el.closest('.sr-only, title, script, style') || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const svg = el instanceof SVGElement;
+      for (const rect of svg ? [el.getBoundingClientRect()] : Array.from(range.getClientRects())) {
+        // The letters, not the line they stand on.
+        const half = svg ? rect.height * 0.35 : parseFloat(getComputedStyle(el).fontSize) * 0.4;
+        const middle = (rect.top + rect.bottom) / 2;
+        const box = { text, layer: null as Element | null, l: rect.left, r: rect.right, t: middle - half, b: middle + half };
+        for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) {
+          const { position, overflowX, overflowY } = getComputedStyle(a);
+          const edge = a.getBoundingClientRect();
+          if (/auto|scroll/.test(overflowX + overflowY)) {
+            // What is out of view here can be scrolled to.
+            box.l = Math.max(box.l, edge.left);
+            box.r = Math.min(box.r, edge.right);
+            box.t = Math.max(box.t, edge.top);
+            box.b = Math.min(box.b, edge.bottom);
+          } else if (box.r > box.l && box.b > box.t) {
+            const x = Math.max(edge.left - box.l, box.r - edge.right);
+            const y = Math.max(edge.top - box.t, box.b - edge.bottom);
+            const hides = overflowX !== 'visible' || overflowY !== 'visible';
+            const framed = a.matches('button, a, th, td, .status-badge, .control-result, .toast, .select, .disclaimer-bar');
+            // The scale of the chart is drawn over the edge of its row.
+            if ((hides || framed) && Math.max(x, y) > 1 && !el.closest('.chart-scale')) out.add(`"${text}" out of ${a.tagName} ${a.getAttribute('class')}`);
+          }
+          if (!box.layer && (/fixed|sticky/.test(position) || a.matches('.menu, .chart-readout'))) box.layer = a;
+        }
+        if (box.r - box.l > 1 && box.b - box.t > 1) seen.push(box);
+      }
+    }
+    for (const [i, a] of seen.entries()) {
+      for (const b of seen.slice(i + 1)) {
+        if (a.layer === b.layer && Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1) out.add(`"${a.text}" over "${b.text}"`);
+      }
+    }
+    return Array.from(out);
+  });
+}
+
 const LOCAL = new Set(['localhost', '127.0.0.1']);
 
 export const test = base.extend<{ external: string[] }>({
