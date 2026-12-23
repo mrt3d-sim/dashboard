@@ -8,6 +8,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import { activeAlertCount } from '../state/store';
 import { useStation } from '../state/StoreProvider';
 import { useTheme } from '../theme/theme';
+import { A11yMenu } from './A11yMenu';
 import { Account } from './Account';
 import { AlertsBell } from './AlertsBell';
 import { BrandMark } from './BrandMark';
@@ -19,7 +20,7 @@ import { ModeChip } from './ModeChip';
 import { StationMenu } from './StationMenu';
 import { ThemeMenu } from './ThemeMenu';
 
-/** Header block (DESIGN "Header"): mark, station, clock, mode chip, bell, language, theme, help, 3D link, account. The disclaimer is at the bottom of the viewport (decision 131). */
+/** Header block (DESIGN "Header"): mark, station, clock, mode chip, bell, language, theme, accessibility, help, 3D link, account. The disclaimer is at the bottom of the viewport (decision 131). */
 export function Header() {
   const { t, lang } = useI18n();
   const { pref } = useTheme();
@@ -64,6 +65,7 @@ export function Header() {
             <AlertsBell />
             <LanguageMenu />
             <ThemeMenu />
+            <A11yMenu />
             <HelpButton />
             <ViewerLink className="header-control viewer-link" aria-label={t('link.viewer')}>
               <ExternalLink size={18} aria-hidden="true" />
