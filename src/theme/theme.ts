@@ -40,13 +40,17 @@ let pref: ThemePref = readTheme();
 const listeners = new Set<() => void>();
 
 export function setTheme(next: ThemePref): void {
-  pref = next;
   try {
     window.sharePref(KEY, next);
     localStorage.setItem(KEY, next);
   } catch {
     // storage unavailable
   }
+  show(next);
+}
+
+function show(next: ThemePref): void {
+  pref = next;
   const swap = () => {
     applyTheme(next);
     for (const fn of [...listeners]) fn();
@@ -56,6 +60,12 @@ export function setTheme(next: ThemePref): void {
   if (still || typeof document.startViewTransition !== 'function') swap();
   else document.startViewTransition(() => flushSync(swap));
 }
+
+/** public/head.js: something else may have been chosen in another tab (decision 588). */
+window.addEventListener('prefs', () => {
+  const next = readTheme();
+  if (next !== pref) show(next);
+});
 
 function subscribe(fn: () => void): () => void {
   listeners.add(fn);

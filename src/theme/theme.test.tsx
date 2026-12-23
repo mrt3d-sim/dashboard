@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readStoredLang } from '../i18n/I18nProvider';
+import { I18nProvider, readStoredLang } from '../i18n/I18nProvider';
 import { applyTheme, readTheme, setTheme, useTheme } from './theme';
 
 function Probe() {
@@ -182,23 +182,26 @@ describe('head script (decisions 144 and 580)', () => {
     setTheme('system');
   });
 
-  it('a page that comes back as it was left loads again, only when something else was chosen since', () => {
-    const reload = vi.fn();
-    vi.stubGlobal('location', { hostname: 'localhost', reload });
-    const back = (persisted: boolean) => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
-    document.documentElement.dataset['theme'] = 'dark';
-    setCookie('theme=dark&lang=id');
-    back(true);
-    setCookie('theme=neon');
-    back(true);
-    setCookie('theme=system');
-    back(false);
-    expect(reload).not.toHaveBeenCalled();
-    back(true);
-    expect(reload).toHaveBeenCalled();
-    reload.mockClear();
-    setCookie('lang=en');
-    back(true);
-    expect(reload).toHaveBeenCalled();
+  it('takes over what was chosen elsewhere since, when its tab comes to the front or Back shows it', () => {
+    runHeadScript('/');
+    render(
+      <I18nProvider>
+        <Probe />
+      </I18nProvider>,
+    );
+    const { dataset } = document.documentElement;
+    const after = (event: Event) => {
+      act(() => void window.dispatchEvent(event));
+      return [document.documentElement.lang, dataset['theme'] ?? 'system'];
+    };
+    setCookie('theme=dark&lang=en');
+    expect(after(new PageTransitionEvent('pageshow'))).toEqual(['id', 'system']);
+    expect(after(new Event('focus'))).toEqual(['en', 'dark']);
+    expect(screen.getByText('dark/dark')).toBeInTheDocument();
+    setCookie('theme=system&lang=id');
+    expect(after(new PageTransitionEvent('pageshow', { persisted: true }))).toEqual(['id', 'system']);
+    // Only the viewer knows this theme.
+    setCookie('theme=sim&lang=fr');
+    expect(after(new Event('focus'))).toEqual(['id', 'system']);
   });
 });

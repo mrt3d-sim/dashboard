@@ -56,6 +56,13 @@ export function I18nProvider({ children, initialLang }: { children: ReactNode; i
     [lang],
   );
 
+  // public/head.js: something else may have been chosen in another tab (decision 588).
+  useEffect(() => {
+    const follow = () => setLangState(readStoredLang());
+    window.addEventListener('prefs', follow);
+    return () => window.removeEventListener('prefs', follow);
+  }, []);
+
   useEffect(() => {
     applyLang(lang);
   }, [lang]);

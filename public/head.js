@@ -41,10 +41,12 @@
     const rest = q.toString();
     history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
   }
-  // Back from another app may show this page as it was left.
-  addEventListener('pageshow', (e) => {
-    const now = shared();
-    const other = (name, shown) => known[name].includes(now.get(name)) && now.get(name) !== shown;
-    if (e.persisted && (other('theme', d.dataset.theme ?? 'system') || other('lang', d.lang))) location.reload();
-  });
+  // Another tab may have chosen something since, and Back may show this page as it was left: the app reads its own copy again.
+  const follow = () => {
+    choice('theme');
+    choice('lang');
+    dispatchEvent(new Event('prefs'));
+  };
+  addEventListener('focus', follow);
+  addEventListener('pageshow', (e) => e.persisted && follow());
 })();
