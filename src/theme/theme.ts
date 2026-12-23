@@ -19,7 +19,9 @@ export function readTheme(): ThemePref {
     const v = localStorage.getItem(KEY);
     if (v === 'light' || v === 'dark' || v === 'system') return v;
   } catch {
-    // storage unavailable
+    // Nothing is kept here: public/head.js has put on the page what the address or the cookie says.
+    const { theme } = document.documentElement.dataset;
+    if (theme === 'light' || theme === 'dark') return theme;
   }
   return 'system';
 }
@@ -40,8 +42,8 @@ const listeners = new Set<() => void>();
 export function setTheme(next: ThemePref): void {
   pref = next;
   try {
-    localStorage.setItem(KEY, next);
     window.sharePref(KEY, next);
+    localStorage.setItem(KEY, next);
   } catch {
     // storage unavailable
   }

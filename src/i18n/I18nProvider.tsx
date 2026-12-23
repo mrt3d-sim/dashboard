@@ -23,7 +23,8 @@ export function readStoredLang(): Lang {
     const v = localStorage.getItem(STORAGE_KEY);
     if (v === 'id' || v === 'en') return v;
   } catch {
-    // storage unavailable
+    // Nothing is kept here: public/head.js has put on the page what the address or the cookie says.
+    if (document.documentElement.lang === 'en') return 'en';
   }
   return 'id';
 }
@@ -40,8 +41,8 @@ export function I18nProvider({ children, initialLang }: { children: ReactNode; i
   const setLang = useCallback((next: Lang) => {
     setLangState(next);
     try {
-      localStorage.setItem(STORAGE_KEY, next);
       window.sharePref(STORAGE_KEY, next);
+      localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // storage unavailable
     }
