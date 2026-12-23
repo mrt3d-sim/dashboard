@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { useTextScale } from '../a11y/a11y';
 import { CROWD_ICON, CROWD_TONE } from '../components/CrowdMeter';
 import { PillRadioGroup } from '../components/PillRadioGroup';
 import type { Span } from '../components/Panel';
@@ -20,14 +21,14 @@ const KEY = 'occupancyRange';
 const TRACKS: Track[] = [1, 2];
 /** Redrawn per sim tick at most four times a second, never per frame. */
 const REDRAW_MS = 250;
-/** Bands from top to bottom, in pixels; the labels beside the plot stand in a grid of the same rows. */
+/** Bands from top to bottom, in pixels at normal text size; the labels beside the plot stand in a grid of the same rows. */
 const BAND = { now: 18, track: 42, gap: 14, people: 72, departures: 30, incidents: 24, axis: 20 } as const;
 const PEOPLE_Y = BAND.now + 2 * BAND.track + BAND.gap;
 const DEPARTURES_Y = PEOPLE_Y + BAND.people;
 const INCIDENTS_Y = DEPARTURES_Y + BAND.departures;
 const BASE = INCIDENTS_Y + BAND.incidents;
 const HEIGHT = BASE + BAND.axis;
-const ROWS = `${BAND.now}px ${BAND.track}px ${BAND.track}px ${BAND.gap}px ${BAND.people}px ${BAND.departures}px ${BAND.incidents}px ${BAND.axis}px`;
+const ROWS = [BAND.now, BAND.track, BAND.track, BAND.gap, BAND.people, BAND.departures, BAND.incidents, BAND.axis].map((h) => `${h / 16}rem`).join(' ');
 const BLOCK = 28;
 /** Minutes between two times on the axis: the first that leaves room for them. */
 const GRID_MIN = [5, 10, 15, 30];
@@ -83,8 +84,8 @@ function PeopleArea({ people, x, top }: { people: PeopleSample[]; x(t: number): 
   );
 }
 
-/** `left`, `right`: the part of the plot in view; labels it would cut are left out. */
-function Graph({ m, w, left, right, top, incidentLabel }: { m: ChartModel; w: number; left: number; right: number; top: number; incidentLabel(i: ChartIncident): string }) {
+/** `left`, `right`: the part of the plot in view; labels it would cut are left out. `scale`: the whole drawing grows with the text around it. */
+function Graph({ m, w, left, right, top, scale, incidentLabel }: { m: ChartModel; w: number; left: number; right: number; top: number; scale: number; incidentLabel(i: ChartIncident): string }) {
   const { t, lang } = useI18n();
   const x = (s: number) => ((s - m.from) / (m.to - m.from)) * w;
   const y = (track: Track) => BAND.now + (track - 1) * BAND.track + (BAND.track - BLOCK) / 2;
@@ -216,7 +217,7 @@ function Graph({ m, w, left, right, top, incidentLabel }: { m: ChartModel; w: nu
     </text>,
   );
   return (
-    <svg width={w} height={HEIGHT} viewBox={`0 0 ${w} ${HEIGHT}`} aria-hidden="true" focusable="false">
+    <svg width={w * scale} height={HEIGHT * scale} viewBox={`0 0 ${w} ${HEIGHT}`} aria-hidden="true" focusable="false">
       {out}
     </svg>
   );
@@ -321,7 +322,8 @@ export function OccupancyChart({ span }: { span: Span }) {
   const [left, setLeft] = useState(0);
   /** Where the pointer is, as a share of the plot: the chart moves on under it. */
   const [pointer, setPointer] = useState<number | null>(null);
-  const w = Math.max(visible, range * MIN_SCALE);
+  const scale = useTextScale();
+  const w = Math.max(visible, range * MIN_SCALE * scale);
   const m = snapshot ? chartModel(buffer, snapshot, range) : null;
   const top = m ? scaleTop(Math.max(...m.people.map((p) => p.n[0] + p.n[1]))) : 0;
   const at = m && pointer !== null ? m.from + pointer * (m.to - m.from) : null;
@@ -402,9 +404,9 @@ export function OccupancyChart({ span }: { span: Span }) {
           <div className="chart-row" style={{ gridRow: 7 }}>{t('nav.incidents')}</div>
         </div>
         <div className="chart-scroll" ref={scroller} onScroll={(e) => setLeft(e.currentTarget.scrollLeft)} {...(w > visible && visible > 0 ? { tabIndex: 0, role: 'group', 'aria-label': t('chart.scroll') } : {})}>
-          <div className="chart-plot" style={{ width: w, height: HEIGHT }} onPointerMove={follow} onPointerDown={follow} onPointerLeave={() => setPointer(null)}>
+          <div className="chart-plot" style={{ width: w, height: HEIGHT * scale }} onPointerMove={follow} onPointerDown={follow} onPointerLeave={() => setPointer(null)}>
             <div role="img" aria-label={reason ?? (m ? t('chart.label', { from: formatHm(m.from, lang), to: formatHm(m.to, lang), n: m.runs.length }) : undefined)}>
-              {m && visible > 0 ? <Graph m={m} w={w} left={left} right={left + visible} top={top} incidentLabel={incidentLabel} /> : null}
+              {m && visible > 0 ? <Graph m={m} w={w / scale} left={left / scale} right={(left + visible) / scale} top={top} scale={scale} incidentLabel={incidentLabel} /> : null}
             </div>
             {m && at !== null && at <= m.now && at >= m.since ? <Readout m={m} w={w} at={at} /> : null}
           </div>

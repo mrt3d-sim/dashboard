@@ -106,6 +106,7 @@
   "train.col.load": "Load",
   "train.col.delay": "Late",
   "train.none": "No train near the station right now. Trains appear here as they approach.",
+  "table.scroll": "{name}, scroll sideways",
   "error.status": "Error",
   "error.app": "The dashboard could not be displayed. Reload the page to continue.",
   "error.panel": "This panel could not be displayed. Other panels keep running.",

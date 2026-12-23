@@ -6,6 +6,7 @@ import { Show3D } from '../components/Show3D';
 import { StatusBadge } from '../components/StatusBadge';
 import { Tabs } from '../components/Tabs';
 import { TrackName } from '../components/TrackName';
+import { WideTable } from '../components/WideTable';
 import type { FacilityId, FacilityType, Platform, Train } from '../contracts/types';
 import { useI18n } from '../i18n/I18nProvider';
 import { facilitiesDown, ON_TIME_S } from '../kpi/kpis';
@@ -254,19 +255,21 @@ export function FacilityTable() {
         </p>
       </div>
       {rows.length > 0 ? (
-        <table className="data-table facility-table">
-          <caption className="sr-only">{t('panel.facilities')}</caption>
-          <thead>
-            <tr>
-              {columns.map((c) => (
-                <th key={c.label} scope="col">
-                  {t(c.label)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody ref={body}>{rows}</tbody>
-        </table>
+        <WideTable name={t('panel.facilities')}>
+          <table className="data-table facility-table">
+            <caption className="sr-only">{t('panel.facilities')}</caption>
+            <thead>
+              <tr>
+                {columns.map((c) => (
+                  <th key={c.label} scope="col">
+                    {t(c.label)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody ref={body}>{rows}</tbody>
+          </table>
+        </WideTable>
       ) : null}
     </>
   );
