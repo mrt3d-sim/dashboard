@@ -37,6 +37,8 @@ function media(): MediaQueryList | null {
 }
 
 let pref: ThemePref = readTheme();
+// While this file was on its way, a tab that came to the front may have taken over a newer choice (public/head.js).
+applyTheme(pref);
 const listeners = new Set<() => void>();
 
 export function setTheme(next: ThemePref): void {
@@ -46,25 +48,27 @@ export function setTheme(next: ThemePref): void {
   } catch {
     // storage unavailable
   }
-  show(next);
-}
-
-function show(next: ThemePref): void {
   pref = next;
-  const swap = () => {
-    applyTheme(next);
-    for (const fn of [...listeners]) fn();
-  };
   // Decision 144: a choice cross-fades (200 ms, app.css); at once under reduced motion. The first paint never comes through here.
   const still = typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (still || typeof document.startViewTransition !== 'function') swap();
   else document.startViewTransition(() => flushSync(swap));
 }
 
-/** public/head.js: something else may have been chosen in another tab (decision 588). */
+function swap(): void {
+  applyTheme(pref);
+  for (const fn of [...listeners]) fn();
+}
+
+/**
+ * public/head.js: something else may have been chosen in another tab (decision 588). At once: a cross-fade would swallow the
+ * click that brought this window to the front.
+ */
 window.addEventListener('prefs', () => {
   const next = readTheme();
-  if (next !== pref) show(next);
+  if (next === pref) return;
+  pref = next;
+  swap();
 });
 
 function subscribe(fn: () => void): () => void {
