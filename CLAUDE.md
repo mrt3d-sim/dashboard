@@ -73,6 +73,7 @@ Docs (private companion repo `platform`, members only): [PRD](../platform/docs/P
 - Never show severity or status by color alone; controls keyboard-operable.
 - Go and Rust never in frontend; one framework only (React + Vite).
 - Conventional Commits, one logical change per commit, no co-author lines.
+- Changes reach `main` by a pull request (owner, 2026-12-24), which replaces "push to `main`" in older rules: one branch per topic; `gh pr create --assignee @me` with what, why, evidence and before/after; an independent reviewer agent comments and its findings are mended; with green CI a merge commit, then the branch is deleted. Small useful PRs, never a force-push; on conflicts merge `main` into the branch.
 - Run `bash ../platform/scripts/check-secrets.sh .` before every commit.
 - Public repo. CI publishes the image of green `main` to GHCR; the hosted stack is in `platform/deploy` (ADR 0015).
 
