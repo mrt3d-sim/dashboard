@@ -21,6 +21,13 @@ const set = (access: string, refresh: string) => [
   `mrt3d_refresh=${refresh}; Path=/v1/session; HttpOnly; SameSite=Lax${refresh ? '' : '; Max-Age=0'}`,
 ];
 
+/** Theme and language in the address of a request go along to `return_to`. */
+function comeBack(returnTo: string, asked: URLSearchParams): URL {
+  const url = new URL(returnTo);
+  for (const key of ['theme', 'lang']) if (asked.has(key)) url.searchParams.set(key, asked.get(key)!);
+  return url;
+}
+
 function json(res: ServerResponse, status: number, body?: object): void {
   res.writeHead(status, { 'content-type': 'application/json' }).end(body && JSON.stringify(body));
 }
@@ -48,7 +55,7 @@ createServer(async (req, res) => {
     return json(res, 200, { state: cookie(req, 'refresh') ? 'expired' : 'signed_out', user: null });
   }
   if (at === 'GET /sign-in') {
-    res.writeHead(303, { location: searchParams.get('return_to')!, 'set-cookie': set('operator', 'operator') }).end();
+    res.writeHead(303, { location: comeBack(searchParams.get('return_to')!, searchParams).href, 'set-cookie': set('operator', 'operator') }).end();
     return;
   }
   if (req.method !== 'GET' && req.headers.origin !== ORIGIN) return refuse(res, 403, 'origin');
@@ -60,7 +67,7 @@ createServer(async (req, res) => {
   if (at === 'POST /v1/session/sign-out') {
     let form = '';
     for await (const chunk of req) form += String(chunk);
-    const back = new URL(new URLSearchParams(form).get('return_to')!);
+    const back = comeBack(new URLSearchParams(form).get('return_to')!, searchParams);
     if (back.origin !== ORIGIN) return refuse(res, 403, 'origin');
     res.writeHead(200, { 'content-type': 'text/html', 'set-cookie': set('', '') }).end(`<a href="${back.href}">back</a>`);
     return;

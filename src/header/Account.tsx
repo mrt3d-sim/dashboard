@@ -84,7 +84,7 @@ function AccountMenu({ user }: { user: SessionUser }) {
                 {t('account.admin')}
               </a>
             ) : null}
-            <form role="none" method="post" action={`${authUrl}/v1/session/sign-out`}>
+            <form role="none" method="post" action={appUrl(`${authUrl}/v1/session/sign-out`, pref, lang)}>
               <input type="hidden" name="return_to" value={here} />
               <button type="submit" role="menuitem" tabIndex={-1} className="menu-item">
                 <LogOut size={16} aria-hidden="true" />

@@ -100,6 +100,7 @@ for (const vp of VIEWPORTS) {
       const menu = await openAccount(page, `Akun: ${OWNER}`);
       await expect(menu.getByRole('menuitem', { name: 'Admin' })).toHaveAttribute('href', /\/admin\?theme=system&lang=id$/);
       await menu.getByRole('menuitem', { name: 'Keluar' }).click();
+      await expect(page).toHaveURL(/\/v1\/session\/sign-out\?theme=system&lang=id$/);
       await page.getByRole('link', { name: 'back' }).click();
       await expect(page).toHaveURL(/\/#controls$/);
       await expect(panel(page).getByRole('link', { name: 'Masuk' })).toBeVisible();

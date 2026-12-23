@@ -453,7 +453,7 @@ describe('who is signed in (decision 225)', () => {
     expect(Object.fromEntries(mine.searchParams)).toEqual({ return_to: location.href, theme: 'system', lang: 'id' });
     expect(within(menu).getByRole('menuitem', { name: 'Admin' })).toHaveAttribute('href', 'http://cms.test/admin?theme=system&lang=id');
     const form = within(menu).getByRole('menuitem', { name: 'Keluar' }).closest('form')!;
-    expect([form.method, form.action, Object.fromEntries(new FormData(form))]).toEqual(['post', 'http://auth.test/v1/session/sign-out', { return_to: location.href }]);
+    expect([form.method, form.action, Object.fromEntries(new FormData(form))]).toEqual(['post', 'http://auth.test/v1/session/sign-out?theme=system&lang=id', { return_to: location.href }]);
   });
 
   it('the picture from auth over the initials, and none from elsewhere', () => {
