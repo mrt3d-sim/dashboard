@@ -4,6 +4,9 @@ The 2D operations panel and demo controls of MRT3D Sim, a simulated MRT Jakarta 
 
 > **Concept/demo — not an official MRT Jakarta product. All operational data is simulated.**
 
+Live: **https://dash.mrt3d.didapatria.com**, no account needed to watch. 3D view: https://3d.mrt3d.didapatria.com. About the project:
+https://mrt3d.didapatria.com/en/.
+
 ![MRT3D Sim — simulated Bundaran HI station, 3D view](https://raw.githubusercontent.com/mrt3d-sim/viewer/main/docs/media/demo-light.gif)
 
 *Simulation recording: a train arrives, an escalator goes out of service, and the dashboard alert leads to it in 3D.*
@@ -71,10 +74,13 @@ Mono (SIL OFL 1.1, via `@fontsource-variable`), Lucide icons (ISC).
 - Live controls: a visitor reads that they need sign-in, a signed-in person without the permission
   that the account may not control. When the session runs out, the dashboard renews it once, then says
   that it has ended.
-- Mode chip beside the clock, always there: "Waktu nyata" / "Real time", "Simulasi 10×", "Dijeda",
-  "Rekaman jam sibuk" / "Peak-hour recording", or the state of the connection.
-- Recording: "Lihat jam sibuk" / "See the peak hour" in Kontrol switches this browser tab to the recording
-  (a weekday, 06:55 to 07:50, about 2 MB, loaded on request). Pause, speed, jump and the preset "Insiden" /
+- Mode chip beside the clock, always there: "Waktu nyata" / "Real time", "Simulasi 10×" / "Simulation 10×",
+  "Dijeda" / "Paused", "Rekaman jam sibuk" / "Peak-hour recording", or the state of the connection.
+- Recording: the dashboard opens in real time at any hour, unless `?replay=` says otherwise (the 3D view opens on the recording when
+  the station is quiet or closed).
+  "Lihat jam sibuk" / "See the peak hour" switches this browser tab to the recording (a weekday morning, 06:55 to 07:50,
+  about 2 MB, loaded on request). The button stands in Kontrol for everybody who may not use the live controls, and on
+  the station view while the station is closed. Pause, speed, jump and the preset "Insiden" /
   "Incident", which goes to just before an escalator fails, act on the playback only; nothing is sent.
   "Lihat waktu nyata" / "See real time" returns to the live stream.
 - `?replay=` in the address says what the tab shows, and the switch keeps it up to date. `replay=<unix seconds>`
@@ -82,6 +88,10 @@ Mono (SIL OFL 1.1, via `@fontsource-variable`), Lucide icons (ISC).
   dashboard and the viewer, show the same second; it goes round every 3301 seconds. `replay=off`, anything else and
   no parameter mean the live stream. After pause, speed or a jump the address keeps its number; the links to the
   viewer always carry the current one.
+- Facilities: what is out of service stands on top, with the time it stopped. The rest is grouped by type with a count,
+  such as 5/6; groups of more than three start closed. "Cari fasilitas" / "Search facilities" finds by name, type, level or ID.
+- Guided tour: six steps, by itself on the first visit to the station view, again with "Buka tur" / "Open the tour" under
+  "Bantuan" / "Help".
 - Demo fallback: mock mode plays the same recording at 1x (55 min, first alert after ~10 min).
   `/?mockRate=10` starts at 10x (first alert after ~1 min, full loop ~5.5 min).
 - Shortcuts on every view, except while typing: `P` pauses and resumes, `1` to `6` open the views in
@@ -104,9 +114,11 @@ Mono (SIL OFL 1.1, via `@fontsource-variable`), Lucide icons (ISC).
 - Setup from zero: [SETUP.md](SETUP.md). Agent guide and full command list: [CLAUDE.md](CLAUDE.md).
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`; live, against a throwaway stack:
   [SETUP.md, Live acceptance](SETUP.md#live-acceptance).
+- CI: a push to `main` takes about 3 minutes (December 2026); one that changes only documents skips the browser tests,
+  the image and its publishing.
 - Compose: `make up` in `platform`, then `make demo-reset DEMO_LOGIN=<username>` with an account that may control the
   simulation; dashboard on http://localhost:5173 (built by `Dockerfile`).
-- Hosting: the dashboard can be hosted; CI publishes the image `ghcr.io/mrt3d-sim/dashboard` from `main`
+- Hosting: CI publishes the image `ghcr.io/mrt3d-sim/dashboard` from `main`
   ([SETUP.md, Image for hosting](SETUP.md#image-for-hosting)).
 
 ## Status
@@ -116,4 +128,4 @@ Phase 1 complete and accepted live against the real `api` and simulator
 navigation rail (bottom bar on a phone), key figures, one chart of trains, people, departures and incidents on the same time axis, the timetable as departures per hour, a guided tour on the first visit (again from Help), alerts that open the row of
 their cause, a sortable train table, facilities by type with a search and what is out of service on top, all-stations view, a station menu in the
 header that lists the 13 North–South stations, sign-in for the live controls, an account menu, and
-"Lihat jam sibuk" / "See the peak hour" for everybody. Only Bundaran HI is simulated and can be opened.
+"Lihat jam sibuk" / "See the peak hour" without an account. Only Bundaran HI is simulated and can be opened.
