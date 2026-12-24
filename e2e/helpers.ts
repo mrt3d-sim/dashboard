@@ -62,7 +62,7 @@ export async function choose(page: Page, prefs: string): Promise<void> {
   await page.context().addCookies([{ name: 'mrt3d_prefs', value: prefs, domain: 'localhost', path: '/' }]);
 }
 
-/** Text that is cut off, stands out of its box or lies over other text, and a page wider than the window: one line each. */
+/** Text that is cut off, broken inside a word, out of its box or over other text, and a page wider than the window: one line each. */
 export async function layoutFaults(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out = new Set<string>();
@@ -77,6 +77,8 @@ export async function layoutFaults(page: Page): Promise<string[]> {
       const range = document.createRange();
       range.selectNodeContents(node);
       const svg = el instanceof SVGElement;
+      const lines = new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top))).size;
+      if (!svg && lines > node.nodeValue!.trim().split(/\s+/).length) out.add(`"${text}" broken inside a word`);
       for (const rect of svg ? [el.getBoundingClientRect()] : Array.from(range.getClientRects())) {
         // The letters, not the line they stand on.
         const half = svg ? rect.height * 0.35 : parseFloat(getComputedStyle(el).fontSize) * 0.4;

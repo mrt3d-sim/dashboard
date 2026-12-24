@@ -420,6 +420,17 @@ test('a warning toast outlives six seconds and goes when its alert is cleared', 
   await expect(toast).toHaveCount(0);
 });
 
+for (const view of ['#station', '#controls']) {
+  test(`larger text set in the browser itself: a new alert is still seen in the first screen (${view})`, async ({ page }) => {
+    const browser = await page.context().newCDPSession(page);
+    await browser.send('Page.setFontSizes', { fontSizes: { standard: 24 } });
+    const send = await quietPage(page, view);
+    await expect(page.locator('html')).toHaveCSS('font-size', '24px');
+    send(outage(1, 'ESC-P2'));
+    await expect(page.locator('.toast')).toBeInViewport({ ratio: 1 });
+  });
+}
+
 for (const [width, height, max] of [[390, 844, 2], [1280, 800, 3], [1440, 900, 3]] as const) {
   test(`${width}x${height}: standing toasts leave disclaimer, bottom bar and the clear buttons free`, async ({ page }) => {
     await page.setViewportSize({ width, height });

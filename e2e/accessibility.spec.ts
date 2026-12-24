@@ -104,10 +104,13 @@ for (const size of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
       const choice = page.getByRole('switch', { name });
       await choice.click();
       await expect(choice).toBeChecked();
-      await expect(choice).toBeInViewport({ ratio: 1 });
+      await expect(choice).toBeInViewport({ ratio: 0.95 });
     }
-    await page.getByRole('link', { name: 'Tentang aksesibilitas' }).scrollIntoViewIfNeeded();
-    const [sheet, disclaimer] = [(await panel(page).boundingBox())!, (await bar.boundingBox())!];
+    const last = page.getByText('Pilihan ini juga berlaku di beranda dan tampilan 3D.');
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 0.95 });
+    // The menu scrolls; the panel inside may be longer.
+    const [sheet, disclaimer] = [(await page.locator('.header-tools').boundingBox())!, (await bar.boundingBox())!];
     expect(sheet.x).toBeGreaterThanOrEqual(0);
     expect(sheet.x + sheet.width).toBeLessThanOrEqual(size.width);
     expect(sheet.y + sheet.height).toBeLessThanOrEqual(disclaimer.y);

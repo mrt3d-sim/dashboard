@@ -1339,6 +1339,7 @@ input {
 }
 
 .chart-people {
+  box-sizing: border-box;
   align-items: flex-start;
   /* Beside the scale. */
   padding-right: 1.75rem;
@@ -1908,6 +1909,9 @@ a.btn {
 
 .departure-id {
   font-family: var(--font-num);
+}
+
+.data-table td.departure-id {
   white-space: nowrap;
 }
 
@@ -2884,11 +2888,6 @@ html[data-tour='6'] .rail {
     translate: 0 -50%;
   }
 
-  /* These views show the alerts panel in the first screen, but not under larger text. */
-  :root:not([data-text]) .toast-stack:is([data-view='station'], [data-view='controls']) {
-    display: none;
-  }
-
   /* Panels side by side: 1200 px without the rail, and later with larger text. */
   @container page (width >= 62.5rem) {
     .grid {
@@ -2931,9 +2930,21 @@ html[data-tour='6'] .rail {
   }
 }
 
+/* These views show the alerts panel in the first screen, but not under larger text: chosen here, or in the browser, which `rem` follows. */
+@media (width >= 75rem) {
+  :root:not([data-text]) .toast-stack:is([data-view='station'], [data-view='controls']) {
+    display: none;
+  }
+}
+
 @container head (width < 75rem) {
   .station-name {
     display: none;
+  }
+
+  /* Eight tools with "Masuk": closer together, so that the mode chip keeps its words. */
+  .header-tools {
+    gap: var(--space-1);
   }
 }
 
@@ -3152,16 +3163,17 @@ html[data-tour='6'] .rail {
     line-height: 0.875rem;
     white-space: normal;
   }
-
-  .brand {
-    justify-content: center;
-    margin-inline: -11px;
-  }
 }
 
 @media (width < 600px) {
   :root {
     --rail-h: 56px;
+  }
+
+  /* The logo in its 44 px target. */
+  .brand {
+    justify-content: center;
+    margin-inline: -11px;
   }
 
   .toast-stack {
@@ -3341,6 +3353,14 @@ html[data-tour='6'] .rail {
     min-width: var(--target-min);
   }
 
+  .header-tools {
+    gap: 0;
+  }
+
+  .mode-chip {
+    padding-inline: var(--space-2);
+  }
+
   .panel[data-area='alerts'] > h2 {
     padding-block: calc((max(var(--target-min), 2.25rem) - 1.5rem) / 2);
   }
@@ -3362,6 +3382,16 @@ html[data-tour='6'] .rail {
 
   .mode-chip[data-mode='recording']::after {
     border-style: dashed;
+  }
+}
+
+/* A tablet held upright has every tool in the header, each 44 px wide. */
+@media (pointer: coarse) {
+  @container head (45rem <= width < 50rem) {
+    .clock {
+      padding-inline: 0;
+      font-size: var(--text-md);
+    }
   }
 }
 
