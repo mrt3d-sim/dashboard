@@ -3385,9 +3385,9 @@ html[data-tour='6'] .rail {
   }
 }
 
-/* A tablet held upright has every tool in the header, each 44 px wide. */
+/* A tablet's tools are 44 px wide each: tight where all of them come into the header, and again where the project's name does. */
 @media (pointer: coarse) {
-  @container head (45rem <= width < 50rem) {
+  @container head (45rem <= width < 50rem) or (62.5rem <= width < 65rem) {
     .clock {
       padding-inline: 0;
       font-size: var(--text-md);
