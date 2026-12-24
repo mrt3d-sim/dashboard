@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { expect, signIn, skipSplash, STREAM, test } from './helpers';
+import { choose, expect, layoutFaults, signIn, skipSplash, STREAM, test } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -9,10 +9,14 @@ const snapshot = readFileSync('public/mock/bhi-weekday-am-peak.ndjson', 'utf8')
   .split('\n')
   .find((l) => l.trim() !== '')!;
 
-/** Known exceptions: the clock's name has no seconds (src/header/Clock.tsx), the account's has the name in place of its initials. */
-async function wcagViolations(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  return violations.filter((v) => !(v.id === 'label-content-name-mismatch' && v.nodes.every((n) => /header-control (clock|account-button)/.test(n.html))));
+/**
+ * Known exceptions: the clock's name has no seconds (src/header/Clock.tsx), the account's has the name in place of its initials,
+ * and "Insiden, 2 peringatan aktif" says the badge after the label, not before it.
+ */
+async function wcagViolations(page: Page, rules: Record<string, { enabled: boolean }> = {}) {
+  const runOnly = { type: 'tag' as const, values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] };
+  const { violations } = await new AxeBuilder({ page }).options({ runOnly, rules }).analyze();
+  return violations.filter((v) => !(v.id === 'label-content-name-mismatch' && v.nodes.every((n) => /header-control (clock|account-button)|class="rail-item" href="#incidents"/.test(n.html))));
 }
 
 test.beforeEach(async ({ page }) => {
@@ -38,7 +42,8 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 test('axe finds no violations with the mode popover and the alerts center open', async ({ page }) => {
-  for (const trigger of ['.station-chip', '.clock', '.bell', '.theme-button', '.help-button', '.account-button']) {
+  test.slow();
+  for (const trigger of ['.station-chip', '.clock', '.bell', '.theme-button', '.a11y-button', '.help-button', '.account-button']) {
     await page.locator(trigger).click();
     await page.locator('.menu').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const violations = await wcagViolations(page);
@@ -82,6 +87,55 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.getByRole('switch').click();
     await page.locator('.menu').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
     await clean();
+  });
+}
+
+/** A day with everything at once: a facility down, a crowded and a busy platform, and a refused command. */
+async function badDay(page: Page, prefs: string) {
+  const base = JSON.parse(snapshot);
+  const crowd = [{ occupancy: 0.9, crowd_level: 'crowded' }, { occupancy: 0.7, crowd_level: 'busy' }];
+  const live = {
+    ...base,
+    clock: { ...base.clock, mode: 'simulated', multiplier: 60 },
+    facilities: base.facilities.map((f: { id: string }) => (f.id === 'ESC-P2' ? { ...f, status: 'out_of_service' } : f)),
+    platforms: base.platforms.map((p: object, i: number) => ({ ...p, ...crowd[i] })),
+    incidents: [{ id: 'inc-0001', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '06:50:00' }],
+    alerts: [
+      { id: 'alr-0001', key: 'alert.facility_out_of_service', params: { facility_id: 'ESC-P2' }, severity: 'warning', subject: { kind: 'facility', id: 'ESC-P2' }, raised_at: '06:50:00', incident_id: 'inc-0001' },
+      { id: 'alr-0002', key: 'alert.platform_crowded', params: { track: '1' }, severity: 'critical', subject: { kind: 'platform', id: '1' }, raised_at: '06:51:00' },
+    ],
+  };
+  await page.routeWebSocket(STREAM, (ws) => ws.send(JSON.stringify(live)));
+  await page.route('**/api/v1/control/**', (r) =>
+    r.fulfill({ status: 409, json: { reason: 'incident_already_active', message: '' }, headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' } }),
+  );
+  await choose(page, prefs);
+  await page.goto('/#controls');
+  await page.reload();
+  await page.getByRole('button', { name: /^Tunda/ }).click();
+  await expect(page.locator('.control-result[data-failed]')).toBeVisible();
+}
+
+for (const [scheme, prefs, width, height] of [
+  ['light', 'contrast=more', 1280, 800],
+  ['dark', 'contrast=more', 1280, 800],
+  ['light', 'text=larger', 1280, 800],
+  ['light', 'text=larger', 320, 640],
+] as const) {
+  test(`axe and the layout hold in every view on a bad day: ${scheme}, ${prefs}, ${width}x${height}`, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: scheme });
+    await badDay(page, prefs);
+    // High contrast promises 7:1 for text, not only 4.5:1.
+    const rules = { 'color-contrast-enhanced': { enabled: prefs === 'contrast=more' } };
+    for (const view of ['controls', 'station', 'trains', 'facilities', 'incidents', 'network']) {
+      await page.evaluate((v) => (location.hash = v), view);
+      await expect(page.locator(`.grid[data-view=${view}]`)).toBeVisible();
+      const violations = await wcagViolations(page, rules);
+      expect(violations, `${view} ${JSON.stringify(violations, null, 2)}`).toEqual([]);
+      expect(await layoutFaults(page), view).toEqual([]);
+    }
   });
 }
 

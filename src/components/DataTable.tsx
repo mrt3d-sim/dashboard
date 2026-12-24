@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { useRowTarget } from '../nav/views';
+import { WideTable } from './WideTable';
 
 export interface Column<R> {
   label: MessageKey;
@@ -79,34 +80,36 @@ export function DataTable<R>({ caption, columns, rows, rowId, action }: {
     : rows;
 
   return (
-    <table className="data-table">
-      <caption className="sr-only">{caption}</caption>
-      <thead>
-        <tr>
-          {columns.map((c, i) => {
-            const dir = order?.by === i ? order.dir : null;
-            const Icon = dir === null ? ChevronsUpDown : dir === 1 ? ArrowUp : ArrowDown;
-            return (
-              <th key={c.label} scope="col" className={c.num ? 'num' : undefined} aria-sort={dir === null ? undefined : dir === 1 ? 'ascending' : 'descending'}>
-                {c.sort ? (
-                  <button type="button" className="sort" onClick={() => setOrder(dir === null ? { by: i, dir: 1 } : dir === 1 ? { by: i, dir: -1 } : null)}>
-                    {t(c.label)}
-                    <Icon size={12} aria-hidden="true" />
-                  </button>
-                ) : (
-                  t(c.label)
-                )}
-              </th>
-            );
+    <WideTable name={caption}>
+      <table className="data-table">
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            {columns.map((c, i) => {
+              const dir = order?.by === i ? order.dir : null;
+              const Icon = dir === null ? ChevronsUpDown : dir === 1 ? ArrowUp : ArrowDown;
+              return (
+                <th key={c.label} scope="col" className={c.num ? 'num' : undefined} aria-sort={dir === null ? undefined : dir === 1 ? 'ascending' : 'descending'}>
+                  {c.sort ? (
+                    <button type="button" className="sort" onClick={() => setOrder(dir === null ? { by: i, dir: 1 } : dir === 1 ? { by: i, dir: -1 } : null)}>
+                      {t(c.label)}
+                      <Icon size={12} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    t(c.label)
+                  )}
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody ref={body}>
+          {sorted.map((r) => {
+            const id = rowId(r);
+            return <DataRow key={id} row={r} id={id} columns={columns} current={id === target} action={action} />;
           })}
-        </tr>
-      </thead>
-      <tbody ref={body}>
-        {sorted.map((r) => {
-          const id = rowId(r);
-          return <DataRow key={id} row={r} id={id} columns={columns} current={id === target} action={action} />;
-        })}
-      </tbody>
-    </table>
+        </tbody>
+      </table>
+    </WideTable>
   );
 }

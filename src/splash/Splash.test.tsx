@@ -202,8 +202,10 @@ describe('useSplashGate', () => {
     spy.mockRestore();
   });
 
-  it('reducedMotion false when matchMedia is missing', () => {
-    const { result } = renderHook(() => useSplashGate());
-    expect(result.current.reducedMotion).toBe(false);
+  it('less motion, asked for by the visitor or the system, stops the animation', () => {
+    expect(renderHook(() => useSplashGate()).result.current.reducedMotion).toBe(false);
+    document.documentElement.dataset['motion'] = 'less';
+    expect(renderHook(() => useSplashGate()).result.current.reducedMotion).toBe(true);
+    delete document.documentElement.dataset['motion'];
   });
 });

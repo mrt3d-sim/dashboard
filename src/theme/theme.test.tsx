@@ -44,7 +44,7 @@ describe('theme', () => {
     expect(localStorage.getItem('theme')).toBe('dark');
     expect(document.cookie).toBe('mrt3d_prefs=theme=dark&lang=en');
     act(() => setTheme('system'));
-    // jsdom has no matchMedia: system resolves to light.
+    // No media query holds here (test-setup.ts): system resolves to light.
     expect(screen.getByText('system/light')).toBeInTheDocument();
   });
 
@@ -59,28 +59,27 @@ describe('theme', () => {
 
 describe('theme cross-fade (decision 144)', () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
     Reflect.deleteProperty(document, 'startViewTransition');
     localStorage.clear();
     delete document.documentElement.dataset['theme'];
+    delete document.documentElement.dataset['motion'];
   });
 
-  const stub = (reduce: boolean) => {
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: reduce && q.includes('reduced-motion'), addEventListener() {}, removeEventListener() {} }));
+  const stub = () => {
     const start = vi.fn((update: () => void) => update());
     Object.defineProperty(document, 'startViewTransition', { value: start, configurable: true });
     return start;
   };
 
   it('a choice runs in a view transition', () => {
-    const start = stub(false);
+    const start = stub();
     setTheme('dark');
     expect(start).toHaveBeenCalledOnce();
     expect(document.documentElement.dataset['theme']).toBe('dark');
   });
 
   it('a choice from another tab comes at once: a transition would swallow the click that brought this window to the front', () => {
-    const start = stub(false);
+    const start = stub();
     setTheme('system');
     start.mockClear();
     localStorage.setItem('theme', 'dark');
@@ -89,8 +88,9 @@ describe('theme cross-fade (decision 144)', () => {
     expect(start).not.toHaveBeenCalled();
   });
 
-  it('switches at once under reduced motion', () => {
-    const start = stub(true);
+  it('switches at once under less motion, whoever asked for it', () => {
+    const start = stub();
+    window.sharePref('motion', 'less');
     setTheme('dark');
     expect(start).not.toHaveBeenCalled();
     expect(document.documentElement.dataset['theme']).toBe('dark');

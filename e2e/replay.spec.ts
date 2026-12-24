@@ -118,35 +118,41 @@ test('links to the viewer carry the moment of the press: click, middle click, ke
   expect(there).toBeGreaterThanOrEqual(seconds('07:05:00'));
 });
 
-for (const width of [360, 390, 600, 719, 720, 999, 1000, 1280]) {
-  for (const lang of ['id', 'en'] as const) {
-    test(`${width} px: every mode is whole inside its chip (${lang})`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 780 });
-      await setLang(page, lang);
-      const t = JSON.parse(readFileSync(`src/i18n/${lang}.json`, 'utf8')) as Record<string, string>;
-      const words = [t['mode.realtime']!, t['mode.recording']!, t['mode.paused']!, t['mode.connecting']!, t['mode.disconnected']!, t['mode.simulated']!.replace('{n}', '60')];
-      for (const login of [null, 'owner'] as const) {
-        if (login) await signIn(page, login);
-        await page.goto('about:blank');
-        await open(page, '/');
-        await expect(chip(page)).toHaveText(words[0]!);
-        for (const word of words) {
-          const fit = await chip(page).evaluate((el, text) => {
-            el.querySelector('.mode-label')!.textContent = text;
-            const range = document.createRange();
-            range.selectNodeContents(el.querySelector('.mode-label')!);
-            const [word, box] = [range.getBoundingClientRect(), el.getBoundingClientRect()];
-            const head = document.querySelector('.header')!;
-            const brand = document.querySelector('.brand')!;
-            return {
-              inside: word.left >= box.left && word.right <= box.right && word.top >= box.top && word.bottom <= box.bottom,
-              header: head.scrollWidth <= head.clientWidth,
-              brand: brand.scrollWidth <= brand.clientWidth,
-            };
-          }, word);
-          expect(fit, `${word} ${login}`).toEqual({ inside: true, header: true, brand: true });
-        }
+// A tablet's tools are 44 px wide each.
+for (const [touch, widths] of [[false, [360, 390, 600, 719, 720, 999, 1000, 1280]], [true, [744, 768, 1000]]] as const) {
+  test.describe(touch ? 'touch' : 'mouse', () => {
+    test.use({ hasTouch: touch, isMobile: touch });
+    for (const width of widths) {
+      for (const lang of ['id', 'en'] as const) {
+        test(`${width} px: every mode is whole inside its chip (${lang})`, async ({ page }) => {
+          await page.setViewportSize({ width, height: 780 });
+          await setLang(page, lang);
+          const t = JSON.parse(readFileSync(`src/i18n/${lang}.json`, 'utf8')) as Record<string, string>;
+          const words = [t['mode.realtime']!, t['mode.recording']!, t['mode.paused']!, t['mode.connecting']!, t['mode.disconnected']!, t['mode.simulated']!.replace('{n}', '60')];
+          for (const login of [null, 'owner'] as const) {
+            if (login) await signIn(page, login);
+            await page.goto('about:blank');
+            await open(page, '/');
+            await expect(chip(page)).toHaveText(words[0]!);
+            for (const word of words) {
+              const fit = await chip(page).evaluate((el, text) => {
+                el.querySelector('.mode-label')!.textContent = text;
+                const range = document.createRange();
+                range.selectNodeContents(el.querySelector('.mode-label')!);
+                const [word, box] = [range.getBoundingClientRect(), el.getBoundingClientRect()];
+                const head = document.querySelector('.header')!;
+                const brand = document.querySelector('.brand')!;
+                return {
+                  inside: word.left >= box.left && word.right <= box.right && word.top >= box.top && word.bottom <= box.bottom,
+                  header: head.scrollWidth <= head.clientWidth,
+                  brand: brand.scrollWidth <= brand.clientWidth,
+                };
+              }, word);
+              expect(fit, `${word} ${login}`).toEqual({ inside: true, header: true, brand: true });
+            }
+          }
+        });
       }
-    });
-  }
+    }
+  });
 }

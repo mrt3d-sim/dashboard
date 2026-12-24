@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { lessMotion, type A11yKey } from '../a11y/a11y';
 
 export type ThemePref = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
 
 declare global {
   interface Window {
-    /** public/head.js: keeps a choice in the cookie that every app reads (decision 580). */
-    sharePref(name: 'theme' | 'lang', value: string): void;
+    /** public/head.js: keeps a choice in the cookie that every app reads (decisions 580 and 635); an empty value removes it. */
+    sharePref(name: 'theme' | 'lang' | A11yKey, value: string): void;
   }
 }
 
@@ -50,8 +51,7 @@ export function setTheme(next: ThemePref): void {
   }
   pref = next;
   // Decision 144: a choice cross-fades (200 ms, app.css); at once under reduced motion. The first paint never comes through here.
-  const still = typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (still || typeof document.startViewTransition !== 'function') swap();
+  if (lessMotion() || typeof document.startViewTransition !== 'function') swap();
   else document.startViewTransition(() => flushSync(swap));
 }
 

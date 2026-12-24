@@ -21,6 +21,8 @@ data and can play a recording of the morning peak, with its own controls. It rea
 `api` and also runs on its own from that recording. Part of the
 [mrt3d-sim](https://github.com/mrt3d-sim) project.
 
+Text size, high contrast and less motion are behind the accessibility button in the header; they hold on the landing page and in the 3D view too.
+
 | Light | Dark |
 | --- | --- |
 | ![Station view in light theme: 19 of 20 facilities in service, an escalator alert with the Show in 3D link, the track chart with trains, people on the platform, departures and the incident on one time axis, and the platform table](docs/media/station-light-en.png) | ![Station view in dark theme: 19 of 20 facilities in service, an escalator alert with the Show in 3D link, the track chart with trains, people on the platform, departures and the incident on one time axis, and the platform table](docs/media/station-dark-en.png) |

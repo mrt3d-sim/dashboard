@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { lessMotion } from '../a11y/a11y';
 
 const KEY = 'splashSeen';
 
@@ -10,13 +11,9 @@ function wasSeen(): boolean {
   }
 }
 
-export function prefersReducedMotion(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 export function useSplashGate() {
   const [open, setOpen] = useState(() => !wasSeen());
-  const [reducedMotion] = useState(prefersReducedMotion);
+  const [reducedMotion] = useState(lessMotion);
   const done = useCallback(() => {
     try {
       sessionStorage.setItem(KEY, '1');

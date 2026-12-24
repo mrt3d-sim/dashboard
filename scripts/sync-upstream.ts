@@ -10,6 +10,7 @@ const FILES = [
     to: resolve(root, 'public/mock/bhi-weekday-am-peak.ndjson'),
   },
   { from: resolve(root, '../platform/design/tokens.css'), to: resolve(root, 'src/styles/tokens.css') },
+  { from: resolve(root, '../platform/design/a11y.css'), to: resolve(root, 'src/styles/a11y.css') },
   { from: resolve(root, '../platform/reference/stations.json'), to: resolve(root, 'src/data/stations.json') },
   { from: resolve(root, '../platform/reference/timetable-bhi.json'), to: resolve(root, 'src/data/timetable-bhi.json') },
   ...(['light', 'dark'] as const).map((theme) => ({

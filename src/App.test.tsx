@@ -431,7 +431,7 @@ describe('who is signed in (decision 225)', () => {
   it('a visitor: "Masuk" last, after language and theme, and it comes back to this view', () => {
     session.view = makeSession({ user: null });
     setup();
-    expect(order().slice(1)).toEqual(['Bahasa: Bahasa Indonesia', 'Tema: Ikuti sistem', id['help.title'], id['link.viewer'], id['account.sign_in']]);
+    expect(order().slice(1)).toEqual(['Bahasa: Bahasa Indonesia', 'Tema: Ikuti sistem', id['a11y.title'], id['help.title'], id['link.viewer'], id['account.sign_in']]);
     go('#controls');
     const url = new URL(within(tools()).getByRole('link', { name: id['account.sign_in'] }).getAttribute('href')!);
     expect(url.origin + url.pathname).toBe('http://auth.test/sign-in');
@@ -506,7 +506,7 @@ describe('who is signed in (decision 225)', () => {
       cleanup();
       session.view = makeSession(view);
       setup({ config });
-      expect(order()).toHaveLength(5);
+      expect(order()).toHaveLength(6);
     }
   });
 

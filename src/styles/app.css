@@ -89,14 +89,16 @@ input {
   position: sticky;
   top: 0;
   z-index: var(--z-menu);
+  /* Its breakpoints are in rem of this container: larger text takes room as a narrower window does (a media query does not see the text size). */
+  container: head / inline-size;
 }
 
 /* ---------- header (DESIGN "Header", direction B) ---------- */
 .header {
   position: relative;
   box-sizing: border-box;
-  height: 52px;
-  padding: 0 var(--space-3) 0 var(--space-4);
+  min-height: 52px;
+  padding: 3px var(--space-3) 3px var(--space-4);
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -141,7 +143,7 @@ input {
   border: 1.5px solid currentColor;
   border-radius: var(--radius-info);
   font-size: var(--text-xs);
-  line-height: 16px;
+  line-height: 1rem;
   font-weight: 700;
 }
 
@@ -153,7 +155,7 @@ input {
   flex: none;
   font-family: var(--font-num);
   font-size: var(--text-clock);
-  line-height: 26px;
+  line-height: 1.625rem;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -181,7 +183,7 @@ input {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  height: 36px;
+  min-height: 36px;
   min-width: 36px;
   box-sizing: border-box;
   padding: 0 var(--space-2);
@@ -234,7 +236,7 @@ input {
   background: var(--text);
   color: var(--page);
   font-size: var(--text-xs);
-  line-height: 16px;
+  line-height: 1rem;
   font-weight: 500;
   white-space: nowrap;
   pointer-events: none;
@@ -337,7 +339,7 @@ input {
 .account-who > span {
   color: var(--text-muted);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .flag {
@@ -401,16 +403,16 @@ input {
   position: absolute;
   top: 1px;
   right: 0;
-  min-width: 18px;
-  height: 18px;
+  min-width: 1.125rem;
+  height: 1.125rem;
   box-sizing: border-box;
   padding: 0 4px;
   border: 2px solid var(--surface);
-  border-radius: 9px;
+  border-radius: 1rem;
   background: var(--crit-signal);
   color: var(--surface);
-  font-size: 12px;
-  line-height: 14px;
+  font-size: var(--text-xs);
+  line-height: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -424,8 +426,8 @@ input {
 /* ---------- menus and popovers (language, theme, mode explainer, alerts) ---------- */
 .menu {
   position: absolute;
-  /* Just below the header; the trigger is centred in the 52 px row. */
-  top: calc(var(--head-h, 52px) - 26px + 50% + 6px);
+  /* Just below the header; the trigger is centred in its row. */
+  top: calc(var(--head-h, 52px) / 2 + 50% + 6px);
   right: 0;
   z-index: var(--z-menu);
   min-width: 220px;
@@ -492,14 +494,14 @@ input {
   border-top: var(--hairline) solid var(--grid);
   color: var(--text-muted);
   font-size: var(--text-xs);
-  line-height: 16px;
+  line-height: 1rem;
   white-space: normal;
 }
 
 .menu-hint-inline {
   display: block;
   font-size: var(--text-xs);
-  line-height: 16px;
+  line-height: 1rem;
 }
 
 .mode-explainer,
@@ -520,7 +522,7 @@ input {
   overflow: auto;
   padding: var(--space-4);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .help dl {
@@ -597,6 +599,10 @@ input {
   transition: transform var(--dur-fast) var(--ease-enter);
 }
 
+.switch[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
 [aria-checked='true'] > .switch-track {
   border-color: var(--accent);
   background: var(--accent);
@@ -607,9 +613,33 @@ input {
   transform: translateX(16px);
 }
 
-.help-keys .switch-hint {
+.help .switch-hint {
   margin: 0;
   color: var(--text-muted);
+}
+
+/* ---------- accessibility choices (decision 635) ---------- */
+.a11y .control-subhead {
+  display: block;
+  margin-bottom: var(--space-1);
+}
+
+.a11y .pill-group {
+  margin-bottom: var(--space-2);
+}
+
+.a11y-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-block: var(--space-3) var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--hairline) solid var(--grid);
+}
+
+.a11y-end > a {
+  color: inherit;
 }
 
 .alerts-head {
@@ -626,7 +656,8 @@ input {
 .tabs {
   flex: none;
   display: flex;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
   border-bottom: var(--hairline) solid var(--grid);
 }
 
@@ -634,7 +665,7 @@ input {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 36px;
+  min-height: 2.25rem;
   padding: 0;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -674,7 +705,7 @@ input {
 .popover-title {
   margin: 0 0 var(--space-2);
   font-size: var(--text-md);
-  line-height: 24px;
+  line-height: 1.5rem;
   font-weight: 600;
 }
 
@@ -710,7 +741,7 @@ input {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 /* ---------- alerts center: the same tabs and rows in the panel and behind the bell ---------- */
@@ -748,14 +779,14 @@ input {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  height: 22px;
+  min-height: 1.375rem;
   box-sizing: border-box;
   padding: 0 6px;
   border-radius: var(--radius-info);
   background: var(--neutral-tint);
   color: var(--neutral-text);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -787,7 +818,7 @@ input {
 
 /* ---------- disclaimer (NFR-10): its own opaque ground ---------- */
 .disclaimer-bar {
-  height: 32px;
+  min-height: 32px;
   box-sizing: border-box;
   padding: 0 var(--bar-pad, var(--space-4));
   display: flex;
@@ -796,20 +827,21 @@ input {
   background: var(--disclaimer-bg);
   color: var(--disclaimer-text);
   font-size: var(--text-xs);
-  line-height: 16px;
+  line-height: 1rem;
   font-weight: 500;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 .disclaimer-bar p {
   margin: 0;
+  padding-block: var(--space-1);
 }
 
 .disclaimer-bar svg {
   flex: none;
 }
 
-/* Decision 142: one line at every width down to 360 px; narrow screens take the condensed cut instead of wrapping or truncating. */
+/* Decision 142: one line at every width down to 360 px; narrow screens take the condensed cut. It wraps below that (decision 151) and at larger text. */
 @media (width < 600px) {
   .disclaimer-bar {
     --bar-pad: var(--space-3);
@@ -825,7 +857,7 @@ input {
   inset: auto 0 0;
   z-index: var(--z-disclaimer);
   /* viewport-fit=cover (index.html): the bar reaches the screen edge and keeps its line clear of the home indicator and the notch; the phone's tab bar stacks on --disc-h. */
-  height: calc(32px + env(safe-area-inset-bottom));
+  min-height: calc(32px + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   padding-inline: calc(var(--bar-pad, var(--space-4)) + env(safe-area-inset-left)) calc(var(--bar-pad, var(--space-4)) + env(safe-area-inset-right));
 }
@@ -840,7 +872,7 @@ input {
 
 .rail {
   flex: none;
-  width: 64px;
+  width: calc(8px + 3.5rem);
   box-sizing: border-box;
   position: sticky;
   top: var(--head-h, 52px);
@@ -866,7 +898,7 @@ input {
   gap: 2px;
   color: var(--text-muted);
   font-size: var(--text-xs);
-  line-height: 13px;
+  line-height: 0.8125rem;
   font-weight: 500;
   font-stretch: 82%;
   font-variation-settings: 'wdth' var(--wdth-condensed);
@@ -880,6 +912,7 @@ input {
 }
 
 .rail-item:focus-visible {
+  --focus-offset: -4px;
   outline-offset: -3px;
 }
 
@@ -924,6 +957,7 @@ input {
 .page {
   flex: 1;
   min-width: 0;
+  container: page / inline-size;
   box-sizing: border-box;
   padding: var(--space-4) var(--space-5) var(--space-5);
 }
@@ -1023,7 +1057,7 @@ input {
 .page-head h1 {
   margin: 0;
   font-size: var(--text-xl);
-  line-height: 34px;
+  line-height: 2.125rem;
   font-weight: 620;
   letter-spacing: -0.015em;
 }
@@ -1047,22 +1081,9 @@ input {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--space-6) var(--space-5);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
   margin-bottom: var(--toast-h, 0px);
-}
-
-.grid > [data-span='4'] {
-  grid-column: span 4;
-}
-.grid > [data-span='6'] {
-  grid-column: span 6;
-}
-.grid > [data-span='8'] {
-  grid-column: span 8;
-}
-.grid > [data-span='12'] {
-  grid-column: 1 / -1;
 }
 
 /* The overview lines its rows up; in the other views each panel is as tall as its content. */
@@ -1079,9 +1100,10 @@ input {
 
 .panel h2 {
   margin: 0;
-  font-size: var(--text-md);
   /* As tall as a row of tabs, so titles and tabs side by side stand on one line. */
-  line-height: 36px;
+  padding-block: 0.375rem;
+  font-size: var(--text-md);
+  line-height: 1.5rem;
   font-weight: 650;
 }
 
@@ -1138,7 +1160,7 @@ input {
 
 .kpi dt {
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
   font-weight: 600;
 }
 
@@ -1177,10 +1199,10 @@ input {
 }
 
 .kpi-note {
-  min-height: 18px;
+  min-height: 1.125rem;
   color: var(--text-muted);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .kpi-note[data-alert] {
@@ -1189,7 +1211,8 @@ input {
 
 /* As tall as the plain note, so the row keeps its height when a platform fills up. */
 .kpi-note .status-badge {
-  height: 18px;
+  min-height: 1.125rem;
+  white-space: normal;
 }
 
 /* ---------- closed station: in place of figures and chart ---------- */
@@ -1219,7 +1242,7 @@ input {
 
 .closed .closed-first {
   font-size: var(--text-xl);
-  line-height: 34px;
+  line-height: 2.125rem;
 }
 
 .closed .btn {
@@ -1255,7 +1278,7 @@ input {
   list-style: none;
   color: var(--text-muted);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .chart-legend li {
@@ -1307,16 +1330,19 @@ input {
   gap: var(--space-2);
   min-width: 148px;
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
   font-weight: 600;
 }
 
 .chart-row .status-badge {
-  height: 18px;
+  min-height: 1.125rem;
 }
 
 .chart-people {
+  box-sizing: border-box;
   align-items: flex-start;
+  /* Beside the scale. */
+  padding-right: 1.75rem;
 }
 
 .chart-scale {
@@ -1330,7 +1356,7 @@ input {
   margin-block: -2px -7px;
   color: var(--text-muted);
   font-size: var(--text-xs);
-  line-height: 14px;
+  line-height: 0.875rem;
   font-weight: 400;
 }
 
@@ -1352,7 +1378,7 @@ input {
 
 .chart-empty {
   position: absolute;
-  top: 60px;
+  top: 3.75rem;
   left: 50%;
   translate: -50% -50%;
   width: max-content;
@@ -1369,13 +1395,13 @@ input {
   margin: var(--space-1) 0 0;
   color: var(--text-muted);
   font-size: var(--text-xs);
-  line-height: 16px;
+  line-height: 1rem;
 }
 
 /* A line where the pointer is, and what stood at the platform then. */
 .chart-readout {
   position: absolute;
-  inset-block: 18px 20px;
+  inset-block: 1.125rem 1.25rem;
   width: 0;
   border-left: var(--hairline) solid var(--text);
   pointer-events: none;
@@ -1392,7 +1418,7 @@ input {
   background: var(--surface);
   box-shadow: var(--shadow-pop);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .chart-readout[data-side='left'] > div {
@@ -1530,15 +1556,25 @@ input {
   font-weight: 600;
 }
 
+/* The grid lines, dark in high contrast, stay out of the figures that stand on them. */
+.g-head,
+.g-inc-lbl {
+  paint-order: stroke;
+  stroke: var(--plot);
+  stroke-width: 4px;
+}
+
 /* ---------- timetable heatmap: departures per hour ---------- */
 .heat {
   width: 100%;
+  /* Room for two figures in each hour. */
+  min-width: 21rem;
   table-layout: fixed;
   border-spacing: 2px;
   margin-inline: -2px;
   font-family: var(--font-num);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
   text-align: center;
 }
 
@@ -1570,7 +1606,7 @@ input {
 }
 
 .heat td {
-  height: 32px;
+  height: 2rem;
   border-radius: 2px;
   background: var(--heat-1);
 }
@@ -1659,7 +1695,7 @@ input {
 .alert-meta {
   color: var(--text-muted);
   font-size: var(--text-xs);
-  line-height: 16px;
+  line-height: 1rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1692,7 +1728,7 @@ a.btn {
   border-bottom: var(--hairline) solid var(--border-control);
   color: var(--text-muted);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
   font-weight: 650;
 }
 
@@ -1707,28 +1743,31 @@ a.btn {
 }
 
 .alert-feed:focus-visible {
+  --focus-offset: -4px;
   outline-offset: -2px;
 }
 
-/* Beside the chart the feed takes the chart's height and scrolls; alone in a column it grows with a cap. */
 .alert-feed > .panel-waiting {
   padding: var(--space-2) 0;
 }
 
-.grid[data-view='station'] [data-area='alerts'] .alert-feed {
-  flex-basis: 0;
-}
-
-.grid:not([data-view='station']) .alert-feed {
+.grid .alert-feed {
   max-height: 60dvh;
 }
 
 /* ---------- tables ---------- */
+/* Wider than its panel (WideTable): it scrolls there, not the page; the padding is room for the focus ring. */
+.wide-table[tabindex] {
+  overflow-x: auto;
+  margin: -6px;
+  padding: 6px;
+}
+
 .data-table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .data-table th,
@@ -1783,6 +1822,7 @@ a.btn {
 }
 
 .data-table tbody tr:focus-visible {
+  --focus-offset: -4px;
   outline-offset: -2px;
 }
 
@@ -1800,7 +1840,7 @@ a.btn {
   margin: var(--space-2) 0 0;
   color: var(--text-muted);
   font-size: var(--text-xs);
-  line-height: 16px;
+  line-height: 1rem;
   text-wrap: pretty;
 }
 
@@ -1808,7 +1848,7 @@ a.btn {
   margin: 0 0 var(--space-2);
   color: var(--text);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .load {
@@ -1854,7 +1894,7 @@ a.btn {
   color: var(--text-muted);
   font-family: var(--font-ui);
   font-size: var(--text-xs);
-  line-height: 16px;
+  line-height: 1rem;
   font-weight: 500;
 }
 
@@ -1869,6 +1909,10 @@ a.btn {
 
 .departure-id {
   font-family: var(--font-num);
+}
+
+.data-table td.departure-id {
+  white-space: nowrap;
 }
 
 .data-table tbody tr:last-child > * {
@@ -1887,7 +1931,7 @@ a.btn {
 .facility-search > p {
   margin: 0;
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .search-field {
@@ -1945,6 +1989,7 @@ button.group-head:hover {
 }
 
 button.group-head:focus-visible {
+  --focus-offset: -4px;
   outline-offset: -2px;
 }
 
@@ -2003,7 +2048,7 @@ span.group-head > .group-name:first-child {
 .stat {
   font-family: var(--font-num);
   font-size: var(--text-xl);
-  line-height: 32px;
+  line-height: 2rem;
   font-weight: 500;
   letter-spacing: -0.02em;
 }
@@ -2011,7 +2056,7 @@ span.group-head > .group-name:first-child {
 .stat-label {
   color: var(--text-muted);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .crowd-meter {
@@ -2087,7 +2132,7 @@ span.group-head > .group-name:first-child {
   min-width: 8em;
   color: var(--text-muted);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .incident-form .control-label {
@@ -2097,7 +2142,7 @@ span.group-head > .group-name:first-child {
 .control-hint {
   color: var(--text-muted);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .control-row > p.control-hint {
@@ -2140,7 +2185,7 @@ p.control-hint {
 .control-subhead {
   margin: 0;
   font-size: var(--text-ui);
-  line-height: 20px;
+  line-height: 1.25rem;
   font-weight: 650;
 }
 
@@ -2157,7 +2202,7 @@ p.control-hint {
   background: var(--info-tint);
   color: var(--info-text);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .off-note[data-tone='bad'] {
@@ -2185,6 +2230,7 @@ p.control-hint {
 /* Segmented control: one ruled box, the chosen part filled. */
 .pill-group {
   display: inline-flex;
+  flex-wrap: wrap;
   box-sizing: border-box;
   border: var(--hairline) solid var(--border-control);
   border-radius: var(--radius-control);
@@ -2244,7 +2290,7 @@ p.control-hint {
   border-radius: var(--radius-info);
   font: inherit;
   font-size: var(--text-xs);
-  line-height: 16px;
+  line-height: 1rem;
 }
 
 @media (pointer: fine) and (width >= 600px) {
@@ -2303,7 +2349,7 @@ p.control-hint {
   margin: 0;
   color: var(--warn-text);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
   font-weight: 600;
 }
 
@@ -2397,9 +2443,8 @@ p.control-hint {
 }
 
 .select-value {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 /* At most eight rows, less where the window is low, never under three: then the page scrolls. */
@@ -2418,7 +2463,7 @@ p.control-hint {
   background: var(--surface);
   box-shadow: var(--shadow-pop);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .select-list[data-up='true'] {
@@ -2486,7 +2531,7 @@ p.control-hint {
   gap: var(--space-2);
   color: var(--text-muted);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .control-result p {
@@ -2615,7 +2660,7 @@ p.control-hint {
   padding: var(--space-1) 10px;
   color: var(--text-muted);
   font-size: var(--text-xs);
-  line-height: 16px;
+  line-height: 1rem;
   font-weight: 600;
 }
 
@@ -2685,7 +2730,7 @@ p.control-hint {
   max-width: 100%;
   color: var(--text-muted);
   font-size: var(--text-sm);
-  line-height: 18px;
+  line-height: 1.125rem;
   overflow-wrap: break-word;
   text-wrap: balance;
 }
@@ -2704,7 +2749,7 @@ p.control-hint {
   margin: var(--space-4) 0 0;
   color: var(--text-muted);
   font-size: var(--text-xs);
-  line-height: 16px;
+  line-height: 1rem;
 }
 
 .line-legend > span {
@@ -2753,14 +2798,14 @@ p.control-hint {
 .tour h2 {
   margin-bottom: var(--space-1);
   font-size: var(--text-lg);
-  line-height: 26px;
+  line-height: 1.625rem;
   font-weight: 650;
 }
 
 .tour-step {
   color: var(--text-muted);
   font-size: var(--text-xs);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .tour-buttons {
@@ -2806,7 +2851,7 @@ html[data-tour='6'] .rail {
 /* ---------- responsive ---------- */
 @media (width >= 1200px) {
   .rail {
-    width: 184px;
+    width: calc(80px + 6.5rem);
     padding: var(--space-4) var(--space-3);
   }
 
@@ -2818,7 +2863,7 @@ html[data-tour='6'] .rail {
     padding: 0 var(--space-3);
     border-radius: var(--radius-control);
     font-size: var(--text-ui);
-    line-height: 20px;
+    line-height: 1.25rem;
     font-stretch: 100%;
     font-variation-settings: normal;
   }
@@ -2843,53 +2888,75 @@ html[data-tour='6'] .rail {
     translate: 0 -50%;
   }
 
-  /* These views show the alerts panel in the first screen. */
-  .toast-stack:is([data-view='station'], [data-view='controls']) {
-    display: none;
-  }
+  /* Panels side by side: 1200 px without the rail, and later with larger text. */
+  @container page (width >= 62.5rem) {
+    .grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      row-gap: var(--space-6);
+    }
 
-  /* The controls stand beside the chart and what is under it. */
-  .grid[data-view='controls'] [data-area='controls'] {
-    grid-row: span 3;
-  }
+    .grid > [data-span='4'] {
+      grid-column: span 4;
+    }
 
-  /* The tall headway panel stretches the last row, not the gap between the panels beside it. */
-  .grid[data-view='trains'] {
-    grid-template-rows: auto auto 1fr;
-  }
+    .grid > [data-span='8'] {
+      grid-column: span 8;
+    }
 
-  .grid[data-view='station'] [data-area='controls'],
-  .grid[data-view='trains'] [data-area='headway'] {
-    grid-row: span 2;
+    .grid > [data-span='12'] {
+      grid-column: 1 / -1;
+    }
+
+    /* The controls stand beside the chart and what is under it. */
+    .grid[data-view='controls'] [data-area='controls'] {
+      grid-row: span 3;
+    }
+
+    /* The tall headway panel stretches the last row, not the gap between the panels beside it. */
+    .grid[data-view='trains'] {
+      grid-template-rows: auto auto 1fr;
+    }
+
+    .grid[data-view='station'] [data-area='controls'],
+    .grid[data-view='trains'] [data-area='headway'] {
+      grid-row: span 2;
+    }
+
+    /* Beside the tables the feed takes their height and scrolls. */
+    .grid[data-view='station'] [data-area='alerts'] .alert-feed {
+      flex-basis: 0;
+      max-height: none;
+    }
   }
 }
 
-@media (width < 1200px) {
+/* These views show the alerts panel in the first screen, but not under larger text: chosen here, or in the browser, which `rem` follows. */
+@media (width >= 75rem) {
+  :root:not([data-text]) .toast-stack:is([data-view='station'], [data-view='controls']) {
+    display: none;
+  }
+}
+
+@container head (width < 75rem) {
   .station-name {
     display: none;
   }
 
+  /* Eight tools with "Masuk": closer together, so that the mode chip keeps its words. */
+  .header-tools {
+    gap: var(--space-1);
+  }
+}
+
+@media (width < 1200px) {
   .page {
     padding: var(--space-3) var(--space-4) var(--space-4);
   }
 
-  .grid {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-    row-gap: var(--space-5);
-  }
-
-  .grid > [data-span] {
-    grid-column: 1 / -1;
-  }
-
-  .grid[data-view='station'] [data-area='alerts'] .alert-feed {
-    flex-basis: auto;
-    max-height: 60dvh;
-  }
-
 }
 
-@media (width < 900px) {
+/* 900 px without the rail, and sooner with larger text. */
+@container page (width < 52.25rem) {
   .kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2898,7 +2965,10 @@ html[data-tour='6'] .rail {
     padding-left: 0;
     border-left: 0;
   }
+}
 
+/* Thirteen stations side by side need room for "Bendungan". */
+@container page (width < 56rem) {
   .line-map {
     grid-template-columns: none;
     grid-auto-flow: row;
@@ -2932,7 +3002,7 @@ html[data-tour='6'] .rail {
 }
 
 /* The header's words give way to the mode chip, which is always there. */
-@media (width < 1000px) {
+@container head (width < 62.5rem) {
   .brand {
     flex: none;
   }
@@ -2953,7 +3023,7 @@ html[data-tour='6'] .rail {
 
   /* "Rekaman jam sibuk" takes two lines where the header has no room for one. */
   .mode-label {
-    line-height: 16px;
+    line-height: 1rem;
     white-space: normal;
   }
 
@@ -2969,7 +3039,7 @@ html[data-tour='6'] .rail {
 }
 
 /* Every tool is still in the header here, and "Masuk" with them. */
-@media (width < 760px) {
+@container head (width < 47.5rem) {
   .header {
     gap: var(--space-1);
   }
@@ -2980,14 +3050,14 @@ html[data-tour='6'] .rail {
 }
 
 /* The header's tools go into its menu; wider than a phone, because the mode chip needs the room. */
-@media (width < 720px) {
+@container head (width < 45rem) {
   .header {
     padding: 0 var(--space-2) 0 var(--space-3);
   }
 
   .clock {
     font-size: var(--text-md);
-    line-height: 20px;
+    line-height: 1.25rem;
   }
 
   .mode-explainer .btn {
@@ -3006,7 +3076,7 @@ html[data-tour='6'] .rail {
 
   .header-tools[data-open='true'] {
     position: absolute;
-    top: calc(var(--head-h, 52px) - 26px + 50% + 6px);
+    top: calc(var(--head-h, 52px) / 2 + 50% + 6px);
     right: 0;
     z-index: var(--z-menu);
     max-height: calc(100dvh - var(--head-h, 52px) - var(--disc-h, 32px) - 2 * var(--space-3));
@@ -3079,9 +3149,31 @@ html[data-tour='6'] .rail {
   }
 }
 
+@container head (width < 37.5rem) {
+  .mode-chip {
+    min-width: 0;
+    gap: 6px;
+    padding: 0 var(--space-2);
+  }
+
+  .mode-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--text-xs);
+    line-height: 0.875rem;
+    white-space: normal;
+  }
+}
+
 @media (width < 600px) {
   :root {
     --rail-h: 56px;
+  }
+
+  /* The logo in its 44 px target. */
+  .brand {
+    justify-content: center;
+    margin-inline: -11px;
   }
 
   .toast-stack {
@@ -3095,20 +3187,6 @@ html[data-tour='6'] .rail {
 
   .toast:nth-child(n + 3) {
     display: none;
-  }
-
-  .mode-chip {
-    min-width: 0;
-    gap: 6px;
-    padding: 0 var(--space-2);
-  }
-
-  .mode-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: var(--text-xs);
-    line-height: 14px;
-    white-space: normal;
   }
 
   .shell {
@@ -3172,16 +3250,15 @@ html[data-tour='6'] .rail {
     justify-content: center;
     gap: 0;
     min-width: 92px;
-    line-height: 16px;
+    line-height: 1rem;
   }
 
   .chart-people {
     justify-content: flex-start;
   }
 
-  /* Beside the scale. */
   .chart-people > :first-child {
-    max-width: 64px;
+    max-width: 4rem;
   }
 
   .rail {
@@ -3203,6 +3280,9 @@ html[data-tour='6'] .rail {
     flex: 1 1 0;
     min-width: 0;
     min-height: 55px;
+    /* Larger text only as far as "Fasilitas" fits into a sixth of the width. */
+    font-size: clamp(12px, 3.6vw, min(var(--text-xs), 15px));
+    line-height: 1.1;
   }
 
   .rail-item[aria-current='page']::before {
@@ -3214,23 +3294,6 @@ html[data-tour='6'] .rail {
   /* Kontrol is one tap away in the bar. */
   .grid[data-view='station'] [data-area='controls'] {
     display: none;
-  }
-
-  .load-bar,
-  .data-table .crowd-meter-track {
-    display: none;
-  }
-
-  .data-table th,
-  .data-table td {
-    padding-right: 6px;
-  }
-
-  .data-table thead th {
-    white-space: normal;
-    vertical-align: bottom;
-    font-stretch: 82%;
-    font-variation-settings: 'wdth' var(--wdth-condensed);
   }
 
   /* The sort mark goes under its label: the target is 44 px tall anyway and the columns stay narrow. */
@@ -3250,23 +3313,17 @@ html[data-tour='6'] .rail {
     flex-basis: 100%;
   }
 
-  .brand {
-    justify-content: center;
-    margin-inline: -11px;
-  }
-
   .alert-text a,
   .table-note > a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--target-min);
-    /* The target grows over the row's own padding, not the text's spacing. */
-    margin-block: -12px;
+    display: inline-block;
+    /* The target grows to 44 px over the row's own padding, not the text's spacing. */
+    padding-block: 14px;
+    margin-block: -14px;
   }
 }
 
 /* The narrowest phones: the room goes to the word, which says the mode on its own. */
-@media (width < 390px) {
+@container head (width < 24.375rem) {
   .mode-dot {
     display: none;
   }
@@ -3296,8 +3353,16 @@ html[data-tour='6'] .rail {
     min-width: var(--target-min);
   }
 
+  .header-tools {
+    gap: 0;
+  }
+
+  .mode-chip {
+    padding-inline: var(--space-2);
+  }
+
   .panel[data-area='alerts'] > h2 {
-    line-height: var(--target-min);
+    padding-block: calc((max(var(--target-min), 2.25rem) - 1.5rem) / 2);
   }
 
   /* The target is 44 px, the frame stays as low as the header needs. */
@@ -3320,13 +3385,72 @@ html[data-tour='6'] .rail {
   }
 }
 
-/* A 1280 px window at 400 % zoom: tables scroll in their panel, not the page. */
-@media (width < 360px) {
-  .panel-body {
-    overflow-x: auto;
+/* A tablet's tools are 44 px wide each: tight where all of them come into the header, and again where the project's name does. */
+@media (pointer: coarse) {
+  @container head (45rem <= width < 50rem) or (62.5rem <= width < 65rem) {
+    .clock {
+      padding-inline: 0;
+      font-size: var(--text-md);
+    }
+  }
+}
+
+/* A 320 px window (1280 px at 400 % zoom), or a phone with larger text: the header takes a second row for the mode and the menu button. */
+@container head (width < 22rem) {
+  .header {
+    flex-wrap: wrap;
   }
 
-  .search-field > .field:focus-visible {
-    outline-offset: -2px;
+  .mode-chip {
+    flex: 1 0 calc(100% - var(--target-min) - var(--space-1));
+  }
+
+  .station-menu,
+  .header-tools-wrap {
+    position: static;
+  }
+
+  .station-menu .menu,
+  .header-tools[data-open='true'] {
+    top: calc(var(--head-h, 52px) + 6px);
+  }
+
+  .station-menu .menu {
+    left: var(--space-3);
+  }
+
+  .header-tools[data-open='true'] {
+    right: var(--space-2);
+  }
+}
+
+/* Tables on a phone, and beside the rail in a small window or with larger text: no bars, headings on more lines. */
+@container page (width < 33.5rem) {
+  .load-bar,
+  .data-table .crowd-meter-track {
+    display: none;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding-right: 6px;
+  }
+
+  .data-table thead th {
+    white-space: normal;
+    vertical-align: bottom;
+    font-stretch: 82%;
+    font-variation-settings: 'wdth' var(--wdth-condensed);
+  }
+}
+
+/* The title of the alerts panel and its tabs do not fit on one line. */
+@container page (width < 17rem) {
+  .panel[data-area='alerts'] > h2 {
+    position: static;
+  }
+
+  [data-area='alerts'] .tabs {
+    justify-content: flex-start;
   }
 }
