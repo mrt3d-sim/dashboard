@@ -15,6 +15,11 @@ export function useA11y(key: A11yKey): string {
   return useSyncExternalStore(subscribe, () => dataset[key] ?? '');
 }
 
+/** Whether the device asks for it: then it is on, and no choice here switches it off. */
+export function useAsked(query: string): boolean {
+  return useSyncExternalStore(subscribe, () => query !== '' && matchMedia(query).matches);
+}
+
 /** An empty value takes the choice back. */
 export function setA11y(choices: Partial<Record<A11yKey, string>>): void {
   for (const [key, value] of Object.entries(choices)) window.sharePref(key as A11yKey, value);

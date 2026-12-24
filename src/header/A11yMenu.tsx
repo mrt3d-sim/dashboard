@@ -1,6 +1,6 @@
 import { PersonStanding } from 'lucide-react';
 import { useCallback, useId, useRef, useState } from 'react';
-import { setA11y, useA11y, type A11yKey } from '../a11y/a11y';
+import { setA11y, useA11y, useAsked, type A11yKey } from '../a11y/a11y';
 import { useAppContext } from '../AppContext';
 import { PillRadioGroup } from '../components/PillRadioGroup';
 import { appUrl } from '../config';
@@ -26,7 +26,7 @@ function Switch({ name, on, asks = '' }: { name: Exclude<A11yKey, 'text'>; on: s
   const { t } = useI18n();
   const checked = useA11y(name) === on;
   const id = useId();
-  const bySystem = asks !== '' && matchMedia(asks).matches;
+  const bySystem = useAsked(asks);
   const hint = bySystem ? t('a11y.system') : name === 'view' ? t('a11y.view.hint') : null;
   return (
     <>

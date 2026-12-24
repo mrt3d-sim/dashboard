@@ -131,6 +131,19 @@ describe('A11yMenu', () => {
     expect(contrast).not.toHaveAttribute('aria-disabled');
   });
 
+  it('chosen here and asked for by the device: once the device stops, the switch works again', async () => {
+    setCookie('contrast=more');
+    const change = systemAsks(CONTRAST);
+    runHeadScript();
+    await openMenu();
+    const contrast = screen.getByRole('switch', { name: id['a11y.contrast'] });
+    expect(contrast).toHaveAttribute('aria-disabled', 'true');
+    change(CONTRAST, false);
+    expect(contrast).toBeChecked();
+    await userEvent.click(contrast);
+    expect(contrast).not.toBeChecked();
+  });
+
   it('follows another tab, and "Reset all" leaves theme, language and the announcements of the 3D view alone', async () => {
     await openMenu();
     setCookie('theme=dark&lang=id&announce=off&text=large&view=text');
