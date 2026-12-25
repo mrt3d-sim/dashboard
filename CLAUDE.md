@@ -16,7 +16,7 @@ Every view and the splash carry the disclaimer in the active language only (deci
 - Types generated from `../platform/contracts` (private companion repo `platform`, members only)
   with openapi-typescript, committed; CI fails on drift.
 - i18n via message catalogs, Bahasa Indonesia default with English toggle (ADR 0009).
-- Light and dark theme per `../platform/docs/DESIGN.md` (direction B); tokens, logo and splash come
+- Light and dark theme per `../platform/docs/DESIGN.md` (direction B); tokens and logo come
   from `pnpm sync:upstream`, never hand-edited. Dev port 5173 (ARCHITECTURE port map).
 - Go in `simulator` and `api`; Rust in `cms` and `auth`; neither in this repo.
 
