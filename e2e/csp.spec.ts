@@ -1,6 +1,6 @@
 import { expect, test } from './helpers';
 
-// The hosted page may run scripts from its own files only (platform/deploy/Caddyfile).
+// Nothing here needs more than scripts from its own files; the hosted page allows WebAssembly besides (platform/deploy/Caddyfile).
 test('nothing on the page needs an inline script: splash, theme, views', async ({ page }) => {
   await page.route((url) => url.pathname === '/', async (route) => {
     const response = await route.fetch();

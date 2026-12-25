@@ -1,4 +1,4 @@
-import { expect, expectDisclaimer, setLang, test } from './helpers';
+import { choose, expect, expectDisclaimer, setLang, test } from './helpers';
 
 const VIEWPORTS = [
   { width: 1280, height: 800 },
@@ -40,7 +40,9 @@ test.describe('default viewport', () => {
     await page.goto('/');
     const splash = page.locator('.splash');
     await expect(splash).toBeVisible();
-    expect(await page.locator('.splash-mark').evaluate((el) => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+    // The drawing takes as long as the splash waits for it (INTRO_MS).
+    const ends = await page.locator('.splash-mark').evaluate((el) => el.getAnimations({ subtree: true }).map((a) => Number(a.effect!.getComputedTiming().endTime)));
+    expect(Math.max(...ends)).toBeCloseTo(1600, 0);
     await expect(splash).toHaveCount(0, { timeout: 5000 });
     const goneAt = await page.evaluate(() => (window as Window & { __splashGoneAt?: number }).__splashGoneAt);
     console.log(`splash gone ${goneAt?.toFixed(0)} ms after navigation start`);
@@ -73,17 +75,22 @@ test.describe('default viewport', () => {
     await expect(page.locator('.splash')).toHaveCount(0);
   });
 
-  test.describe('reduced motion', () => {
-    test.use({ reducedMotion: 'reduce' });
-
-    test('the drawing is whole and at rest, then dismisses', async ({ page }) => {
+  for (const by of ['the system', 'the visitor'] as const) {
+    test(`less motion, asked for by ${by}: the drawing is whole and at rest, then dismisses`, async ({ page }) => {
+      if (by === 'the system') await page.emulateMedia({ reducedMotion: 'reduce' });
+      else await choose(page, 'motion=less');
       await page.goto('/');
-      const splash = page.locator('.splash');
       const mark = page.locator('.splash-mark');
       await expect(mark).toBeVisible();
       expect(await mark.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
-      for (const part of ['.mark-word', '.mark-bar', '.mark-sim', '.mark-track', '.mark-train']) await expect(page.locator(part), part).toHaveCSS('opacity', '1');
-      await expect(splash).toHaveCount(0, { timeout: 3000 });
+      // One point of each part, in the units of the drawing: 480 on 200 px.
+      const points = [['word', 45, 170], ['bar', 240, 216], ['sim', 370, 180], ['track', 60, 398], ['train', 240, 350]] as const;
+      const missing = await mark.evaluate((el, all) => {
+        const { x, y } = el.getBoundingClientRect();
+        return all.filter(([part, u, v]) => !document.elementsFromPoint(x + u / 2.4, y + v / 2.4).some((e) => e.matches(`.mark-${part} :is(path, rect)`)));
+      }, points);
+      expect(missing).toEqual([]);
+      await expect(page.locator('.splash')).toHaveCount(0, { timeout: 3000 });
     });
-  });
+  }
 });
