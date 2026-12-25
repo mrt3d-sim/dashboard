@@ -16,7 +16,7 @@ Every view and the splash carry the disclaimer in the active language only (deci
 - Types generated from `../platform/contracts` (private companion repo `platform`, members only)
   with openapi-typescript, committed; CI fails on drift.
 - i18n via message catalogs, Bahasa Indonesia default with English toggle (ADR 0009).
-- Light and dark theme per `../platform/docs/DESIGN.md` (direction B); tokens, logo and splash come
+- Light and dark theme per `../platform/docs/DESIGN.md` (direction B); tokens and logo come
   from `pnpm sync:upstream`, never hand-edited. Dev port 5173 (ARCHITECTURE port map).
 - Go in `simulator` and `api`; Rust in `cms` and `auth`; neither in this repo.
 
@@ -96,7 +96,7 @@ Owned (PRD `DASH`, `../platform/docs/PRD.md`):
 - DASH-13 station selector (Phase 2)
 - DASH-14 line panel (Phase 3)
 - DASH-15 disclaimer visible without scrolling
-- DASH-16 Lottie splash on first load
+- DASH-16 splash on first load: the drawn mark, inline SVG with CSS
 - DASH-17 live controls need a signed-in person with `sim.control`; a visitor sees how to sign in and
   can play the recording with working controls and the incident preset
 - DASH-18 guided tour of six steps, once per browser, again from Bantuan
@@ -105,7 +105,7 @@ Owned (PRD `DASH`, `../platform/docs/PRD.md`):
   (decision 635)
 
 Applicable NFRs: NFR-04 mid-run join, NFR-07 incident propagation ≤ 2 s, NFR-09 i18n ID/EN,
-NFR-10 disclaimer, NFR-11 Lottie splash, NFR-12 data provenance, NFR-13 no credentials,
+NFR-10 disclaimer, NFR-11 splash, NFR-12 data provenance, NFR-13 no credentials,
 NFR-14 public, hosted, NFR-15 contract-first, NFR-16 one framework, NFR-17 standalone repo,
 NFR-18 quality gates, NFR-20 desktop Chrome ≥ 1280×800, NFR-22 readable status,
 NFR-23 no official-product impression.

@@ -21,7 +21,6 @@ RUN pnpm build
 FROM alpine:3.23.3
 RUN apk add --no-cache busybox-extras && adduser -D -H -u 10001 web
 COPY --from=build --chown=web /app/dist /www
-COPY httpd.conf /etc/httpd.conf
 COPY start.sh /start.sh
 USER web
 EXPOSE 5173

@@ -8,4 +8,4 @@ if [ -n "$files" ]; then
   esac
   printf '%s\n' "$files" | xargs sed -i "s/base-domain\.invalid/$BASE_DOMAIN/g"
 fi
-exec busybox-extras httpd -f -p 5173 -h /www -c /etc/httpd.conf
+exec busybox-extras httpd -f -p 5173 -h /www

@@ -80,7 +80,7 @@ test('what the device asks for is on, says so, and stays on; it follows while th
   await expect(page.locator('body')).not.toHaveCSS('color', 'rgb(0, 0, 0)');
 });
 
-test('less motion as a choice: the splash stands still and nothing moves for longer than a frame', async ({ page }) => {
+test('less motion as a choice: nothing moves for longer than a frame', async ({ page }) => {
   await choose(page, 'motion=less');
   await page.goto('/');
   await waitPopulated(page);
