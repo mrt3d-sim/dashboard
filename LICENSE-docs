@@ -2,7 +2,7 @@ Copyright (c) 2026 didapatria
 
 The documentation in this repository (the `docs/` folder and the Markdown files) and generated
 assets (the built app in `dist/`, the recorded fixture `public/mock/bhi-weekday-am-peak.ndjson`,
-the splash `public/splash-*.lottie`, the project mark in `src/assets/brand/` and the generated
+the project mark in `src/assets/brand/` and `src/splash/Mark.tsx`, and the generated
 reference data in `src/reference/`) are licensed under the Creative Commons Attribution 4.0
 International License (CC BY 4.0).
 

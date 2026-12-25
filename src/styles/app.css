@@ -2612,14 +2612,116 @@ p.control-hint {
   justify-content: center;
 }
 
-.splash-player {
+/*
+ * The project mark over a track: the word from left to right, the bar under it, the track with the train, "Sim". The same drawing as on the
+ * loading screen of the viewer, at 1.5 times its speed (1.6 s, `INTRO_MS`). Only moves and fades. Each part rests where it ends.
+ */
+.splash-mark {
+  position: relative;
   width: 200px;
   height: 200px;
+  /* The train comes in from outside. */
+  overflow: hidden;
+  transition:
+    opacity 333ms cubic-bezier(0.33, 0, 0.2, 1),
+    transform 333ms cubic-bezier(0.33, 0, 0.2, 1);
 }
 
-.splash-player canvas {
+.splash[data-leaving] .splash-mark {
+  opacity: 0;
+  transform: scale(0.98);
+}
+
+.splash-mark svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  fill: currentColor;
+  fill-rule: evenodd;
+}
+
+/* A window that comes in from the left over a drawing that stands still. */
+.mark-wipe {
+  position: absolute;
+  left: calc(100% * 38 / 480);
+  width: calc(100% * 404 / 480);
+  height: calc(100% * 12 / 480);
+  overflow: hidden;
+  color: var(--accent);
+  animation: mark-window calc(0.8s / 1.5) cubic-bezier(0.33, 0, 0.2, 1) backwards;
+}
+
+.mark-wipe svg {
+  animation: mark-still calc(0.8s / 1.5) cubic-bezier(0.33, 0, 0.2, 1) backwards;
+}
+
+@keyframes mark-window {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes mark-still {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+.mark-word {
+  top: calc(100% * 141 / 480);
+  width: calc(100% * 256 / 480);
+  height: calc(100% * 58 / 480);
+  color: inherit;
+}
+
+.mark-bar {
+  top: calc(100% * 210 / 480);
+}
+
+.mark-bar,
+.mark-bar svg {
+  animation-delay: calc(0.8s / 1.5);
+  animation-duration: calc(0.4s / 1.5);
+}
+
+.mark-track {
+  top: calc(100% * 392 / 480);
+}
+
+.mark-track,
+.mark-track svg {
+  animation-delay: 0.8s;
+}
+
+.mark-sim {
+  animation: mark-fade calc(0.4s / 1.5) cubic-bezier(0.33, 0, 0.2, 1) calc(2s / 1.5) backwards;
+}
+
+.mark-train {
+  animation:
+    mark-train calc(0.8s / 1.5) cubic-bezier(0.33, 0, 0.2, 1) 0.8s backwards,
+    mark-fade calc(0.2s / 1.5) linear 0.8s backwards;
+}
+
+.mark-lights {
+  fill: var(--accent);
+}
+
+@keyframes mark-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mark-train {
+  from {
+    transform: translateX(calc(-100% * 320 / 480));
+  }
+}
+
+:root[data-motion='less'] .splash-mark * {
+  animation: none;
 }
 
 .splash-skip {

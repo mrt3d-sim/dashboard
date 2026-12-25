@@ -15,6 +15,7 @@ import { I18nProvider, type Lang } from './i18n/I18nProvider';
 import type { SessionUser } from './session/session';
 import type { SessionView } from './session/useSession';
 import { makeDelta } from './state/testMessages';
+import { INTRO_MS, OUTRO_MS } from './splash/Splash';
 import { createStationStore } from './state/store';
 import { makeSession, OPERATOR } from './testApp';
 import { setTheme } from './theme/theme';
@@ -23,7 +24,6 @@ const stream = vi.hoisted(() => ({ player: null, recording: false, play: () => P
 const session = vi.hoisted(() => ({ view: null as SessionView | null }));
 vi.mock('./source/useStream', () => ({ useStream: () => stream }));
 vi.mock('./session/useSession', async (original) => ({ ...(await original<object>()), useSession: () => session.view }));
-vi.mock('@lottiefiles/dotlottie-react', () => ({ DotLottieReact: () => null, setWasmUrl: () => {} }));
 
 const firstSnapshot = JSON.parse(
   readFileSync(resolve(__dirname, '../public/mock/bhi-weekday-am-peak.ndjson'), 'utf8').split('\n')[0] ?? '',
@@ -542,7 +542,8 @@ describe('App splash gate', () => {
       setup();
       expect(screen.queryByRole('banner')).toBeNull();
       expect(screen.getByLabelText(id['splash.loading'])).toBeTruthy();
-      act(() => void vi.advanceTimersByTime(3000));
+      act(() => void vi.advanceTimersByTime(INTRO_MS));
+      act(() => void vi.advanceTimersByTime(OUTRO_MS));
       expect(screen.getByRole('banner')).toBeTruthy();
       expect(sessionStorage.getItem('splashSeen')).toBe('1');
     } finally {

@@ -1,10 +1,10 @@
 import { expect, test } from './helpers';
 
-// The hosted page may run scripts from its own files only, plus the splash's wasm (platform/deploy/Caddyfile).
+// The hosted page may run scripts from its own files only (platform/deploy/Caddyfile).
 test('nothing on the page needs an inline script: splash, theme, views', async ({ page }) => {
   await page.route((url) => url.pathname === '/', async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "script-src 'self' 'wasm-unsafe-eval'" } });
+    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "script-src 'self'" } });
   });
   await page.addInitScript(() => {
     const w = window as Window & { __refused?: string[] };
@@ -18,7 +18,7 @@ test('nothing on the page needs an inline script: splash, theme, views', async (
   page.on('pageerror', (e) => errors.push(String(e)));
 
   await page.goto('/?theme=dark&lang=en');
-  await expect(page.locator('.splash canvas')).toBeVisible();
+  await expect(page.locator('.splash-mark')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('.splash')).toHaveCount(0, { timeout: 5000 });
   await page.keyboard.press('6');
