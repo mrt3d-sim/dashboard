@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Train } from '../contracts/types';
-import { makeSnapshot } from '../state/testMessages';
+import { makePast, makeSnapshot } from '../state/testMessages';
 import { formatDuration } from '../panels/format';
 import { smoothPath } from './curve';
 import { chartModel, createOccupancyBuffer, departure, DWELL_S, placeLabels, recordRuns, scaleTop } from './occupancy';
@@ -158,6 +158,49 @@ describe('occupancy buffer', () => {
     recordRuns(buf, s);
     recordRuns(buf, makeSnapshot(3, { sim_time: '07:13:00' }));
     expect(chartModel(buf, s, 30).incidents).toMatchObject([{ at: h('07:05:00'), to: h('07:12:00'), train: 'TS-12' }]);
+  });
+});
+
+describe('the time before the page (SIM-31)', () => {
+  const stop = (train_id: string, scheduled: string, arrived: string, actual?: string) => ({ train_id, track: 1 as const, scheduled, arrived, ...(actual ? { actual } : {}) });
+
+  it('takes the place of what the page saw of another run, after a jump too small to start over', () => {
+    const buf = createOccupancyBuffer();
+    const incidents = [{ id: 'I1', type: 'train_delay' as const, train_id: 'TS-12', started_at: '07:01:00' }];
+    recordRuns(buf, makeSnapshot(1, { sim_time: '07:06:00', trains: [train('TS-12', '07:08:00', 'boarding', 600)], incidents }));
+    const past = makePast(2, { sim_time: '07:14:00' }, {
+      from: '05:24:00',
+      stops: [stop('TS-12', '07:08:00', '07:01:00', '07:08:00')],
+      incidents: [{ id: 'I0', type: 'train_delay', train_id: 'TS-10', started_at: '06:50:00', cleared_at: '06:58:00' }],
+    });
+    recordRuns(buf, past, past);
+    const m = chartModel(buf, past, 45);
+    expect(m.runs).toMatchObject([{ train: 'TS-12', actArr: h('07:01:00'), actDep: h('07:08:00') }]);
+    expect(m.incidents).toMatchObject([{ id: 'I0', at: h('06:50:00'), to: h('06:58:00'), train: 'TS-10' }]);
+    expect(m.people.every((p) => p.n[0] === 0)).toBe(true);
+  });
+
+  it('reaches back over midnight', () => {
+    const buf = createOccupancyBuffer();
+    const past = makePast(1, { sim_time: '00:05:00' }, { from: '22:15:00', stops: [stop('TS-01', '23:50:00', '23:43:00', '23:50:30')] });
+    recordRuns(buf, past, past);
+    const m = chartModel(buf, past, 45);
+    expect(m.runs.map((r) => [r.actArr, r.actDep])).toEqual([[-1020, -570]]);
+    expect([m.people[0]!.t, m.people.at(-1)!.t]).toEqual([m.from, m.now]);
+  });
+
+  it.each([
+    ['04:50:00', 45, ['04:15:00', '05:00:00']],
+    ['05:10:00', 45, ['04:35:00', '05:00:00']],
+    ['05:36:00', 45, null],
+    ['05:36:00', 120, ['03:46:00', '05:00:00']],
+    ['00:20:00', 45, ['00:00:00', '00:30:00']],
+    ['23:55:00', 45, null],
+  ] as const)('before the opening the station is closed: %s, %i minutes', (sim_time, range, closed) => {
+    const buf = createOccupancyBuffer();
+    const s = makeSnapshot(1, { sim_time });
+    recordRuns(buf, s);
+    expect(chartModel(buf, s, range).closed).toEqual(closed && closed.map(h));
   });
 });
 

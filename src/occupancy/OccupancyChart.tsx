@@ -6,7 +6,7 @@ import type { Span } from '../components/Panel';
 import { StatusBadge } from '../components/StatusBadge';
 import { TrackName } from '../components/TrackName';
 import type { Track } from '../contracts/types';
-import { useI18n } from '../i18n/I18nProvider';
+import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { EMPTY, formatDuration, formatHm } from '../panels/format';
 import { useFacilityName } from '../reference/facilityName';
 import { isClosed } from '../state/simTime';
@@ -108,20 +108,28 @@ function Graph({ m, w, left, right, top, scale, incidentLabel }: { m: ChartModel
     out.push(<line key={`r${at}`} className="g-row" x1={0} x2={w} y1={at} y2={at} />);
   }
 
-  const unknown = (key: string, since: number, from: number, height: number) => {
-    if (since <= m.from) return;
-    const label = t('chart.unrecorded');
-    out.push(<rect key={key} className="g-unknown" x={0} y={from + 1} width={x(since)} height={height - 1} />);
+  /** A stretch of a row with nothing to draw, and why. */
+  const empty = (why: MessageKey, from: number, to: number, y0: number, height: number) => {
+    if (to <= from) return;
+    const label = t(why);
+    const x0 = Math.max(x(from), left);
+    out.push(<rect key={`${why}${y0}`} className="g-empty" x={x(from)} y={y0 + 1} width={x(to) - x(from)} height={height - 1} />);
     // Without runs the reason text stands here instead.
-    if (m.runs.length === 0 || x(since) - left < label.length * CHAR_W_TEXT + 12) return;
+    if (m.runs.length === 0 || x(to) - x0 < label.length * CHAR_W_TEXT + 12) return;
     out.push(
-      <text key={`${key}l`} className="g-note" x={(x(since) + left) / 2} y={from + height / 2 + 4} textAnchor="middle">
+      <text key={`${why}${y0}l`} className="g-note" x={(x0 + x(to)) / 2} y={y0 + height / 2 + 4} textAnchor="middle">
         {label}
       </text>,
     );
   };
-  unknown('since', m.since, BAND.now, 2 * BAND.track);
-  unknown('counted', m.people[0]!.t, PEOPLE_Y, BAND.people);
+  const [shut, opens] = m.closed ?? [m.to, m.to];
+  const noData = (since: number, y0: number, height: number) => {
+    empty('closed.title', shut, opens, y0, height);
+    if (shut > m.from) empty('chart.unrecorded', m.from, Math.min(since, shut), y0, height);
+    else empty('chart.unrecorded', opens, since, y0, height);
+  };
+  noData(m.since, BAND.now, 2 * BAND.track);
+  noData(m.people[0]!.t, PEOPLE_Y, BAND.people);
   out.push(<PeopleArea key="people" people={m.people} x={x} top={top} />);
 
   const at = (s: number | null) => (s === null ? EMPTY : formatHm(s, lang, true));
@@ -324,7 +332,9 @@ export function OccupancyChart({ span }: { span: Span }) {
   const [pointer, setPointer] = useState<number | null>(null);
   const scale = useTextScale();
   const w = Math.max(visible, range * MIN_SCALE * scale);
-  const m = snapshot ? chartModel(buffer, snapshot, range) : null;
+  // Never half a chart: what came before is on its way.
+  const waiting = useStation((s) => s.past === 'awaited') && !buffer.past;
+  const m = snapshot && !waiting ? chartModel(buffer, snapshot, range) : null;
   const top = m ? scaleTop(Math.max(...m.people.map((p) => p.n[0] + p.n[1]))) : 0;
   const at = m && pointer !== null ? m.from + pointer * (m.to - m.from) : null;
 
@@ -334,9 +344,9 @@ export function OccupancyChart({ span }: { span: Span }) {
   }, [w, range]);
 
   /** Why the rows are empty; null once there is a train to draw. */
-  const reason = !snapshot
-    ? t(offline ? 'conn.none' : 'panel.waiting')
-    : m && m.runs.length > 0
+  const reason = !snapshot || !m
+    ? t(offline && !snapshot ? 'conn.none' : 'panel.waiting')
+    : m.runs.length > 0
       ? null
       : t(isClosed(snapshot) ? 'closed.title' : 'chart.empty');
   const choose = (r: RangeMin) => {

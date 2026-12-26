@@ -146,7 +146,8 @@ for (const vp of VIEWPORTS) {
       await expect(page.locator('.mode-chip')).toHaveText('Simulasi 1×');
       await expect(panel(page).getByRole('button', { name: 'Lihat jam sibuk' })).toBeVisible();
       expect(seen.streams).toBe(2);
-      expect(seen.sent.filter((r) => r.includes('/api/'))).toEqual([]);
+      // Only the live stream asks for the past, at the start and after the way back.
+      await expect.poll(() => seen.sent.filter((r) => r.includes('/api/'))).toEqual(['GET /api/v1/state', 'GET /api/v1/state']);
     });
 
     for (const lang of ['id', 'en'] as const) {

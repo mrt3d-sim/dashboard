@@ -1,7 +1,9 @@
 import type { Snapshot } from '../contracts/types';
 import { toSeconds } from '../reference/headway';
 
-const DAY_S = 86_400;
+export const DAY_S = 86_400;
+/** Before 05:00 the station is closed (simulator `internal/simtime` `DayStart`). */
+export const OPENS_S = 5 * 3600;
 /** A bigger step than this between two messages is a jump, not a running clock (or a short connection gap). */
 const JUMP_S = 15 * 60;
 

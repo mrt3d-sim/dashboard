@@ -1,16 +1,14 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import id from '../i18n/id.json';
 import { I18nProvider } from '../i18n/I18nProvider';
-import { createStationStore } from '../state/store';
+import { createStationStore, type StationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
-import { makeSnapshot } from '../state/testMessages';
+import { makePast, makeSnapshot } from '../state/testMessages';
 import { OccupancyChart } from './OccupancyChart';
 
-function setup(snap?: ReturnType<typeof makeSnapshot>) {
-  const store = createStationStore();
-  if (snap) store.receive(snap);
+function show(store: StationStore) {
   render(
     <I18nProvider initialLang="id">
       <StoreProvider store={store}>
@@ -18,6 +16,12 @@ function setup(snap?: ReturnType<typeof makeSnapshot>) {
       </StoreProvider>
     </I18nProvider>,
   );
+}
+
+function setup(snap?: ReturnType<typeof makeSnapshot>) {
+  const store = createStationStore();
+  if (snap) store.receive(snap);
+  show(store);
   return store;
 }
 
@@ -55,5 +59,45 @@ describe('OccupancyChart', () => {
   ])('empty with data', (platform, want) => {
     setup(makeSnapshot(1, { platforms: [JSON.parse(JSON.stringify(platform)) as typeof open] }));
     expect(document.querySelector('.chart-empty')).toHaveTextContent(want);
+  });
+
+  describe('the time before the page', () => {
+    const trains = [{ id: 'TS-12', state: 'boarding' as const, track: 1 as const, load: 0.1, delay_s: 0, position_m: 150, scheduled_departure: '07:03:00' }];
+    const now = { platforms: [open], trains };
+    const said = (key: 'panel.waiting' | 'chart.unrecorded' | 'closed.title') => screen.queryAllByText(id[key]).length;
+    /** Where the line of the people begins, in pixels from the left edge of the plot. */
+    const lineFrom = () => Number(/^M(-?[\d.]+)/.exec(document.querySelector('.g-line')?.getAttribute('d') ?? '')?.[1]);
+
+    beforeEach(() => vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000));
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is waited for, and then drawn from the left edge in every range', async () => {
+      const store = createStationStore();
+      store.setPast('awaited');
+      store.receive(makeSnapshot(100, now));
+      show(store);
+      expect(said('panel.waiting')).toBe(1);
+      expect(document.querySelector('.g-line')).toBeNull();
+      act(() => store.setPast(makePast(100, now)));
+      expect(said('panel.waiting')).toBe(0);
+      for (const range of ['45 mnt', '30 mnt', '2 jam']) {
+        await userEvent.click(screen.getByRole('radio', { name: range }));
+        expect(lineFrom()).toBeLessThanOrEqual(0);
+        expect(said('chart.unrecorded') + said('closed.title')).toBe(0);
+      }
+    });
+
+    it('is not recorded when nobody can say', () => {
+      setup(makeSnapshot(100, now));
+      expect(said('chart.unrecorded')).toBe(2);
+      expect(lineFrom()).toBeGreaterThan(700);
+    });
+
+    it('is closed before the opening, also when nobody can say', () => {
+      const early = { ...now, sim_time: '05:01:00', trains: [{ ...trains[0]!, scheduled_departure: '05:06:30' }] };
+      setup(makeSnapshot(100, early));
+      expect(said('closed.title')).toBe(2);
+      expect(said('chart.unrecorded')).toBe(0);
+    });
   });
 });

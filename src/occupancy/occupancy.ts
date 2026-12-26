@@ -1,18 +1,19 @@
-import type { FacilityId, IncidentType, Snapshot, Track, TrainState } from '../contracts/types';
+import type { FacilityId, Incident, IncidentType, Snapshot, Track, TrainState } from '../contracts/types';
 import { toSeconds } from '../reference/headway';
-import { near, rebuilt } from '../state/simTime';
-import type { StationStore } from '../state/store';
+import { DAY_S, near, OPENS_S, rebuilt } from '../state/simTime';
+import type { Past, StationStore, StoreState } from '../state/store';
 
 /** Dwell between arrival and departure: `assumption`, simulator `internal/config/assumptions.json` `dwell_s`. */
 export const DWELL_S = 420;
 /** People one platform side holds at 100 %: `assumption`, simulator `assumptions.json` `platform_capacity`. */
 export const PLATFORM_CAPACITY = 100;
-/** One count per 15 s of sim time, at any speed: a train empties a platform in about 90 s. */
+/** One count per 15 s of sim time, at any speed, as the simulator counts: a train empties a platform in about 90 s. */
 const SAMPLE_S = 15;
 /** Chart widths in minutes; the last ten lie ahead of now. */
 export const RANGES = [30, 45, 120] as const;
 export type RangeMin = (typeof RANGES)[number];
 export const WINDOW_AHEAD_S = 10 * 60;
+/** 110 minutes, as long as the past that the api knows. */
 const HISTORY_S = Math.max(...RANGES) * 60 - WINDOW_AHEAD_S;
 
 /** SIM-07: a train has arrived once its doors open; it stays at the platform until it departs. */
@@ -59,10 +60,12 @@ export interface OccupancyBuffer {
   /** The last sim time on a time line that counts on past midnight. */
   last: number | null;
   prev: Snapshot | null;
+  /** What it was filled from. */
+  past: Past | null;
 }
 
 export function createOccupancyBuffer(): OccupancyBuffer {
-  return { runs: new Map(), people: [], incidents: new Map(), since: null, last: null, prev: null };
+  return { runs: new Map(), people: [], incidents: new Map(), since: null, last: null, prev: null, past: null };
 }
 
 function run(buf: OccupancyBuffer, train: string, track: Track, scheduled: string, now: number): Run {
@@ -91,12 +94,56 @@ function nowOn(buf: OccupancyBuffer, s: Snapshot): number {
   return buf.last === null ? toSeconds(s.sim_time) : near(s.sim_time, buf.last);
 }
 
-/** Adds one store state; a rebuilt clock (a jump, the recording looping, the return to real time) starts a new buffer. */
-export function recordRuns(buf: OccupancyBuffer, s: Snapshot): void {
+/** At :00, :15, :30 and :45, so that these counts go on from the simulator's. */
+export const countIsDue = (last: number | undefined, now: number): boolean =>
+  last === undefined || Math.floor(now / SAMPLE_S) > Math.floor(last / SAMPLE_S);
+
+/** What the simulator counted until `until`. */
+export function countsUntil({ history }: Past, until: number): PeopleSample[] {
+  const from = near(history.from, until);
+  const pct = (track: Track) => history.platforms.find((p) => p.track === track)?.occupancy_pct ?? [];
+  const on = (n = 0) => Math.round((n / 100) * PLATFORM_CAPACITY);
+  const second = pct(2);
+  return pct(1).map((n, i) => ({ t: from + i * SAMPLE_S, n: [on(n), on(second[i])] }));
+}
+
+function keepIncident(buf: OccupancyBuffer, i: Incident, now: number): void {
+  buf.incidents.set(i.id, {
+    id: i.id,
+    at: near(i.started_at, now),
+    to: i.cleared_at ? near(i.cleared_at, now) : null,
+    type: i.type,
+    ...(i.facility_id ? { facility: i.facility_id } : {}),
+    ...(i.train_id ? { train: i.train_id } : {}),
+  });
+}
+
+/** The time before, as the simulator knows it, in place of what the page saw of it. */
+function fill(buf: OccupancyBuffer, past: Past, now: number): void {
+  const until = near(past.sim_time, now);
+  buf.past = past;
+  buf.since = near(past.history.from, until);
+  buf.people = [...countsUntil(past, until), ...buf.people.filter((p) => p.t > until)];
+  for (const stop of past.history.stops) {
+    const r = run(buf, stop.train_id, stop.track, stop.scheduled, until);
+    r.actArr = near(stop.arrived, until);
+    if (stop.actual) r.actDep = near(stop.actual, until);
+  }
+  // The active ones come back from the state itself.
+  for (const [k, i] of buf.incidents) if ((i.to ?? until) <= until) buf.incidents.delete(k);
+  for (const i of past.history.incidents) keepIncident(buf, i, until);
+}
+
+/**
+ * Adds one store state, and before it what is known of the time before; a rebuilt clock (a jump, the recording looping,
+ * the return to real time) starts a new buffer.
+ */
+export function recordRuns(buf: OccupancyBuffer, s: Snapshot, past?: StoreState['past']): void {
   if (buf.prev && rebuilt(buf.prev, s)) Object.assign(buf, createOccupancyBuffer());
   buf.prev = s;
   const now = nowOn(buf, s);
   buf.last = now;
+  if (past && past !== 'awaited' && past !== buf.past) fill(buf, past, now);
   for (const d of s.recent_departures) {
     const r = run(buf, d.train_id, d.track, d.scheduled, now);
     r.actDep = near(d.actual, now);
@@ -114,20 +161,9 @@ export function recordRuns(buf: OccupancyBuffer, s: Snapshot): void {
       r.actArr = r.watched ? now : Math.min(now, r.schedDep + t.delay_s - DWELL_S);
     }
   }
-  const last = buf.people.at(-1);
-  if (!last || now - last.t >= SAMPLE_S) buf.people.push({ t: now, n: peopleOn(s) });
+  if (countIsDue(buf.people.at(-1)?.t, now)) buf.people.push({ t: now, n: peopleOn(s) });
   for (const i of buf.incidents.values()) if (i.to === null && !s.incidents.some((x) => x.id === i.id)) i.to = now;
-  for (const i of s.incidents) {
-    if (buf.incidents.has(i.id)) continue;
-    buf.incidents.set(i.id, {
-      id: i.id,
-      at: near(i.started_at, now),
-      to: null,
-      type: i.type,
-      ...(i.facility_id ? { facility: i.facility_id } : {}),
-      ...(i.train_id ? { train: i.train_id } : {}),
-    });
-  }
+  for (const i of s.incidents) if (!buf.incidents.has(i.id)) keepIncident(buf, i, now);
   const keepFrom = now - HISTORY_S - DWELL_S;
   for (const [k, r] of buf.runs) if (departure(r, now) < keepFrom) buf.runs.delete(k);
   for (const [k, i] of buf.incidents) if ((i.to ?? now) < keepFrom) buf.incidents.delete(k);
@@ -143,8 +179,10 @@ export interface ChartModel {
   /** Between consecutive departures (both tracks): the midpoint and the gap in seconds. */
   headways: { at: number; s: number }[];
   incidents: ChartIncident[];
-  /** Counts in the window, ending with the one of now. */
+  /** Counts in the window, from the one before its left edge to the one of now. */
   people: PeopleSample[];
+  /** The part of the window between midnight and the opening. */
+  closed: [from: number, to: number] | null;
 }
 
 export function chartModel(buf: OccupancyBuffer, s: Snapshot, range: RangeMin): ChartModel {
@@ -157,8 +195,12 @@ export function chartModel(buf: OccupancyBuffer, s: Snapshot, range: RangeMin): 
   const deps = runs.map((r) => departure(r, now)).filter((t) => t >= from && t <= to).sort((a, b) => a - b);
   const headways = deps.slice(1).map((t, i) => ({ at: (t + deps[i]!) / 2, s: t - deps[i]! }));
   const incidents = [...buf.incidents.values()].filter((i) => (i.to ?? now) >= from && i.at <= to);
-  const people = [...buf.people.filter((p) => p.t >= from && p.t < now), { t: now, n: peopleOn(s) }];
-  return { from, to, now, since: buf.since ?? now, runs, headways, incidents, people };
+  const first = Math.max(0, buf.people.findLastIndex((p) => p.t <= from));
+  const people = [...buf.people.slice(first).filter((p) => p.t < now), { t: now, n: peopleOn(s) }];
+  const midnight = Math.floor(now / DAY_S) * DAY_S;
+  const opens = midnight + OPENS_S;
+  const closed: ChartModel['closed'] = from < opens ? [Math.max(from, midnight), Math.min(opens, to)] : null;
+  return { from, to, now, since: buf.since ?? now, runs, headways, incidents, people, closed };
 }
 
 export interface LabelBox {
@@ -192,8 +234,8 @@ export function occupancyBufferFor(store: StationStore): OccupancyBuffer {
   const buf = createOccupancyBuffer();
   buffers.set(store, buf);
   const record = () => {
-    const s = store.getState().station?.snapshot;
-    if (s) recordRuns(buf, s);
+    const { station, past } = store.getState();
+    if (station) recordRuns(buf, station.snapshot, past);
   };
   record();
   store.subscribe(record);

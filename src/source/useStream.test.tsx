@@ -3,7 +3,7 @@ import { StrictMode, useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../config';
 import { createStationStore } from '../state/store';
-import { makeSnapshot } from '../state/testMessages';
+import { makePast, makeSnapshot } from '../state/testMessages';
 import { useStream, type Stream } from './useStream';
 
 const base: AppConfig = {
@@ -111,6 +111,19 @@ describe('useStream', () => {
     expect(stream.player).toBeNull();
     expect(made.map((m) => m.closed)).toEqual([true, false]);
     unmount();
+  });
+
+  it.each([
+    ['with what came before it', makePast().history],
+    ['without, when that does not load', undefined],
+  ])('the recording plays %s', async (_name, history) => {
+    vi.stubGlobal('WebSocket', class { close() {} });
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(
+      url.endsWith('.ndjson') ? new Response(JSON.stringify(makeSnapshot(7))) : history ? Response.json(history) : new Response('', { status: 404 }),
+    )));
+    render(<Probe config={base} store={createStationStore()} />);
+    await act(async () => expect(await stream.play()).toBe(true));
+    expect(stream.player!.store.getState().past).toEqual(history && { ...makeSnapshot(7), history });
   });
 
   it('?replay=<t0> starts with the recording: no socket, the address stays; the way back opens one', async () => {

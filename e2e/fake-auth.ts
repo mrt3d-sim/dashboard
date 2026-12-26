@@ -72,6 +72,8 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html', 'set-cookie': set('', '') }).end(`<a href="${back.href}">back</a>`);
     return;
   }
+  // Nothing about the past, like an api older than contract 0.5.0 (history.spec.ts has its own answers).
+  if (at === 'GET /api/v1/state') return json(res, 200, {});
   if (pathname.startsWith('/api/v1/control/')) {
     const who = person(req);
     if (!who) return refuse(res, 401, 'unauthenticated');

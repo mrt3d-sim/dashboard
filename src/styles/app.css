@@ -1180,6 +1180,8 @@ input {
   line-height: 1.1;
   font-weight: 500;
   letter-spacing: -0.03em;
+  /* The dash that stands here first is wider than its box; Chromium leaves a grey pixel of it beside the figure. */
+  overflow: clip;
 }
 
 .kpi-value small {
@@ -1437,7 +1439,7 @@ input {
   text-align: right;
 }
 
-.g-unknown {
+.g-empty {
   fill: var(--surface-2);
 }
 
