@@ -237,6 +237,18 @@ describe('the past, which the stream leaves out', () => {
     expect(store.getState().past).toBe(past);
   });
 
+  it('is not waited for longer when the snapshot after a jump does not come', async () => {
+    const { store, source, asked } = setup();
+    source.start();
+    sock().message(makeSnapshot(100));
+    await asked[0]!.answer(makePast(100));
+    sock().message(makeDelta(101, { sim_time: '14:00:00', clock: makeSnapshot().clock }));
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(store.getState().past).toBe('awaited');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store.getState().past).toBeUndefined();
+  });
+
   it('a snapshot in place of the state voids what was known, before anybody sees the new state', async () => {
     const { store, source, asked } = setup();
     source.start();

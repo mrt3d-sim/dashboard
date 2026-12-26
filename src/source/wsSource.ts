@@ -21,17 +21,23 @@ export function createWsSource(o: {
   let attempt = 0;
   let running = false;
   let asked: AbortController | null = null;
+  let patience: ReturnType<typeof setTimeout> | undefined;
+
+  /** An open question is out of date from here on, and the wait for the next answer begins. */
+  function waitForPast(): AbortController {
+    asked?.abort();
+    clearTimeout(patience);
+    patience = setTimeout(() => store.setPast(undefined), PATIENCE_MS);
+    return (asked = new AbortController());
+  }
 
   /** The stream says nothing of the past, so each snapshot of it asks: after a connection, a jump and a reset. */
   async function askForPast(): Promise<void> {
-    asked?.abort();
-    const mine = new AbortController();
-    asked = mine;
+    const mine = waitForPast();
     store.setPast('awaited');
-    const patience = setTimeout(() => asked === mine && store.setPast(undefined), PATIENCE_MS);
     const past = await o.loadPast(mine.signal);
-    clearTimeout(patience);
     if (asked !== mine) return;
+    clearTimeout(patience);
     // An answer that is ahead of the stream is the newer state; the deltas up to it are dropped when they come.
     if (past && past.seq > store.getState().station!.snapshot.seq) store.receive(past);
     else store.setPast(past);
@@ -54,8 +60,7 @@ export function createWsSource(o: {
         store.setConnection('connected');
       } else if (result.kind === 'applied' && result.anew) {
         // Its snapshot comes next and asks again.
-        asked?.abort();
-        asked = null;
+        waitForPast();
       }
     };
     const onEnd = (): void => {
@@ -90,6 +95,7 @@ export function createWsSource(o: {
       timer = null;
       asked?.abort();
       asked = null;
+      clearTimeout(patience);
       const ws = socket;
       socket = null;
       ws?.close();
