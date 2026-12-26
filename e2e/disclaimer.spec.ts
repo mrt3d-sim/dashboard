@@ -120,10 +120,10 @@ for (const vp of [{ width: 1280, height: 800 }, { width: 720, height: 780 }, PHO
     const bar = (await page.locator('.disclaimer-bar').boundingBox())!;
     const head = (await page.locator('.head').boundingBox())!;
     for (const trigger of ['.station-chip', '.clock', '.mode-chip', '.bell', '.lang-button', '.theme-button', '.a11y-button', '.help-button']) {
-      const inSheet = vp === PHONE && !['.station-chip', '.clock', '.mode-chip'].includes(trigger);
+      const inSheet = vp === PHONE && !['.station-chip', '.clock', '.mode-chip', '.a11y-button'].includes(trigger);
       if (inSheet) await page.locator('.header-toggle').click();
-      await page.locator(trigger).click();
-      const menu = page.locator('.menu');
+      await page.locator(inSheet ? `.header-sheet ${trigger}` : trigger).filter({ visible: true }).click();
+      const menu = page.locator('.menu, .a11y-menu').filter({ visible: true });
       await expect(menu).toBeVisible();
       await menu.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
       const box = (await menu.boundingBox())!;

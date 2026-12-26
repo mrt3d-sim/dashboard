@@ -17,6 +17,9 @@ import { ControlsProvider } from '../controls/useControl';
 import { AlertAnnouncer, AlertCenter } from './AlertCenter';
 import { FacilityTable } from './tables';
 
+const say = vi.hoisted(() => vi.fn());
+vi.mock('../header/a11y.js', async (original) => ({ ...(await original<object>()), say }));
+
 const config = readConfig({ VITE_VIEWER_URL: 'http://viewer.test/' }, '');
 
 function mk(over: Partial<Alert> & Pick<Alert, 'id' | 'key'>): Alert {
@@ -74,7 +77,14 @@ describe('FacilityTable', () => {
       incidents: status === 'in_service' ? [] : [{ id: 'inc-0001', type: 'facility_out_of_service', facility_id: facility, started_at: '07:05:00' }],
     });
   /** The table as it reads: groups as `# name`, facilities as their row. */
-  const lines = () => [...document.querySelectorAll('.facility-table tbody tr')].map((tr) => (tr.id ? tr.id.replace('facilities/', '') : `# ${tr.textContent}`));
+  // A group as the eye sees it; for the ear the count is words.
+  const lines = () =>
+    [...document.querySelectorAll('.facility-table tbody tr')].map((tr) => {
+      if (tr.id) return tr.id.replace('facilities/', '');
+      const head = tr.cloneNode(true) as Element;
+      for (const word of head.querySelectorAll('.sr-only')) word.remove();
+      return `# ${head.textContent}`;
+    });
   const group = (name: RegExp) => screen.getByRole('button', { name });
   const search = () => screen.getByRole('searchbox', { name: id['facility.search'] });
   const status = () => document.querySelector('.facility-search [role=status]')!.textContent;
@@ -85,6 +95,7 @@ describe('FacilityTable', () => {
     const user = userEvent.setup();
     setup();
     expect(status()).toBe('Semua 20 fasilitas beroperasi');
+    expect(group(/^Eskalator/)).toHaveAccessibleName('Eskalator 6 dari 6 beroperasi');
     expect(lines()).toEqual([
       '# Eskalator 6/6 beroperasi',
       '# Tangga 7/7 beroperasi',
@@ -284,10 +295,11 @@ describe('AlertCenter', () => {
     expect(past.nextElementSibling!.querySelector('a')).toBeNull();
   });
 
-  it('announces a new alert once, outside the list, and survives an unknown facility id', () => {
+  it('announces a new alert once, outside the list, to "Bacakan" too, and survives an unknown facility id', () => {
     const store = setup();
     act(() => store.receive(makeDelta(101, { alerts: [mk({ id: 'alr-0007', key: 'alert.facility_out_of_service', params: { facility_id: 'XYZ-9' } })] })));
     expect(screen.getByText('Peringatan: XYZ-9 tidak beroperasi')).toHaveAttribute('role', 'status');
+    expect(say).toHaveBeenLastCalledWith('Peringatan: XYZ-9 tidak beroperasi');
     expect(screen.getByRole('link', { name: 'XYZ-9 tidak beroperasi' })).toBeTruthy();
   });
 });

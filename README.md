@@ -21,7 +21,9 @@ data and can play a recording of the morning peak, with its own controls. It rea
 `api` and also runs on its own from that recording. Part of the
 [mrt3d-sim](https://github.com/mrt3d-sim) project.
 
-Text size, high contrast and less motion are behind the accessibility button in the header; they hold on the landing page and in the 3D view too.
+The accessibility button in the header reads the open view aloud with a voice of the browser. It also offers larger text, wider spacing
+("Easier to read"), high contrast and less motion. These choices hold in the other parts of MRT3D Sim too. The panel is one file for all of
+them: `src/header/a11y.js` and `src/styles/a11y.css` are synced copies.
 
 | Light | Dark |
 | --- | --- |

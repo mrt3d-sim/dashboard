@@ -14,11 +14,13 @@
   // what the system asks for, so that stays on whatever the cookie says.
   const choices = {
     text: ['large', 'larger'],
+    read: ['easy'],
     contrast: ['more'],
     motion: ['less'],
     links: ['underline'],
     focus: ['strong'],
     view: ['text'],
+    announce: ['off'],
   };
   const system = {
     contrast: window.matchMedia?.('(prefers-contrast: more)'),

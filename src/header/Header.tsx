@@ -34,6 +34,25 @@ export function Header() {
   const toggle = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, tools, toggle);
+  const first = (
+    <>
+      <AlertsBell />
+      <LanguageMenu />
+      <ThemeMenu />
+    </>
+  );
+  const last = (
+    <>
+      <HelpButton />
+      <ViewerLink className="header-control viewer-link" aria-label={t('link.viewer')}>
+        <ExternalLink size={18} aria-hidden="true" />
+        <span className="tool-label" aria-hidden="true">
+          {t('link.viewer')}
+        </span>
+      </ViewerLink>
+      <Account />
+    </>
+  );
 
   return (
     <header className="head" ref={ref}>
@@ -45,6 +64,12 @@ export function Header() {
         <span className="header-spacer" />
         <Clock />
         <ModeChip />
+        <div className="header-tools">
+          {first}
+          {/* Decision 788: a phone has this one in the header, and the others in the menu beside it. */}
+          <A11yMenu />
+          {last}
+        </div>
         <div className="header-tools-wrap" ref={tools}>
           <button
             ref={toggle}
@@ -61,20 +86,12 @@ export function Header() {
               </span>
             ) : null}
           </button>
-          <div className="header-tools" data-open={open}>
-            <AlertsBell />
-            <LanguageMenu />
-            <ThemeMenu />
-            <A11yMenu />
-            <HelpButton />
-            <ViewerLink className="header-control viewer-link" aria-label={t('link.viewer')}>
-              <ExternalLink size={18} aria-hidden="true" />
-              <span className="tool-label" aria-hidden="true">
-                {t('link.viewer')}
-              </span>
-            </ViewerLink>
-            <Account />
-          </div>
+          {open ? (
+            <div className="header-sheet">
+              {first}
+              {last}
+            </div>
+          ) : null}
         </div>
       </div>
     </header>
