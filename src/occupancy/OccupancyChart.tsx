@@ -14,7 +14,7 @@ import { useStation, useStationStore, useStationThrottled } from '../state/Store
 import { smoothPath, type Point } from './curve';
 import {
   DWELL_S, PLATFORM_CAPACITY, RANGES, chartModel, departure, occupancyBufferFor, placeLabels, scaleTop,
-  type ChartIncident, type ChartModel, type PeopleSample, type RangeMin, type Run,
+  type ChartIncident, type ChartModel, type LabelBox, type PeopleSample, type RangeMin, type Run,
 } from './occupancy';
 
 const KEY = 'occupancyRange';
@@ -194,14 +194,16 @@ function Graph({ m, w, left, right, top, scale, incidentLabel }: { m: ChartModel
   for (const r of next) out.push(<circle key={`p${r.key}`} className="g-dot-sched" cx={x(departure(r, m.now))} cy={dotY} r={4} />);
 
   const incY = INCIDENTS_Y + BAND.incidents / 2;
-  let free = -Infinity;
-  for (const i of m.incidents) {
-    const [a, b] = [Math.max(x(i.at), 0), x(i.to ?? m.now)];
+  const box = (from: number, to: number): LabelBox => ({ x: (from + to) / 2, w: to - from });
+  const lines = m.incidents.map((i): [number, number] => [Math.max(x(i.at), 0), x(i.to ?? m.now)]);
+  const names: LabelBox[] = [];
+  m.incidents.forEach((i, n) => {
+    const [a, b] = lines[n]!;
     const label = incidentLabel(i);
     const width = label.length * CHAR_W_TEXT;
-    // Behind the end of the line, unless the edge or the line of now is in the way.
-    const after = b + 8 + width <= right && (nx <= b || nx > b + 8 + width);
-    const from = after ? b + 8 : a - 10 - width;
+    const others = lines.toSpliced(n, 1).map(([from, to]) => box(from - 6, to + 4));
+    // Behind the end of the line, or else before its start; left out when the edge, now or another incident is in the way of both.
+    const from = [b + 8, a - 10 - width].find((at) => placeLabels({ left, right, taken: [{ x: nx, w: 2 }, ...others, ...names], labels: [box(at, at + width)] })[0]);
     out.push(
       <g key={`i${i.id}`} className="g-inc" data-active={i.to === null}>
         <line x1={a} x2={b} y1={incY} y2={incY} />
@@ -209,14 +211,14 @@ function Graph({ m, w, left, right, top, scale, incidentLabel }: { m: ChartModel
         {i.to === null ? null : <circle cx={b} cy={incY} r={3.5} />}
       </g>,
     );
-    if (from < Math.max(left, free) || from + width > right) continue;
+    if (from === undefined) return;
+    names.push(box(from, from + width));
     out.push(
       <text key={`il${i.id}`} className="g-inc-lbl" x={from} y={incY + 4}>
         {label}
       </text>,
     );
-    free = from + width + 8;
-  }
+  });
 
   out.push(<line key="now" className="g-now" x1={nx} x2={nx} y1={2} y2={BASE} />);
   out.push(

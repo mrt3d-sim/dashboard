@@ -99,5 +99,18 @@ describe('OccupancyChart', () => {
       expect(said('closed.title')).toBe(2);
       expect(said('chart.unrecorded')).toBe(0);
     });
+
+    it('the name of an incident does not run into the line of the next one', async () => {
+      const late = { id: 'I1', type: 'train_delay' as const, train_id: 'TS-10', started_at: '06:36:00', cleared_at: '06:43:00' };
+      const down = { id: 'I2', type: 'facility_out_of_service' as const, facility_id: 'ESC-P2' as const, started_at: '06:45:00' };
+      const store = setup(makeSnapshot(100, { ...now, incidents: [down] }));
+      act(() => store.setPast(makePast(100, { ...now, incidents: [down] }, { incidents: [late] })));
+      await userEvent.click(screen.getByRole('radio', { name: '2 jam' }));
+      const lines = [...document.querySelectorAll('.g-inc > line')].map((l) => [Number(l.getAttribute('x1')), Number(l.getAttribute('x2'))] as const);
+      expect(lines).toHaveLength(2);
+      const name = screen.getByText('TS-10 terlambat');
+      const [from, to] = [Number(name.getAttribute('x')), Number(name.getAttribute('x')) + 15 * 6.6];
+      expect(lines.filter(([a, b]) => from < b && a < to)).toEqual([]);
+    });
   });
 });
