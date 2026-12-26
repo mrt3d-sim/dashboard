@@ -481,7 +481,7 @@ for (const [width, height, max] of [[390, 844, 2], [1280, 800, 3], [1440, 900, 3
       }
     }
     if (width < 600) await page.getByRole('button', { name: /^Menu/ }).click();
-    await page.locator('.bell').click();
+    await page.locator('.bell').filter({ visible: true }).click();
     await expect(page.getByRole('dialog', { name: 'Peringatan' }).getByRole('button', { name: /^Hapus insiden: / })).toHaveCount(3);
     await page.getByRole('dialog', { name: 'Peringatan' }).getByRole('button', { name: /^Hapus insiden: / }).last().click({ trial: true });
   });

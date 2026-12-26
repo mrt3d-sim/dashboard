@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { lessMotion, type A11yKey } from '../a11y/a11y';
+import { lessMotion } from '../a11y/a11y';
 
 export type ThemePref = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
@@ -8,7 +8,7 @@ export type ResolvedTheme = 'light' | 'dark';
 declare global {
   interface Window {
     /** public/head.js: keeps a choice in the cookie that every app reads (decisions 580 and 635); an empty value removes it. */
-    sharePref(name: 'theme' | 'lang' | A11yKey, value: string): void;
+    sharePref(name: string, value: string): void;
   }
 }
 

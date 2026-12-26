@@ -4,7 +4,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['work', 'dist', 'dist-live', 'coverage', 'playwright-report', 'test-results', 'src/contracts/*schema.d.ts'] },
+  { ignores: ['work', 'dist', 'dist-live', 'coverage', 'playwright-report', 'test-results', 'src/contracts/*schema.d.ts', 'src/header/a11y.js'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

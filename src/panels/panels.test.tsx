@@ -113,7 +113,8 @@ describe('HeadwayPanel', () => {
   it('shows the actual and the timetabled gap of the same two trains', () => {
     setup();
     // TS-05 (07:59:00, left 07:59:04) and TS-06 (08:00:00).
-    expect(figures()).toEqual([`0′56″${id['headway.current']}`, `1′00″${id['headway.scheduled']}`]);
+    // The second one is for the ear.
+    expect(figures()).toEqual([`0′56″0 menit 56 detik${id['headway.current']}`, `1′00″1 menit 0 detik${id['headway.scheduled']}`]);
   });
   it('shows neither figure after one departure', () => {
     setup('id', makeSnapshot(1, { recent_departures: snapshot.recent_departures.slice(-1) }));
