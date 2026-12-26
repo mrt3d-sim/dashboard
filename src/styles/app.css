@@ -1437,7 +1437,7 @@ input {
   text-align: right;
 }
 
-.g-unknown {
+.g-empty {
   fill: var(--surface-2);
 }
 

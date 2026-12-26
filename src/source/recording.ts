@@ -17,14 +17,13 @@ export function parseRecording(text: string): StreamMessage[] {
 }
 
 /**
- * The messages `[from, to)` that bring a playback about to apply `next` to `time`. Forward: all in between, so the chart
- * and the alerts keep their history. Back: from the last snapshot before that time.
+ * The messages `[from, to)` that bring a playback about to apply `next` to `time`, so that the chart and the alerts have
+ * their history. Forward: all in between. Back: all from the first one on.
  */
 export function seek(messages: readonly StreamMessage[], next: number, time: string): [from: number, to: number] {
   const after = messages.findIndex((m) => m.sim_time > time);
   const to = Math.max(1, after < 0 ? messages.length : after);
-  if (to >= next) return [next, to];
-  return [Math.max(0, messages.findLastIndex((m, i) => i < to && m.type === 'snapshot')), to];
+  return [to >= next ? next : 0, to];
 }
 
 export interface Preset {

@@ -91,6 +91,12 @@ Mono (SIL OFL 1.1, via `@fontsource-variable`), Lucide icons (ISC).
   the station view while the station is closed. Pause, speed, jump and the preset "Insiden" /
   "Incident", which goes to just before an escalator fails, act on the playback only; nothing is sent.
   "Lihat waktu nyata" / "See real time" returns to the live stream.
+- The past: the chart and the figures of the last hour are full as soon as they are there, after a jump and in the
+  recording too. The stream leaves the past out, so the page asks for it after each `snapshot`
+  (`GET /api/v1/state?history=true`: the 110 minutes before it, about 1 KB compressed) and counts on from there every 15 s.
+  Until the answer, five seconds at most, they say "Menunggu data…" / "Waiting for data…"; a later answer still fills them.
+  The recording has its own in `public/mock/bhi-weekday-am-peak.history.json`. Before 05:00 the chart says
+  "Stasiun tutup" / "Station closed". "Belum terekam" / "Not recorded" is left for what nobody can say, as with an older `api`.
 - `?replay=` in the address says what the tab shows, and the switch keeps it up to date. `replay=<unix seconds>`
   plays the recording as if its first message had played at that moment, so two tabs with the same number, or this
   dashboard and the viewer, show the same second; it goes round every 3301 seconds. `replay=off`, anything else and
