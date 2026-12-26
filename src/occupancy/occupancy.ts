@@ -1,6 +1,6 @@
 import type { FacilityId, Incident, IncidentType, Snapshot, Track, TrainState } from '../contracts/types';
 import { toSeconds } from '../reference/headway';
-import { DAY_S, near, OPENS_S, rebuilt } from '../state/simTime';
+import { ago, DAY_S, near, OPENS_S, rebuilt } from '../state/simTime';
 import type { Past, StationStore, StoreState } from '../state/store';
 
 /** Dwell between arrival and departure: `assumption`, simulator `internal/config/assumptions.json` `dwell_s`. */
@@ -110,7 +110,7 @@ export function countsUntil({ history }: Past, until: number): PeopleSample[] {
 function keepIncident(buf: OccupancyBuffer, i: Incident, now: number): void {
   buf.incidents.set(i.id, {
     id: i.id,
-    at: near(i.started_at, now),
+    at: ago(i.started_at, now),
     to: i.cleared_at ? near(i.cleared_at, now) : null,
     type: i.type,
     ...(i.facility_id ? { facility: i.facility_id } : {}),

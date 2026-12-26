@@ -13,6 +13,12 @@ export function near(t: string, now: number): number {
   return s + DAY_S * Math.round((now - s) / DAY_S);
 }
 
+/** `t` on that line as a time that has been: its last occurrence up to `now`, also when that is more than twelve hours ago. */
+export function ago(t: string, now: number): number {
+  const at = near(t, now);
+  return at > now ? at - DAY_S : at;
+}
+
 /**
  * The simulator built the day anew: a jump either way, the recording looping, another day type, the return to real time.
  * Midnight is none of these, even when it changes the day type.

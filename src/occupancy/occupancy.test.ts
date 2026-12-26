@@ -159,6 +159,13 @@ describe('occupancy buffer', () => {
     recordRuns(buf, makeSnapshot(3, { sim_time: '07:13:00' }));
     expect(chartModel(buf, s, 30).incidents).toMatchObject([{ at: h('07:05:00'), to: h('07:12:00'), train: 'TS-12' }]);
   });
+
+  it('an incident that is on for more than twelve hours is there from the left edge', () => {
+    const buf = createOccupancyBuffer();
+    const s = makeSnapshot(1, { sim_time: '18:00:00', incidents: [{ id: 'I1', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '05:30:00' }] });
+    recordRuns(buf, s);
+    expect(chartModel(buf, s, 45).incidents).toMatchObject([{ at: h('05:30:00'), to: null }]);
+  });
 });
 
 describe('the time before the page (SIM-31)', () => {
