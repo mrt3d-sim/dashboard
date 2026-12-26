@@ -7,6 +7,7 @@ import { Tabs } from '../components/Tabs';
 import type { Alert, Severity } from '../contracts/types';
 import { ControlResult } from '../controls/ControlResult';
 import { useControl } from '../controls/useControl';
+import { say } from '../header/a11y.js';
 import { useHeightVar } from '../header/heightVar';
 import { useControlsOff } from '../header/mode';
 import { useI18n } from '../i18n/I18nProvider';
@@ -203,6 +204,8 @@ export function AlertAnnouncer({ view }: { view: ViewId }) {
   const top = log[0];
   const said = top && !top.cleared ? `${t(`severity.${top.alert.severity}`)}: ${alertText(t, top.alert)}` : '';
   const urgent = top?.alert.severity === 'critical';
+  // "Bacakan" made its list at the start: without this it would pass over what has happened since.
+  useEffect(() => say(said), [said]);
   return (
     <>
       <p className="sr-only" role="status">

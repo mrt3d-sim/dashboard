@@ -17,6 +17,9 @@ import { ControlsProvider } from '../controls/useControl';
 import { AlertAnnouncer, AlertCenter } from './AlertCenter';
 import { FacilityTable } from './tables';
 
+const say = vi.hoisted(() => vi.fn());
+vi.mock('../header/a11y.js', async (original) => ({ ...(await original<object>()), say }));
+
 const config = readConfig({ VITE_VIEWER_URL: 'http://viewer.test/' }, '');
 
 function mk(over: Partial<Alert> & Pick<Alert, 'id' | 'key'>): Alert {
@@ -292,10 +295,11 @@ describe('AlertCenter', () => {
     expect(past.nextElementSibling!.querySelector('a')).toBeNull();
   });
 
-  it('announces a new alert once, outside the list, and survives an unknown facility id', () => {
+  it('announces a new alert once, outside the list, to "Bacakan" too, and survives an unknown facility id', () => {
     const store = setup();
     act(() => store.receive(makeDelta(101, { alerts: [mk({ id: 'alr-0007', key: 'alert.facility_out_of_service', params: { facility_id: 'XYZ-9' } })] })));
     expect(screen.getByText('Peringatan: XYZ-9 tidak beroperasi')).toHaveAttribute('role', 'status');
+    expect(say).toHaveBeenLastCalledWith('Peringatan: XYZ-9 tidak beroperasi');
     expect(screen.getByRole('link', { name: 'XYZ-9 tidak beroperasi' })).toBeTruthy();
   });
 });
