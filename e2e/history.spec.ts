@@ -122,6 +122,12 @@ test('the recording: the same at its start, after its jumps and in its second ro
     await expect(page.locator('.clock-sim')).toContainText(time.replace(':', '.'));
     await expectFull(page, drawn);
   }
+  // Its last minute, and on into the second round.
+  await panel.getByText('30×', { exact: true }).click();
+  await panel.getByRole('button', { name: 'Lanjutkan' }).click();
+  await expect(page.locator('.clock-sim')).toContainText('06.5');
+  await panel.getByRole('button', { name: 'Jeda' }).click();
+  await expectFull(page, drawn);
 });
 
 test('before the opening the chart says that the station is closed', async ({ page }) => {
