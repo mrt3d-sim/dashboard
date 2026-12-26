@@ -85,8 +85,7 @@ Mono (SIL OFL 1.1, via `@fontsource-variable`), Lucide icons (ISC).
   that it has ended.
 - Mode chip beside the clock, always there: "Waktu nyata" / "Real time", "Simulasi 10×" / "Simulation 10×",
   "Dijeda" / "Paused", "Rekaman jam sibuk" / "Peak-hour recording", or the state of the connection.
-- Recording: the dashboard opens in real time at any hour, unless `?replay=` says otherwise (the 3D view opens on the recording when
-  the station is quiet or closed).
+- Recording: the dashboard opens in real time at any hour, like the 3D view, unless `?replay=` says otherwise.
   "Lihat jam sibuk" / "See the peak hour" switches this browser tab to the recording (a weekday morning, 06:55 to 07:50,
   about 2 MB, loaded on request). The button stands in Kontrol for everybody who may not use the live controls, and on
   the station view while the station is closed. Pause, speed, jump and the preset "Insiden" /
