@@ -1758,6 +1758,8 @@ a.btn {
 /* ---------- tables ---------- */
 /* Wider than its panel (WideTable): it scrolls there, not the page; the padding is room for the focus ring. */
 .wide-table[tabindex] {
+  /* The words for the ear stand in it too, or they make the page wider. */
+  position: relative;
   overflow-x: auto;
   margin: -6px;
   padding: 6px;
