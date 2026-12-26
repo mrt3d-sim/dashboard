@@ -368,7 +368,7 @@ export function OccupancyChart({ span }: { span: Span }) {
     <section className="panel occupancy" data-area="occupancy" data-span={span} aria-labelledby={`${id}-title`}>
       <div className="chart-head">
         <h2 id={`${id}-title`}>{t('chart.title')}</h2>
-        <ul className="chart-legend" aria-label={t('chart.legend')}>
+        <ul className="chart-legend" data-silent aria-label={t('chart.legend')}>
           <li>
             <i className="lg-run" aria-hidden="true" />
             {t('chart.legend.actual')}
@@ -390,7 +390,7 @@ export function OccupancyChart({ span }: { span: Span }) {
         />
       </div>
       <div className="chart-body">
-        <div className="chart-rows" style={{ gridTemplateRows: ROWS }}>
+        <div className="chart-rows" data-silent style={{ gridTemplateRows: ROWS }}>
           {TRACKS.map((track) => {
             const p = snapshot?.platforms.find((x) => x.track === track);
             return (
@@ -428,7 +428,7 @@ export function OccupancyChart({ span }: { span: Span }) {
           </div>
         ) : null}
       </div>
-      <p className="chart-note">{t('chart.note', { n: DWELL_S / 60, cap: PLATFORM_CAPACITY })}</p>
+      <p className="chart-note" data-silent>{t('chart.note', { n: DWELL_S / 60, cap: PLATFORM_CAPACITY })}</p>
     </section>
   );
 }

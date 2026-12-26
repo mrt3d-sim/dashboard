@@ -10,15 +10,16 @@ import { facilitiesDown, kpiBufferFor, kpis } from './kpis';
 
 const REFRESH_MS = 500;
 
-/** `of` and `unit` stand small beside the figure; `alert` turns the note into the reason the figure is not as it should be. */
-function Figure({ label, hint, value, of, note, alert = false }: { label: MessageKey; hint?: string; value: string; of?: string | undefined; note: ReactNode; alert?: boolean }) {
+/** `of` stands small beside the figure; `said` is the two in words, for a voice; `alert` turns the note into the reason the figure is not as it should be. */
+function Figure({ label, hint, value, of, said, note, alert = false }: { label: MessageKey; hint?: string; value: string; of?: string | undefined; said?: string | undefined; note: ReactNode; alert?: boolean }) {
   const { t } = useI18n();
   return (
     <dl className="kpi" title={hint}>
       <dt>{t(label)}</dt>
       <dd className="kpi-value num">
-        <b>{value}</b>
-        {of ? <small>{of}</small> : null}
+        <b aria-hidden={said !== undefined || undefined}>{value}</b>
+        {of ? <small aria-hidden={said !== undefined || undefined}>{of}</small> : null}
+        {said ? <span className="sr-only">{said}</span> : null}
       </dd>
       <dd className="kpi-note" data-alert={alert || undefined}>
         {note}
@@ -105,6 +106,7 @@ export function KpiCards() {
         label="kpi.facilities"
         value={s ? String(total - down.length) : EMPTY}
         of={s ? `/${total}` : undefined}
+        said={s ? t('facility.group.count', { n: total - down.length, of: total }) : undefined}
         alert={down.length > 0}
         note={
           !s

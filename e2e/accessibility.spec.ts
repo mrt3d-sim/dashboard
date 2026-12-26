@@ -98,8 +98,9 @@ test('"Bacakan" says the view that is open: a row in one go, a duration in words
   const said = await page.evaluate(() => (window as unknown as { said: string[] }).said);
   expect(said[0]).toBe('Kereta');
   expect(said).toEqual(expect.arrayContaining(['Kereta, Jalur, Status, Muatan, Jadwal berangkat, Terlambat', '7 menit 20 detik', expect.stringMatching(/^TS-10, Jalur 1, 06\.53\.50, 06\.53\.50/)]));
-  // The table under the chart is there for a screen reader; "Lewati ke isi utama" and the ranges of the chart are controls.
-  expect(said.filter((text) => /^Okupansi jalur per kereta|^Lewati|45 mnt|2 jam/.test(text))).toEqual([]);
+  // The table under the chart is there for a screen reader; "Lewati ke isi utama" and the ranges of the chart are controls;
+  // the legend, the names of the rows and the note mean nothing without the chart.
+  expect(said.filter((text) => /^Okupansi jalur per kereta|^Lewati|45 mnt|2 jam|^Aktual|^Orang di peron|^Blok = /.test(text))).toEqual([]);
 
   await button(page).click();
   await page.keyboard.press('Escape');
