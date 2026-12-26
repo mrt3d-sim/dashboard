@@ -8,6 +8,6 @@
 - UI text through i18n catalogs (ID default, EN toggle); alert text resolves from message keys.
 - Styling uses the design tokens in `../platform/docs/DESIGN.md` (light and dark, `tokens.css` synced from platform, imported
   by `main.tsx`).
-- Splash: one dotLottie, skippable, static frame under `prefers-reduced-motion`.
+- Splash: inline SVG moved by CSS, skippable, at rest with less motion.
 - Mock mode is a data source swap, not a code fork: same components, fixture instead of socket.
 - Config only through `import.meta.env.VITE_*`; names documented in `.env.example`.
