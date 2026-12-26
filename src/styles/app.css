@@ -1373,11 +1373,14 @@ input {
 
 .chart-empty {
   position: absolute;
+  /* Centred in the plot alone: over the whole chart it lies on the names of the rows. */
+  grid-column: 2;
   top: 3.75rem;
   left: 50%;
   translate: -50% -50%;
+  box-sizing: border-box;
   width: max-content;
-  max-width: min(100%, 44ch);
+  max-width: min(100%, 44ch + 2 * var(--space-3));
   margin: 0;
   padding: var(--space-1) var(--space-3);
   background: var(--plot);
@@ -3387,6 +3390,12 @@ html[data-tour='6'] .rail {
 
   .chart-people > :first-child {
     max-width: 4rem;
+  }
+
+  /* Many lines here: they grow down from the first row, not up over the choice of the range. */
+  .chart-empty {
+    top: 1.125rem;
+    translate: -50% 0;
   }
 
   .rail {

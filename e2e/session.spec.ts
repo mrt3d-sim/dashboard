@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { clockTime, expect, setLang, signIn, skipSplash, STREAM, test, waitPopulated } from './helpers';
+import { choose, clockTime, expect, layoutFaults, setLang, signIn, skipSplash, STREAM, test, waitPopulated } from './helpers';
 
 // Live build against e2e/fake-auth.ts: who may do what (DASH-17), and the recording for everybody (decision 232).
 const base = JSON.parse(readFileSync('public/mock/bhi-weekday-am-peak.ndjson', 'utf8').split('\n')[0]!);
@@ -263,6 +263,16 @@ test.describe('1280x800', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(panel(page).getByRole('button', { name: 'Jeda' })).toBeEnabled();
   });
+
+  for (const prefs of ['read=easy', 'read=easy&text=larger']) {
+    test(`the api out of reach, ${prefs}: the words in the empty chart are whole on a phone`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await choose(page, prefs);
+      await open(page, { offline: true, view: '#station' });
+      await expect(page.locator('.chart-empty')).toBeVisible();
+      await expect.poll(() => layoutFaults(page)).toEqual([]);
+    });
+  }
 
   test('the api out of reach: the recording still plays', async ({ page }) => {
     await open(page, { offline: true, view: '#station' });
