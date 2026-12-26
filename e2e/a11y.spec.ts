@@ -45,12 +45,23 @@ test('axe finds no violations with the mode popover and the alerts center open',
   test.slow();
   for (const trigger of ['.station-chip', '.clock', '.bell', '.theme-button', '.a11y-button', '.help-button', '.account-button']) {
     await page.locator(trigger).click();
-    await page.locator('.menu').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    await page.locator('.menu, .a11y-menu:not([hidden])').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const violations = await wcagViolations(page);
     expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
     await page.keyboard.press('Escape');
   }
 });
+
+for (const prefs of ['theme=dark', 'theme=light&contrast=more', 'theme=dark&contrast=more', 'theme=light&read=easy&text=larger']) {
+  test(`axe finds no violations with the accessibility panel open: ${prefs}`, async ({ page }) => {
+    await choose(page, prefs);
+    await page.reload();
+    await page.locator('.a11y-button').click();
+    await page.locator('.a11y-menu').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const violations = await wcagViolations(page, { 'color-contrast-enhanced': { enabled: prefs.includes('contrast') } });
+    expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
+  });
+}
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`axe finds no violations with the facility list open, a press to confirm, the shortcuts off and a marked row: ${scheme}`, async ({ page }) => {
@@ -121,6 +132,8 @@ for (const [scheme, prefs, width, height] of [
   ['dark', 'contrast=more', 1280, 800],
   ['light', 'text=larger', 1280, 800],
   ['light', 'text=larger', 320, 640],
+  ['light', 'read=easy', 1280, 800],
+  ['light', 'read=easy&text=larger', 320, 640],
 ] as const) {
   test(`axe and the layout hold in every view on a bad day: ${scheme}, ${prefs}, ${width}x${height}`, async ({ page }) => {
     test.slow();

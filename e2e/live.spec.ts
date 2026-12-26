@@ -175,7 +175,7 @@ test.describe('live api', () => {
     await expect(page.locator('.clock-sim')).toHaveText(/^08\.0/);
     await page.getByRole('link', { name: 'Kereta' }).click();
     const block = page.locator('[data-area=headway] .stat-block', { hasText: 'Selang terjadwal' });
-    await expect(block.locator('.stat')).toHaveText('5′00″');
+    await expect(block.locator('.stat [aria-hidden]')).toHaveText('5′00″');
   });
 
   test('720 px window: speed, inject and clear (decision 26)', async ({ page }) => {

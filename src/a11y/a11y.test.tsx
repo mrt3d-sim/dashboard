@@ -5,12 +5,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppContextProvider } from '../AppContext';
 import { A11yMenu } from '../header/A11yMenu';
-import en from '../i18n/en.json';
-import id from '../i18n/id.json';
-import { I18nProvider, type Lang } from '../i18n/I18nProvider';
+import { CHOICES, WORDS } from '../header/a11y.js';
+import { I18nProvider } from '../i18n/I18nProvider';
 import { makeApp } from '../testApp';
 import { setTheme } from '../theme/theme';
-import { lessMotion, setA11y } from './a11y';
+import { lessMotion } from './a11y';
 
 const { dataset } = document.documentElement;
 const CONTRAST = '(prefers-contrast: more)';
@@ -42,11 +41,14 @@ afterEach(() => {
 });
 
 describe('head script: accessibility choices (decision 635)', () => {
-  it('puts each known choice on <html> before the first paint, and nothing it does not know', () => {
-    setCookie('theme=sim&text=larger&contrast=more&motion=less&links=underline&focus=strong&view=text');
+  it.each(Object.entries(CHOICES).flatMap(([name, values]) => values.map((value) => [name, value])))('puts %s=%s of the shared panel on <html> before the first paint', (name, value) => {
+    setCookie(`theme=sim&${name}=${value}`);
     runHeadScript();
-    expect({ ...dataset }).toEqual({ text: 'larger', contrast: 'more', motion: 'less', links: 'underline', focus: 'strong', view: 'text' });
-    setCookie('text=huge&contrast=less&motion=1&links=&announce=off&extra=1');
+    expect({ ...dataset }).toEqual({ [name!]: value });
+  });
+
+  it('puts nothing there that it does not know', () => {
+    setCookie('text=huge&contrast=less&motion=1&links=&extra=1');
     runHeadScript();
     expect({ ...dataset }).toEqual({});
   });
@@ -57,110 +59,73 @@ describe('head script: accessibility choices (decision 635)', () => {
     runHeadScript();
     expect({ ...dataset }).toEqual({ contrast: 'more', motion: 'less' });
     expect(document.cookie).toBe('mrt3d_prefs=contrast=less');
-    act(() => setA11y({ contrast: '', motion: '' }));
+    window.sharePref('contrast', '');
+    window.sharePref('motion', '');
     expect({ ...dataset }).toEqual({ contrast: 'more', motion: 'less' });
     change(MOTION, false);
     expect({ ...dataset }).toEqual({ contrast: 'more' });
   });
 
   it('keeps the keys of the others: theme, language, and what this app does not know', () => {
-    setCookie('theme=dark&lang=en&announce=off');
-    act(() => setA11y({ text: 'large' }));
-    expect(document.cookie).toBe('mrt3d_prefs=theme=dark&lang=en&announce=off&text=large');
+    setCookie('theme=dark&lang=en&rate=125');
+    window.sharePref('text', 'large');
+    expect(document.cookie).toBe('mrt3d_prefs=theme=dark&lang=en&rate=125&text=large');
     act(() => setTheme('light'));
-    expect(document.cookie).toBe('mrt3d_prefs=theme=light&lang=en&announce=off&text=large');
+    expect(document.cookie).toBe('mrt3d_prefs=theme=light&lang=en&rate=125&text=large');
     expect(dataset['text']).toBe('large');
-    act(() => setA11y({ text: '' }));
-    expect(document.cookie).toBe('mrt3d_prefs=theme=light&lang=en&announce=off');
+    window.sharePref('text', '');
+    expect(document.cookie).toBe('mrt3d_prefs=theme=light&lang=en&rate=125');
     expect(dataset['text']).toBeUndefined();
     act(() => setTheme('system'));
   });
 
   it('holds for the open page in a browser that keeps no cookies, and is not kept elsewhere', () => {
     vi.spyOn(document, 'cookie', 'get').mockReturnValue('');
-    act(() => setA11y({ text: 'large' }));
-    act(() => setA11y({ links: 'underline' }));
+    window.sharePref('text', 'large');
+    window.sharePref('links', 'underline');
     act(() => void window.dispatchEvent(new Event('focus')));
     expect({ ...dataset }).toEqual({ text: 'large', links: 'underline' });
     expect(localStorage.getItem('text')).toBeNull();
   });
 });
 
-function openMenu(lang: Lang = 'id') {
-  render(
-    <I18nProvider initialLang={lang}>
-      <AppContextProvider value={makeApp({ config: { ...makeApp().config, webUrl: 'http://web.test/' } })}>
-        <A11yMenu />
-      </AppContextProvider>
-    </I18nProvider>,
-  );
-  return userEvent.click(screen.getByRole('button', { name: (lang === 'id' ? id : en)['a11y.title'] }));
-}
+describe('A11yMenu: the shared panel under its button', () => {
+  const { title, motion, more } = WORDS.id;
+  const show = async (lang: 'id' | 'en' = 'id') => {
+    document.documentElement.lang = lang;
+    render(
+      <I18nProvider initialLang={lang}>
+        <AppContextProvider value={makeApp({ config: { ...makeApp().config, webUrl: 'http://web.test/' } })}>
+          <A11yMenu />
+        </AppContextProvider>
+      </I18nProvider>,
+    );
+    const button = screen.getByRole('button', { name: WORDS[lang].title });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(button);
+    return button;
+  };
 
-describe('A11yMenu', () => {
-  it('every choice is a named switch or size, shown and kept at once', async () => {
-    await openMenu();
-    await userEvent.click(screen.getByRole('radio', { name: id['a11y.text.larger'] }));
-    expect(screen.getByRole('radio', { name: id['a11y.text.larger'] })).toBeChecked();
-    for (const key of ['contrast', 'motion', 'links', 'focus', 'view'] as const) {
-      const choice = screen.getByRole('switch', { name: id[`a11y.${key}`] });
-      expect(choice).not.toBeChecked();
-      await userEvent.click(choice);
-      expect(choice).toBeChecked();
-    }
-    expect(document.cookie).toBe('mrt3d_prefs=text=larger&contrast=more&motion=less&links=underline&focus=strong&view=text');
+  it('opens with the focus on it, a choice counts at once, and Escape leads back to the button', async () => {
+    const button = await show();
+    expect(screen.getByRole('dialog', { name: title! })).toHaveFocus();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(screen.getByRole('switch', { name: motion! }));
     expect(lessMotion()).toBe(true);
-    await userEvent.click(screen.getByRole('switch', { name: id['a11y.motion'] }));
-    expect(lessMotion()).toBe(false);
-    expect(screen.getByRole('switch', { name: id['a11y.view'] })).toHaveAccessibleDescription(id['a11y.view.hint']);
+    expect(document.cookie).toBe('mrt3d_prefs=motion=less');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button).toHaveFocus();
   });
 
-  it('a switch that the device asks for is on, says why, and does nothing', async () => {
-    const change = systemAsks(CONTRAST);
-    runHeadScript();
-    await openMenu();
-    const contrast = screen.getByRole('switch', { name: id['a11y.contrast'] });
-    expect(contrast).toBeChecked();
-    expect(contrast).toHaveAttribute('aria-disabled', 'true');
-    expect(contrast).toHaveAccessibleDescription(id['a11y.system']);
-    await userEvent.click(contrast);
-    expect(contrast).toBeChecked();
-    expect(document.cookie).toBe('');
-    change(CONTRAST, false);
-    expect(contrast).not.toBeChecked();
-    expect(contrast).not.toHaveAttribute('aria-disabled');
-  });
-
-  it('chosen here and asked for by the device: once the device stops, the switch works again', async () => {
-    setCookie('contrast=more');
-    const change = systemAsks(CONTRAST);
-    runHeadScript();
-    await openMenu();
-    const contrast = screen.getByRole('switch', { name: id['a11y.contrast'] });
-    expect(contrast).toHaveAttribute('aria-disabled', 'true');
-    change(CONTRAST, false);
-    expect(contrast).toBeChecked();
-    await userEvent.click(contrast);
-    expect(contrast).not.toBeChecked();
-  });
-
-  it('follows another tab, and "Reset all" leaves theme, language and the announcements of the 3D view alone', async () => {
-    await openMenu();
-    setCookie('theme=dark&lang=id&announce=off&text=large&view=text');
-    act(() => void window.dispatchEvent(new Event('focus')));
-    expect(screen.getByRole('radio', { name: id['a11y.text.large'] })).toBeChecked();
-    expect(screen.getByRole('switch', { name: id['a11y.view'] })).toBeChecked();
-    await userEvent.click(screen.getByRole('button', { name: id['a11y.reset'] }));
-    expect(document.cookie).toBe('mrt3d_prefs=theme=dark&lang=id&announce=off');
-    expect(screen.getByRole('radio', { name: id['a11y.text.normal'] })).toBeChecked();
+  it('leads to the page about accessibility in the language and theme of the moment', async () => {
+    await show('en');
+    const link = screen.getByRole('link', { name: WORDS.en.more! });
+    expect(link).toHaveAttribute('href', 'http://web.test/en/accessibility/?theme=system&lang=en');
+    act(() => setTheme('dark'));
+    expect(screen.getByRole('link', { name: WORDS.en.more! })).toHaveAttribute('href', 'http://web.test/en/accessibility/?theme=dark&lang=en');
     act(() => setTheme('system'));
-  });
-
-  it.each([
-    ['id', id, 'http://web.test/aksesibilitas/?theme=system&lang=id'],
-    ['en', en, 'http://web.test/en/accessibility/?theme=system&lang=en'],
-  ] as const)('leads to the page about accessibility: %s', async (lang, catalog, href) => {
-    await openMenu(lang);
-    expect(screen.getByRole('link', { name: catalog['a11y.page'] })).toHaveAttribute('href', href);
+    document.documentElement.lang = 'id';
+    expect(await screen.findByRole('link', { name: more! })).toHaveAttribute('href', 'http://web.test/aksesibilitas/?theme=system&lang=id');
   });
 });
