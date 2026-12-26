@@ -267,6 +267,9 @@ test.describe('1280x800', () => {
   test('the api out of reach: the recording still plays', async ({ page }) => {
     await open(page, { offline: true, view: '#station' });
     await expect(page.locator('.mode-chip')).toContainText('Terputus');
+    // The title of the alerts shares its line with the tabs, which come with the data.
+    const [title, waits] = await Promise.all(['h2', '.panel-waiting'].map((part) => page.locator(`[data-area=alerts] ${part}`).boundingBox()));
+    expect(waits!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
     await panel(page).getByRole('button', { name: 'Lihat jam sibuk' }).click();
     await waitPopulated(page);
     await expect(page.locator('.mode-chip')).toHaveText('Rekaman jam sibuk');

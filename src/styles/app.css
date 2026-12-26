@@ -755,7 +755,7 @@ input {
   position: relative;
 }
 
-.panel[data-area='alerts'] > h2 {
+.panel[data-area='alerts']:has(.tabs) > h2 {
   position: absolute;
 }
 
@@ -3606,7 +3606,7 @@ html[data-tour='6'] .rail {
 
 /* The title of the alerts panel and its tabs do not fit on one line. */
 @container page (width < 17rem) {
-  .panel[data-area='alerts'] > h2 {
+  .panel[data-area='alerts']:has(.tabs) > h2 {
     position: static;
   }
 
