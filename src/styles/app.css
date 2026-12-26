@@ -89,8 +89,14 @@ input {
   position: sticky;
   top: 0;
   z-index: var(--z-menu);
-  /* Its breakpoints are in rem of this container: larger text takes room as a narrower window does (a media query does not see the text size). */
+  /* Its breakpoints are in rem of this container: larger text takes room as a narrower window does (a media query does not see the text size).
+     Those of a phone are in em of it, for the wider words of "Mudah dibaca". */
   container: head / inline-size;
+  font-size: 1rem;
+}
+
+:root[data-read='easy'] .head {
+  font-size: 1.25rem;
 }
 
 /* ---------- header (DESIGN "Header", direction B) ---------- */
@@ -105,6 +111,7 @@ input {
   background: var(--page);
   border-bottom: var(--hairline) solid var(--grid);
   color: var(--text);
+  font-size: var(--text-ui);
 }
 
 .brand {
@@ -160,17 +167,18 @@ input {
   white-space: nowrap;
 }
 
-.header-tools-wrap {
-  position: relative;
+.header-tools {
   flex: none;
   display: flex;
   align-items: center;
+  gap: var(--space-2);
 }
 
-.header-tools {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+/* The menu button and its menu: only where the tools have no room. */
+.header-tools-wrap {
+  position: relative;
+  flex: none;
+  display: none;
 }
 
 .menu-root {
@@ -418,9 +426,14 @@ input {
   text-align: center;
 }
 
-.header-control.header-toggle {
-  display: none;
+.header-control:is(.header-toggle, .a11y-button) {
   position: relative;
+}
+
+/* The panel itself: a11y.css. As far below the header, and above the disclaimer, as the menus. */
+.a11y-root {
+  --a11y-gap: calc(var(--head-h, 52px) / 2 - 50% + 6px);
+  --a11y-room: calc(var(--head-h, 52px) + var(--disc-h, 32px) + 2 * var(--space-3));
 }
 
 /* ---------- menus and popovers (language, theme, mode explainer, alerts) ---------- */
@@ -618,30 +631,6 @@ input {
   color: var(--text-muted);
 }
 
-/* ---------- accessibility choices (decision 635) ---------- */
-.a11y .control-subhead {
-  display: block;
-  margin-bottom: var(--space-1);
-}
-
-.a11y .pill-group {
-  margin-bottom: var(--space-2);
-}
-
-.a11y-end {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  margin-block: var(--space-3) var(--space-2);
-  padding-top: var(--space-3);
-  border-top: var(--hairline) solid var(--grid);
-}
-
-.a11y-end > a {
-  color: inherit;
-}
-
 .alerts-head {
   display: flex;
   align-items: center;
@@ -766,7 +755,7 @@ input {
   position: relative;
 }
 
-.panel[data-area='alerts'] > h2 {
+.panel[data-area='alerts']:has(.tabs) > h2 {
   position: absolute;
 }
 
@@ -835,6 +824,12 @@ input {
 .disclaimer-bar p {
   margin: 0;
   padding-block: var(--space-1);
+}
+
+/* One sentence of 66 characters. Whole pixels, or the page shows between the bar and the phone's tab bar. */
+:root[data-read='easy'] .disclaimer-bar p {
+  max-width: none;
+  line-height: round(up, 1.6em, 1px) !important;
 }
 
 .disclaimer-bar svg {
@@ -1589,6 +1584,11 @@ input {
   font-weight: 400;
 }
 
+/* Two figures 2 px from the next two: with more space between them they are two numbers. */
+:root[data-read='easy'] .heat :is(td, thead th) {
+  letter-spacing: 0 !important;
+}
+
 .heat [scope='rowgroup'] {
   padding: var(--space-1) 2px 2px;
   font-family: var(--font-ui);
@@ -1758,6 +1758,8 @@ a.btn {
 /* ---------- tables ---------- */
 /* Wider than its panel (WideTable): it scrolls there, not the page; the padding is room for the focus ring. */
 .wide-table[tabindex] {
+  /* The words for the ear stand in it too, or they make the page wider. */
+  position: relative;
   overflow-x: auto;
   margin: -6px;
   padding: 6px;
@@ -1932,6 +1934,10 @@ a.btn {
   margin: 0;
   font-size: var(--text-sm);
   line-height: 1.125rem;
+}
+
+.facility-search .status-badge {
+  white-space: normal;
 }
 
 .search-field {
@@ -3069,6 +3075,18 @@ html[data-tour='6'] .rail {
   }
 }
 
+/* The largest text at 320 px: half the page is too narrow for "Keberangkatan". */
+@container page (width < 17rem) {
+  :root[data-read='easy'] .kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-read='easy'] .kpi {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
 /* Thirteen stations side by side need room for "Bendungan". */
 @container page (width < 56rem) {
   .line-map {
@@ -3166,17 +3184,21 @@ html[data-tour='6'] .rail {
     height: var(--target-min);
   }
 
-  .header-control.header-toggle {
-    display: inline-flex;
+  .header-control:is(.header-toggle, .a11y-button) {
     width: 44px;
     height: 44px;
   }
 
-  .header-tools {
+  /* Decision 788: the accessibility button stays in the header. */
+  .header-tools > :not(.a11y-root) {
     display: none;
   }
 
-  .header-tools[data-open='true'] {
+  .header-tools-wrap {
+    display: flex;
+  }
+
+  .header-sheet {
     position: absolute;
     top: calc(var(--head-h, 52px) / 2 + 50% + 6px);
     right: 0;
@@ -3195,55 +3217,55 @@ html[data-tour='6'] .rail {
     box-shadow: var(--shadow-pop);
   }
 
-  .header-tools .header-control,
-  .header-tools .mode-chip {
+  .header-sheet .header-control,
+  .header-sheet .mode-chip {
     min-height: 44px;
   }
 
-  .header-tools .tool-label {
+  .header-sheet .tool-label {
     display: inline;
   }
 
-  .header-tools .account-button {
+  .header-sheet .account-button {
     border-radius: var(--radius-control);
     padding-inline: 2px var(--space-2);
   }
 
-  .header-tools .account-button > .tool-label {
+  .header-sheet .account-button > .tool-label {
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .header-tools .account-menu {
+  .header-sheet .account-menu {
     max-width: none;
   }
 
-  .header-tools .sign-in {
+  .header-sheet .sign-in {
     margin-top: var(--space-1);
   }
 
-  .header-tools .header-control > .tip {
+  .header-sheet .header-control > .tip {
     display: none;
   }
 
-  .header-tools > *,
-  .header-tools .header-control,
-  .header-tools .mode-chip {
+  .header-sheet > *,
+  .header-sheet .header-control,
+  .header-sheet .mode-chip {
     width: 100%;
     justify-content: flex-start;
   }
 
-  .header-tools .menu-chevron {
+  .header-sheet .menu-chevron {
     display: block;
     margin-left: auto;
   }
 
-  .header-tools .bell-count {
+  .header-sheet .bell-count {
     position: static;
     border: 0;
   }
 
-  .header-tools .menu {
+  .header-sheet .menu {
     position: static;
     margin-top: var(--space-1);
     width: auto;
@@ -3270,6 +3292,10 @@ html[data-tour='6'] .rail {
 @media (width < 600px) {
   :root {
     --rail-h: 56px;
+  }
+
+  :root[data-read='easy'] {
+    --rail-h: calc(54px + 1.25rem);
   }
 
   /* The logo in its 44 px target. */
@@ -3393,6 +3419,18 @@ html[data-tour='6'] .rail {
     height: 3px;
   }
 
+  /* Each by its longest word, with room for a second line: a sixth of 320 px is too narrow for "Fasilitas". */
+  :root[data-read='easy'] .rail-item {
+    flex: 1 1 auto;
+    min-width: auto;
+    min-height: calc(var(--rail-h, 56px) - 1px);
+  }
+
+  :root[data-read='easy'] .rail-label {
+    width: min-content;
+    padding-inline: 1px;
+  }
+
   /* Kontrol is one tap away in the bar. */
   .grid[data-view='station'] [data-area='controls'] {
     display: none;
@@ -3424,8 +3462,8 @@ html[data-tour='6'] .rail {
   }
 }
 
-/* The narrowest phones: the room goes to the word, which says the mode on its own. */
-@container head (width < 24.375rem) {
+/* Phones: the room goes to the word, which says the mode on its own. */
+@container head (width < 27.5em) {
   .mode-dot {
     display: none;
   }
@@ -3433,6 +3471,26 @@ html[data-tour='6'] .rail {
   .mode-label {
     font-stretch: 82%;
     font-variation-settings: 'wdth' var(--wdth-condensed);
+  }
+}
+
+/* The narrower ones: the arrow of the station menu and the space between the targets give way too. */
+@container head (22.5em <= width < 25.75em) {
+  .header {
+    gap: 0;
+    padding-right: var(--space-1);
+  }
+
+  .station-chip > .menu-chevron {
+    display: none;
+  }
+
+  .clock {
+    padding-inline: 0;
+  }
+
+  .mode-chip {
+    margin-inline: var(--space-1);
   }
 }
 
@@ -3497,14 +3555,14 @@ html[data-tour='6'] .rail {
   }
 }
 
-/* A 320 px window (1280 px at 400 % zoom), or a phone with larger text: the header takes a second row for the mode and the menu button. */
-@container head (width < 22rem) {
+/* A 320 px window (1280 px at 400 % zoom), or a phone with larger text: the header takes a second row for the mode and the two buttons. */
+@container head (width < 22.5em) {
   .header {
     flex-wrap: wrap;
   }
 
   .mode-chip {
-    flex: 1 0 calc(100% - var(--target-min) - var(--space-1));
+    flex: 1 0 calc(100% - 2 * (var(--target-min) + var(--space-1)));
   }
 
   .station-menu,
@@ -3513,7 +3571,7 @@ html[data-tour='6'] .rail {
   }
 
   .station-menu .menu,
-  .header-tools[data-open='true'] {
+  .header-sheet {
     top: calc(var(--head-h, 52px) + 6px);
   }
 
@@ -3521,7 +3579,7 @@ html[data-tour='6'] .rail {
     left: var(--space-3);
   }
 
-  .header-tools[data-open='true'] {
+  .header-sheet {
     right: var(--space-2);
   }
 }
@@ -3548,11 +3606,22 @@ html[data-tour='6'] .rail {
 
 /* The title of the alerts panel and its tabs do not fit on one line. */
 @container page (width < 17rem) {
-  .panel[data-area='alerts'] > h2 {
+  .panel[data-area='alerts']:has(.tabs) > h2 {
     position: static;
   }
 
   [data-area='alerts'] .tabs {
+    justify-content: flex-start;
+  }
+}
+
+/* Sooner with the wider words of "Mudah dibaca". */
+@container page (width < 21rem) {
+  :root[data-read='easy'] .panel[data-area='alerts'] > h2 {
+    position: static;
+  }
+
+  :root[data-read='easy'] .panel[data-area='alerts'] .tabs {
     justify-content: flex-start;
   }
 }

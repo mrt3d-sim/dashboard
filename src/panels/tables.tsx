@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, CircleCheck, OctagonX, Search, TimerReset } 
 import { useRef, useState, type ReactNode } from 'react';
 import { CROWD_ICON, CROWD_TONE, CrowdMeter } from '../components/CrowdMeter';
 import { DataRow, DataTable, useTargetRow, type Column } from '../components/DataTable';
+import { Duration } from '../components/Duration';
 import { Show3D } from '../components/Show3D';
 import { StatusBadge } from '../components/StatusBadge';
 import { Tabs } from '../components/Tabs';
@@ -14,12 +15,12 @@ import { rowHash, useRowTarget } from '../nav/views';
 import { FACILITY_IDS, facilityMeta } from '../reference/facilities';
 import { isClosed } from '../state/simTime';
 import { useStation } from '../state/StoreProvider';
-import { EMPTY, formatDuration, formatHm, formatPercent } from './format';
+import { EMPTY, formatHm, formatPercent } from './format';
 
 /** Only faults are tinted (the viewer's rule): a train is late beyond the on-time window (decision 106). */
 export function LateChip({ seconds }: { seconds: number }) {
   if (seconds <= 0) return EMPTY;
-  const label = `+${formatDuration(seconds)}`;
+  const label = <Duration seconds={seconds} sign="+" />;
   return seconds > ON_TIME_S ? <StatusBadge tone="warn" icon={TimerReset} label={label} /> : label;
 }
 
@@ -195,9 +196,10 @@ export function FacilityTable() {
       <>
         <span className="group-name">{t(`facility.type.${type}`)}</span>{' '}
         <span className="group-count">
-          <span className="num">
+          <span className="num" aria-hidden="true">
             {working.length}/{all.length}
-          </span>{' '}
+          </span>
+          <span className="sr-only">{t('facility.group.count', { n: working.length, of: all.length })}</span>{' '}
           {t('facility.group.in_service')}
         </span>
       </>

@@ -1,9 +1,10 @@
+import { Duration } from '../components/Duration';
 import { TrackName } from '../components/TrackName';
 import { WideTable } from '../components/WideTable';
 import { useI18n } from '../i18n/I18nProvider';
 import { headway, toSeconds } from '../reference/headway';
 import { useStation } from '../state/StoreProvider';
-import { formatDuration, formatHm } from './format';
+import { formatHm } from './format';
 import { LateChip } from './tables';
 
 export function HeadwayPanel() {
@@ -16,11 +17,15 @@ export function HeadwayPanel() {
     <div className="headway">
       <div className="stat-row">
         <div className="stat-block">
-          <span className="stat">{formatDuration(gap?.actual ?? null)}</span>
+          <span className="stat">
+            <Duration seconds={gap?.actual ?? null} />
+          </span>
           <span className="stat-label">{t('headway.current')}</span>
         </div>
         <div className="stat-block">
-          <span className="stat">{formatDuration(gap?.scheduled ?? null)}</span>
+          <span className="stat">
+            <Duration seconds={gap?.scheduled ?? null} />
+          </span>
           <span className="stat-label">{t('headway.scheduled')}</span>
         </div>
       </div>

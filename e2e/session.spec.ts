@@ -45,8 +45,9 @@ const OWNER = 'Orang Contoh Dengan Nama Yang Sangat Panjang Sekali';
 const panel = (page: Page) => page.locator('[data-area=controls]');
 /** The header's tools stand behind the menu button on a phone. */
 async function tools(page: Page) {
-  if (page.viewportSize()!.width < 600) await page.getByRole('button', { name: /^Menu/ }).click();
-  return page.locator('.header-tools');
+  if (page.viewportSize()!.width >= 600) return page.locator('.header-tools');
+  await page.getByRole('button', { name: /^Menu/ }).click();
+  return page.locator('.header-sheet');
 }
 /** The account menu, last in the header; a phone has it in the menu. */
 async function openAccount(page: Page, name: string) {
@@ -57,7 +58,8 @@ async function openAccount(page: Page, name: string) {
 async function fits(page: Page): Promise<void> {
   const fit = await page.evaluate(() => {
     const band = document.querySelector('.header')!;
-    const cut = Array.from(document.querySelectorAll('.header-tools :is(.header-control, .sign-in, .menu-item)')).filter((el) => {
+    const cut = Array.from(document.querySelectorAll('.header :is(.header-control, .sign-in, .menu-item)')).filter((el) => {
+      if (!el.checkVisibility()) return false;
       const r = el.getBoundingClientRect();
       return r.left < 0 || r.right > innerWidth || r.width < 30;
     });
@@ -265,6 +267,9 @@ test.describe('1280x800', () => {
   test('the api out of reach: the recording still plays', async ({ page }) => {
     await open(page, { offline: true, view: '#station' });
     await expect(page.locator('.mode-chip')).toContainText('Terputus');
+    // The title of the alerts shares its line with the tabs, which come with the data.
+    const [title, waits] = await Promise.all(['h2', '.panel-waiting'].map((part) => page.locator(`[data-area=alerts] ${part}`).boundingBox()));
+    expect(waits!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
     await panel(page).getByRole('button', { name: 'Lihat jam sibuk' }).click();
     await waitPopulated(page);
     await expect(page.locator('.mode-chip')).toHaveText('Rekaman jam sibuk');

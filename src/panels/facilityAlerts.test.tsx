@@ -74,7 +74,14 @@ describe('FacilityTable', () => {
       incidents: status === 'in_service' ? [] : [{ id: 'inc-0001', type: 'facility_out_of_service', facility_id: facility, started_at: '07:05:00' }],
     });
   /** The table as it reads: groups as `# name`, facilities as their row. */
-  const lines = () => [...document.querySelectorAll('.facility-table tbody tr')].map((tr) => (tr.id ? tr.id.replace('facilities/', '') : `# ${tr.textContent}`));
+  // A group as the eye sees it; for the ear the count is words.
+  const lines = () =>
+    [...document.querySelectorAll('.facility-table tbody tr')].map((tr) => {
+      if (tr.id) return tr.id.replace('facilities/', '');
+      const head = tr.cloneNode(true) as Element;
+      for (const word of head.querySelectorAll('.sr-only')) word.remove();
+      return `# ${head.textContent}`;
+    });
   const group = (name: RegExp) => screen.getByRole('button', { name });
   const search = () => screen.getByRole('searchbox', { name: id['facility.search'] });
   const status = () => document.querySelector('.facility-search [role=status]')!.textContent;
@@ -85,6 +92,7 @@ describe('FacilityTable', () => {
     const user = userEvent.setup();
     setup();
     expect(status()).toBe('Semua 20 fasilitas beroperasi');
+    expect(group(/^Eskalator/)).toHaveAccessibleName('Eskalator 6 dari 6 beroperasi');
     expect(lines()).toEqual([
       '# Eskalator 6/6 beroperasi',
       '# Tangga 7/7 beroperasi',
