@@ -227,7 +227,7 @@ describe('seek', () => {
   it.each([
     ['forward: everything in between', 1, '07:05:00', [1, 5]],
     ['the time it is at: nothing', 4, '07:04:59', [4, 4]],
-    ['back: from the last snapshot before it', 6, '07:04:50', [2, 4]],
+    ['back: everything from the first message on', 6, '07:04:50', [0, 4]],
     ['back to the start', 6, '07:00:00', [0, 1]],
     ['before the start: the first message', 6, '05:00:00', [0, 1]],
     ['past the end: up to the last message', 2, '23:00:00', [2, 6]],

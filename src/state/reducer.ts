@@ -15,7 +15,8 @@ export interface StationState {
 }
 
 export type ApplyResult =
-  | { kind: 'applied'; state: StationState }
+  /** `anew`: a delta of a day that was built anew, so what was known of the time before is void. */
+  | { kind: 'applied'; state: StationState; anew: boolean }
   | { kind: 'dropped' }
   | { kind: 'gap'; expected: number; got: number };
 
@@ -77,14 +78,16 @@ function fromSnapshot(snapshot: Snapshot, prev: StationState | null): StationSta
   return { snapshot, alertLog: logAlerts(marked, snapshot.alerts) };
 }
 
-function fromDelta(state: StationState, delta: Delta): StationState {
+function builtAnew(snapshot: Snapshot, delta: Delta): boolean {
+  const jumped = delta.clock !== undefined && toSeconds(delta.sim_time) - toSeconds(snapshot.sim_time) > COMMAND_STEP_S;
+  return jumped || rebuilt(snapshot, { sim_time: delta.sim_time, clock: delta.clock ?? snapshot.clock });
+}
+
+function fromDelta(state: StationState, delta: Delta, anew: boolean): StationState {
   const { snapshot } = state;
   const removed = new Set(delta.trains_removed ?? []);
   const trains = upsertBy(snapshot.trains, delta.trains, (t) => t.id).filter((t) => !removed.has(t.id));
-  const clock = delta.clock ?? snapshot.clock;
   // A rebuild sends its delta first and its own departures in the snapshot after it.
-  const jumped = delta.clock !== undefined && toSeconds(delta.sim_time) - toSeconds(snapshot.sim_time) > COMMAND_STEP_S;
-  const anew = jumped || rebuilt(snapshot, { sim_time: delta.sim_time, clock });
   const past = anew ? [] : snapshot.recent_departures;
   // The same delta clears what the old run left active, at the new clock's time: that is no time it ended.
   const alerts = anew ? (delta.alerts ?? []).filter((a) => a.cleared_at === undefined) : (delta.alerts ?? []);
@@ -98,7 +101,7 @@ function fromDelta(state: StationState, delta: Delta): StationState {
       seq: delta.seq,
       sim_time: delta.sim_time,
       emitted_at: delta.emitted_at,
-      clock,
+      clock: delta.clock ?? snapshot.clock,
       trains,
       platforms: upsertBy(snapshot.platforms, delta.platforms, (p) => p.track),
       facilities: upsertBy(snapshot.facilities, delta.facilities, (f) => f.id),
@@ -112,11 +115,12 @@ function fromDelta(state: StationState, delta: Delta): StationState {
 
 export function applyMessage(state: StationState | null, msg: StreamMessage): ApplyResult {
   if (msg.type === 'snapshot') {
-    return { kind: 'applied', state: fromSnapshot(msg, state) };
+    return { kind: 'applied', state: fromSnapshot(msg, state), anew: false };
   }
   if (!state) return { kind: 'dropped' };
   const current = state.snapshot.seq;
   if (msg.seq <= current) return { kind: 'dropped' };
   if (msg.seq !== current + 1) return { kind: 'gap', expected: current + 1, got: msg.seq };
-  return { kind: 'applied', state: fromDelta(state, msg) };
+  const anew = builtAnew(state.snapshot, msg);
+  return { kind: 'applied', state: fromDelta(state, msg, anew), anew };
 }

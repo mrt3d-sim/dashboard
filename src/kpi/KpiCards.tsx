@@ -5,20 +5,21 @@ import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { EMPTY, formatHm, formatPercent } from '../panels/format';
 import { useFacilityName } from '../reference/facilityName';
 import { isClosed } from '../state/simTime';
-import { useStationStore, useStationThrottled } from '../state/StoreProvider';
+import { useStation, useStationStore, useStationThrottled } from '../state/StoreProvider';
 import { facilitiesDown, kpiBufferFor, kpis } from './kpis';
 
 const REFRESH_MS = 500;
 
-/** `of` and `unit` stand small beside the figure; `alert` turns the note into the reason the figure is not as it should be. */
-function Figure({ label, hint, value, of, note, alert = false }: { label: MessageKey; hint?: string; value: string; of?: string | undefined; note: ReactNode; alert?: boolean }) {
+/** `of` stands small beside the figure; `said` is the two in words, for a voice; `alert` turns the note into the reason the figure is not as it should be. */
+function Figure({ label, hint, value, of, said, note, alert = false }: { label: MessageKey; hint?: string; value: string; of?: string | undefined; said?: string | undefined; note: ReactNode; alert?: boolean }) {
   const { t } = useI18n();
   return (
     <dl className="kpi" title={hint}>
       <dt>{t(label)}</dt>
       <dd className="kpi-value num">
-        <b>{value}</b>
-        {of ? <small>{of}</small> : null}
+        <b aria-hidden={said !== undefined || undefined}>{value}</b>
+        {of ? <small aria-hidden={said !== undefined || undefined}>{of}</small> : null}
+        {said ? <span className="sr-only">{said}</span> : null}
       </dd>
       <dd className="kpi-note" data-alert={alert || undefined}>
         {note}
@@ -46,14 +47,17 @@ export function KpiCards() {
   const name = useFacilityName();
   const s = useStationThrottled((st) => st.station?.snapshot ?? null, REFRESH_MS);
   const buffer = kpiBufferFor(useStationStore());
+  const waiting = useStation((st) => st.past === 'awaited') && !buffer.past;
   if (s && isClosed(s)) return null;
   const k = s ? kpis(buffer, s) : null;
+  /** The figures of the last hour, once what came before is there. */
+  const hour = waiting ? null : k;
   const down = s ? facilitiesDown(s) : [];
   const total = s?.facilities.length ?? 0;
   const worst = down[0];
   const pending = t('panel.waiting');
   const fullest = s?.platforms.filter((p) => p.crowd_level !== 'normal').sort((a, b) => b.occupancy - a.occupancy)[0];
-  const percent = k && k.departed > 0 ? Math.round((k.onTime / k.departed) * 100) : null;
+  const percent = hour && hour.departed > 0 ? Math.round((hour.onTime / hour.departed) * 100) : null;
   return (
     <section className="kpis" aria-label={t('kpi.title')}>
       <Figure
@@ -66,8 +70,8 @@ export function KpiCards() {
               icon={CROWD_ICON[fullest.crowd_level]}
               label={`${t('track.label', { track: fullest.track })} · ${t(`crowd.${fullest.crowd_level}`)} ${formatPercent(fullest.occupancy, lang)}`}
             />
-          ) : k ? (
-            t('kpi.people.note', { waiting: k.waiting, peak: k.peak.n, t: formatHm(k.peak.t, lang) })
+          ) : hour ? (
+            t('kpi.people.note', { waiting: hour.waiting, peak: hour.peak.n, t: formatHm(hour.peak.t, lang) })
           ) : (
             pending
           )
@@ -75,9 +79,9 @@ export function KpiCards() {
       />
       <Figure
         label="kpi.departures"
-        value={k ? String(k.departed) : EMPTY}
-        of={k ? t('kpi.scheduled', { n: k.scheduled }) : undefined}
-        note={k ? (k.partialFrom !== null ? t('kpi.since', { t: formatHm(k.partialFrom, lang) }) : t('kpi.hour')) : pending}
+        value={hour ? String(hour.departed) : EMPTY}
+        of={hour ? t('kpi.scheduled', { n: hour.scheduled }) : undefined}
+        note={hour ? (hour.partialFrom !== null ? t('kpi.since', { t: formatHm(hour.partialFrom, lang) }) : t('kpi.hour')) : pending}
       />
       <Figure
         label="kpi.on_time"
@@ -85,10 +89,10 @@ export function KpiCards() {
         value={percent === null ? EMPTY : String(percent)}
         of={percent === null ? undefined : '%'}
         note={
-          k ? (
-            k.departed > 0 ? (
+          hour ? (
+            hour.departed > 0 ? (
               <>
-                {t('kpi.on_time.of', { n: k.onTime, of: k.departed })} {k.onTimeDelta === null ? null : <Change n={k.onTimeDelta} />}
+                {t('kpi.on_time.of', { n: hour.onTime, of: hour.departed })} {hour.onTimeDelta === null ? null : <Change n={hour.onTimeDelta} />}
               </>
             ) : (
               t('kpi.on_time.none')
@@ -102,6 +106,7 @@ export function KpiCards() {
         label="kpi.facilities"
         value={s ? String(total - down.length) : EMPTY}
         of={s ? `/${total}` : undefined}
+        said={s ? t('facility.group.count', { n: total - down.length, of: total }) : undefined}
         alert={down.length > 0}
         note={
           !s

@@ -6,7 +6,7 @@ import type { Span } from '../components/Panel';
 import { StatusBadge } from '../components/StatusBadge';
 import { TrackName } from '../components/TrackName';
 import type { Track } from '../contracts/types';
-import { useI18n } from '../i18n/I18nProvider';
+import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { EMPTY, formatDuration, formatHm } from '../panels/format';
 import { useFacilityName } from '../reference/facilityName';
 import { isClosed } from '../state/simTime';
@@ -14,7 +14,7 @@ import { useStation, useStationStore, useStationThrottled } from '../state/Store
 import { smoothPath, type Point } from './curve';
 import {
   DWELL_S, PLATFORM_CAPACITY, RANGES, chartModel, departure, occupancyBufferFor, placeLabels, scaleTop,
-  type ChartIncident, type ChartModel, type PeopleSample, type RangeMin, type Run,
+  type ChartIncident, type ChartModel, type LabelBox, type PeopleSample, type RangeMin, type Run,
 } from './occupancy';
 
 const KEY = 'occupancyRange';
@@ -108,20 +108,28 @@ function Graph({ m, w, left, right, top, scale, incidentLabel }: { m: ChartModel
     out.push(<line key={`r${at}`} className="g-row" x1={0} x2={w} y1={at} y2={at} />);
   }
 
-  const unknown = (key: string, since: number, from: number, height: number) => {
-    if (since <= m.from) return;
-    const label = t('chart.unrecorded');
-    out.push(<rect key={key} className="g-unknown" x={0} y={from + 1} width={x(since)} height={height - 1} />);
+  /** A stretch of a row with nothing to draw, and why. */
+  const empty = (why: MessageKey, from: number, to: number, y0: number, height: number) => {
+    if (to <= from) return;
+    const label = t(why);
+    const x0 = Math.max(x(from), left);
+    out.push(<rect key={`${why}${y0}`} className="g-empty" x={x(from)} y={y0 + 1} width={x(to) - x(from)} height={height - 1} />);
     // Without runs the reason text stands here instead.
-    if (m.runs.length === 0 || x(since) - left < label.length * CHAR_W_TEXT + 12) return;
+    if (m.runs.length === 0 || x(to) - x0 < label.length * CHAR_W_TEXT + 12) return;
     out.push(
-      <text key={`${key}l`} className="g-note" x={(x(since) + left) / 2} y={from + height / 2 + 4} textAnchor="middle">
+      <text key={`${why}${y0}l`} className="g-note" x={(x0 + x(to)) / 2} y={y0 + height / 2 + 4} textAnchor="middle">
         {label}
       </text>,
     );
   };
-  unknown('since', m.since, BAND.now, 2 * BAND.track);
-  unknown('counted', m.people[0]!.t, PEOPLE_Y, BAND.people);
+  const [shut, opens] = m.closed ?? [m.to, m.to];
+  const noData = (since: number, y0: number, height: number) => {
+    empty('closed.title', shut, opens, y0, height);
+    if (shut > m.from) empty('chart.unrecorded', m.from, Math.min(since, shut), y0, height);
+    else empty('chart.unrecorded', opens, since, y0, height);
+  };
+  noData(m.since, BAND.now, 2 * BAND.track);
+  noData(m.people[0]!.t, PEOPLE_Y, BAND.people);
   out.push(<PeopleArea key="people" people={m.people} x={x} top={top} />);
 
   const at = (s: number | null) => (s === null ? EMPTY : formatHm(s, lang, true));
@@ -186,14 +194,16 @@ function Graph({ m, w, left, right, top, scale, incidentLabel }: { m: ChartModel
   for (const r of next) out.push(<circle key={`p${r.key}`} className="g-dot-sched" cx={x(departure(r, m.now))} cy={dotY} r={4} />);
 
   const incY = INCIDENTS_Y + BAND.incidents / 2;
-  let free = -Infinity;
-  for (const i of m.incidents) {
-    const [a, b] = [Math.max(x(i.at), 0), x(i.to ?? m.now)];
+  const box = (from: number, to: number): LabelBox => ({ x: (from + to) / 2, w: to - from });
+  const lines = m.incidents.map((i): [number, number] => [Math.max(x(i.at), 0), x(i.to ?? m.now)]);
+  const names: LabelBox[] = [];
+  m.incidents.forEach((i, n) => {
+    const [a, b] = lines[n]!;
     const label = incidentLabel(i);
     const width = label.length * CHAR_W_TEXT;
-    // Behind the end of the line, unless the edge or the line of now is in the way.
-    const after = b + 8 + width <= right && (nx <= b || nx > b + 8 + width);
-    const from = after ? b + 8 : a - 10 - width;
+    const others = lines.toSpliced(n, 1).map(([from, to]) => box(from - 6, to + 4));
+    // Behind the end of the line, or else before its start; left out when the edge, now or another incident is in the way of both.
+    const from = [b + 8, a - 10 - width].find((at) => placeLabels({ left, right, taken: [{ x: nx, w: 2 }, ...others, ...names], labels: [box(at, at + width)] })[0]);
     out.push(
       <g key={`i${i.id}`} className="g-inc" data-active={i.to === null}>
         <line x1={a} x2={b} y1={incY} y2={incY} />
@@ -201,14 +211,14 @@ function Graph({ m, w, left, right, top, scale, incidentLabel }: { m: ChartModel
         {i.to === null ? null : <circle cx={b} cy={incY} r={3.5} />}
       </g>,
     );
-    if (from < Math.max(left, free) || from + width > right) continue;
+    if (from === undefined) return;
+    names.push(box(from, from + width));
     out.push(
       <text key={`il${i.id}`} className="g-inc-lbl" x={from} y={incY + 4}>
         {label}
       </text>,
     );
-    free = from + width + 8;
-  }
+  });
 
   out.push(<line key="now" className="g-now" x1={nx} x2={nx} y1={2} y2={BASE} />);
   out.push(
@@ -324,7 +334,9 @@ export function OccupancyChart({ span }: { span: Span }) {
   const [pointer, setPointer] = useState<number | null>(null);
   const scale = useTextScale();
   const w = Math.max(visible, range * MIN_SCALE * scale);
-  const m = snapshot ? chartModel(buffer, snapshot, range) : null;
+  // Never half a chart: what came before is on its way.
+  const waiting = useStation((s) => s.past === 'awaited') && !buffer.past;
+  const m = snapshot && !waiting ? chartModel(buffer, snapshot, range) : null;
   const top = m ? scaleTop(Math.max(...m.people.map((p) => p.n[0] + p.n[1]))) : 0;
   const at = m && pointer !== null ? m.from + pointer * (m.to - m.from) : null;
 
@@ -334,9 +346,9 @@ export function OccupancyChart({ span }: { span: Span }) {
   }, [w, range]);
 
   /** Why the rows are empty; null once there is a train to draw. */
-  const reason = !snapshot
-    ? t(offline ? 'conn.none' : 'panel.waiting')
-    : m && m.runs.length > 0
+  const reason = !snapshot || !m
+    ? t(offline && !snapshot ? 'conn.none' : 'panel.waiting')
+    : m.runs.length > 0
       ? null
       : t(isClosed(snapshot) ? 'closed.title' : 'chart.empty');
   const choose = (r: RangeMin) => {
@@ -358,7 +370,7 @@ export function OccupancyChart({ span }: { span: Span }) {
     <section className="panel occupancy" data-area="occupancy" data-span={span} aria-labelledby={`${id}-title`}>
       <div className="chart-head">
         <h2 id={`${id}-title`}>{t('chart.title')}</h2>
-        <ul className="chart-legend" aria-label={t('chart.legend')}>
+        <ul className="chart-legend" data-silent aria-label={t('chart.legend')}>
           <li>
             <i className="lg-run" aria-hidden="true" />
             {t('chart.legend.actual')}
@@ -380,7 +392,7 @@ export function OccupancyChart({ span }: { span: Span }) {
         />
       </div>
       <div className="chart-body">
-        <div className="chart-rows" style={{ gridTemplateRows: ROWS }}>
+        <div className="chart-rows" data-silent style={{ gridTemplateRows: ROWS }}>
           {TRACKS.map((track) => {
             const p = snapshot?.platforms.find((x) => x.track === track);
             return (
@@ -418,7 +430,7 @@ export function OccupancyChart({ span }: { span: Span }) {
           </div>
         ) : null}
       </div>
-      <p className="chart-note">{t('chart.note', { n: DWELL_S / 60, cap: PLATFORM_CAPACITY })}</p>
+      <p className="chart-note" data-silent>{t('chart.note', { n: DWELL_S / 60, cap: PLATFORM_CAPACITY })}</p>
     </section>
   );
 }
