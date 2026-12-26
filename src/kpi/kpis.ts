@@ -40,6 +40,8 @@ function fill(buf: KpiBuffer, past: Past, now: number): void {
   buf.past = past;
   buf.since = near(past.history.from, until);
   buf.people = [...countsUntil(past, until).map((p) => ({ t: p.t, n: sum(p.n) })), ...buf.people.filter((p) => p.t > until)];
+  // Of another run, when that was reset a few minutes ahead with another seed.
+  for (const [k, d] of buf.departures) if (near(d.actual, now) <= until) buf.departures.delete(k);
   for (const { actual, ...stop } of past.history.stops) if (actual) buf.departures.set(`${stop.train_id}|${stop.scheduled}`, { ...stop, actual });
 }
 

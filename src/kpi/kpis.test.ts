@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Departure, Platform, Train } from '../contracts/types';
-import { makeSnapshot } from '../state/testMessages';
+import { makePast, makeSnapshot } from '../state/testMessages';
 import { createKpiBuffer, facilitiesDown, kpis, recordKpis } from './kpis';
 import { isClosed } from '../state/simTime';
 
@@ -130,5 +130,27 @@ describe('station KPIs', () => {
       facilities: [{ id: 'ESC-P1', status: 'in_service' }, { id: 'ESC-P2', status: 'out_of_service', incident_id: 'i1' }],
     });
     expect(facilitiesDown(s)).toEqual([{ id: 'ESC-P2', since: '07:05:00' }]);
+  });
+});
+
+describe('the time before the page (SIM-31)', () => {
+  const stops = (...left: Departure[]) => left.map((d) => ({ ...d, arrived: d.scheduled }));
+
+  it('brings the departures of the hour that are no longer among the ten of the state', () => {
+    const buf = createKpiBuffer();
+    const left = Array.from({ length: 12 }, (_, i) => dep(`TS-${i}`, `07:${10 + 4 * i}:00`));
+    const now = makePast(1, { sim_time: '08:00:00', recent_departures: left.slice(-10) }, { from: '06:10:00', stops: stops(...left) });
+    recordKpis(buf, now, now);
+    expect(kpis(buf, now)).toMatchObject({ departed: 12, scheduled: 12, onTime: 12, partialFrom: null });
+  });
+
+  it('takes out the departures of another run, not those that the page saw after the answer', () => {
+    const buf = createKpiBuffer();
+    recordKpis(buf, makeSnapshot(1, { sim_time: '07:50:00', recent_departures: [dep('TS-01', '07:40:00'), dep('TS-02', '07:45:00')] }));
+    // Reset with another seed, to a time a few minutes ahead.
+    recordKpis(buf, makeSnapshot(3, { sim_time: '07:58:10', recent_departures: [dep('TS-31', '07:55:00'), dep('TS-32', '07:58:05')] }));
+    const now = makeSnapshot(4, { sim_time: '07:58:11' });
+    recordKpis(buf, now, makePast(2, { sim_time: '07:58:00' }, { from: '06:08:00', stops: stops(dep('TS-31', '07:55:00')) }));
+    expect([...buf.departures.values()].map((d) => d.train_id).sort()).toEqual(['TS-31', 'TS-32']);
   });
 });

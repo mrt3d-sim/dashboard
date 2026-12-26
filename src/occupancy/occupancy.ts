@@ -124,6 +124,8 @@ function fill(buf: OccupancyBuffer, past: Past, now: number): void {
   buf.past = past;
   buf.since = near(past.history.from, until);
   buf.people = [...countsUntil(past, until), ...buf.people.filter((p) => p.t > until)];
+  // Of another run, when that was reset a few minutes ahead with another seed. The trains of now come back from the state.
+  for (const [k, r] of buf.runs) if ((r.actDep ?? r.actArr ?? until) <= until) buf.runs.delete(k);
   for (const stop of past.history.stops) {
     const r = run(buf, stop.train_id, stop.track, stop.scheduled, until);
     r.actArr = near(stop.arrived, until);
